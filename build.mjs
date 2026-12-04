@@ -12,7 +12,7 @@ const categories = {
 const topics = {
   agent: {label: 'Agent', description: '关于 Agent 的架构与实践。'},
 };
-const nav = [['首页', 'home'], ['生活记录', 'life'], ['技术笔记', 'tech'], ['归档', 'archive'], ['关于', 'about']];
+const nav = [['首页', 'home'], ['生活记录', 'life'], ['技术笔记', 'tech'], ['归档', 'archive'], ['关于我', 'about']];
 const escape = text => String(text).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 const articles = [];
 for (const filename of await readdir('content')) {
@@ -69,7 +69,7 @@ function page({title, description = site.description, current, root, body}) {
     </div>
   </header>
   <main id="main" class="shell">${body}</main>
-  <footer class="shell site-footer"><a href="${root}">${escape(site.title)}</a><a href="${root}about/">关于本站 ↗</a></footer>
+  <footer class="shell site-footer"><a href="${root}">${escape(site.title)}</a><a href="${root}about/">关于我 ↗</a></footer>
 </body>
 </html>\n`;
 }
@@ -92,7 +92,7 @@ const home = `<section class="hero" aria-label="网站简介与栏目">
     <div class="hero-copy">
       <h1><span>日常之外，</span><em>还有代码。</em></h1>
       <p>${escape(site.description)}</p>
-      <div class="hero-links"><a class="primary" href="archive/">浏览文章 <span aria-hidden="true">↗</span></a><a class="hero-secondary" href="about/">关于本站 <span aria-hidden="true">→</span></a></div>
+      <div class="hero-links"><a class="primary" href="archive/">浏览文章 <span aria-hidden="true">↗</span></a><a class="hero-secondary" href="about/">关于我 <span aria-hidden="true">→</span></a></div>
     </div>
     <figure class="hero-photo"><img src="assets/stadium-cover.webp" width="1022" height="842" alt="" fetchpriority="high"></figure>
   </div>
@@ -122,7 +122,7 @@ for (const [key, {label, description}] of Object.entries(topics)) {
 const years = [...new Set(articles.map(post => post.date.slice(0, 4)))];
 const archiveSections = years.map(year => `<section class="archive-year"><h2>${year}</h2>${articleList(articles.filter(post => post.date.startsWith(year)), '../')}</section>`).join('');
 pages.set('archive/index.html', page({title:'归档', current:'archive', root:'../', body:`<header class="page-heading"><h1>归档</h1><p>按年份浏览全部文章。</p></header>${archiveSections || '<p class="muted">这里还没有文章。</p>'}`}));
-pages.set('about/index.html', page({title:'关于', current:'about', root:'../', body:`<header class="page-heading"><h1>关于本站</h1></header><div class="prose"><p>${escape(site.about)}</p></div>`}));
+pages.set('about/index.html', page({title:'关于我', current:'about', root:'../', body:`<header class="page-heading"><h1>关于我</h1></header><div class="prose"><p>${escape(site.about)}</p></div>`}));
 for (const post of articles) {
   const category = categories[post.category].label;
   const body = `<article class="post"><a class="back" href="../../${post.category}/">← ${category}</a><header class="page-heading"><time datetime="${post.date}">${post.date}</time><h1>${escape(post.title)}</h1><p>${escape(post.summary)}</p>${post.topic ? `<div class="entry-meta topic-nav">${topicLink(post.topic, '../../')}</div>` : ''}${post.example ? '<p class="example">这是一篇用于展示网站的示例文章。</p>' : ''}</header><div class="prose">${post.body}</div></article>`;
