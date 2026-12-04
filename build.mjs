@@ -91,7 +91,8 @@ const home = `<section class="hero" aria-label="网站简介与栏目">
   <div class="hero-feature">
     <div class="hero-copy">
       <h1><span>日常之外，</span><em>还有代码。</em></h1>
-      <p>${escape(site.description)}</p>
+      <p class="hero-description">${escape(site.description)}</p>
+      <p class="hero-profile">Backend Engineer<br>Learning AI &amp; Agent<br>ShenHua &amp; Family</p>
       <div class="hero-links"><a class="primary" href="archive/">浏览文章 <span aria-hidden="true">↗</span></a><a class="hero-secondary" href="about/">关于我 <span aria-hidden="true">→</span></a></div>
     </div>
     <figure class="hero-photo"><img src="assets/stadium-cover.webp" width="1022" height="842" alt="" fetchpriority="high"></figure>
@@ -132,7 +133,7 @@ for (const post of articles) {
 // Regenerate article routes so removed posts disappear on the next deploy.
 await rm('docs/posts', {recursive: true, force: true});
 await mkdir('docs/assets', {recursive: true});
-for (const asset of ['site.css', 'theme.js', 'stadium.jpg', 'stadium-cover.webp']) await copyFile(`assets/${asset}`, `docs/assets/${asset}`);
+for (const asset of ['site.css', 'theme.js', 'stadium.jpg', 'stadium-cover.webp', 'newsreader-italic-latin.woff2', 'newsreader-OFL.txt']) await copyFile(`assets/${asset}`, `docs/assets/${asset}`);
 await writeFile('docs/.nojekyll', '');
 for (const [path, html] of pages) {
   const directory = path.lastIndexOf('/');
