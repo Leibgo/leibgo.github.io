@@ -78,10 +78,9 @@ button { font: inherit; }
 .index-link span { grid-column: 1; color: var(--muted); font-size: .84rem; }
 .index-link b { grid-column: 2; grid-row: 1 / span 2; font-weight: 500; }
 .index-topic { display: inline-block; margin: 0 0 .2rem .75rem; font-size: .79rem; }
-.home-content { display: grid; gap: 1.5rem; }
 .life-timeline {
-  min-width: 0;
-  align-self: start;
+  max-width: 25rem;
+  margin: 1.5rem 0 0;
   border: 1px solid var(--line);
   border-radius: .65rem;
   background: var(--panel);
@@ -118,9 +117,6 @@ button { font: inherit; }
 .timeline-controls button:not(:disabled):hover { border-color: var(--accent); }
 .timeline-controls button:disabled { color: var(--muted); opacity: .55; cursor: default; }
 .timeline-count { margin-left: auto; color: var(--muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
-@media (min-width: 1000px) {
-  .home-content { grid-template-columns: minmax(20rem, 25rem) minmax(0, 1fr); }
-}
 .recent { border-top: 1px solid var(--line); padding-top: 1.25rem; }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: .85rem; }
 .section-head h2 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.1rem); }
