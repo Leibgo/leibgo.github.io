@@ -42,13 +42,11 @@ button { font: inherit; }
 .skip:focus { transform: none; }
 .site-header { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
 .header-inner { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 72px; gap: 1rem; }
-.brand { display: inline-flex; align-items: center; justify-self: start; gap: .65rem; font-weight: 750; white-space: nowrap; }
-.brand-mark { display: grid; width: 32px; height: 32px; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: var(--soft); color: var(--ink); font-size: 17px; }
-.site-nav { display: flex; align-items: center; gap: .25rem; font-size: .91rem; }
+.site-nav { grid-column: 2; display: flex; align-items: center; gap: .25rem; font-size: .91rem; }
 .site-nav a { display: flex; min-height: 44px; align-items: center; padding: .45rem .8rem; border-radius: .35rem; white-space: nowrap; }
 .site-nav a:hover, .site-nav a[aria-current='page'] { color: var(--ink); background: var(--soft); }
 .site-nav a[aria-current='page'] { text-decoration: underline; text-underline-offset: .3em; }
-.header-actions { display: flex; justify-self: end; gap: .45rem; }
+.header-actions { display: flex; grid-column: 3; justify-self: end; gap: .45rem; }
 .icon-button { display: grid; place-items: center; width: 44px; height: 44px; background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
 .icon-button:hover { background: var(--soft); }
 .nav-toggle { display: none; }
@@ -60,6 +58,7 @@ button { font: inherit; }
 .hero-copy { position: relative; }
 .hero h1, .page-heading h1, .section-head h2, .entry-title, .hero-index h2 { font-family: var(--display); }
 .hero h1 { margin: 0 0 1.1rem; font-size: clamp(1.5rem, 3.4vw, 3.1rem); line-height: 1.22; letter-spacing: -.025em; }
+.hero-keyword { color: var(--accent); background: light-dark(var(--highlight), transparent); border-radius: .08em; }
 .hero-profile { margin: 0 0 1.4rem; font: italic 400 clamp(1.05rem, 1.7vw, 1.25rem)/1.45 Newsreader, Georgia, "Times New Roman", serif; }
 .hero-links { display: flex; flex-wrap: wrap; gap: .65rem; font-size: .91rem; font-weight: 650; }
 .hero-links a { display: inline-flex; min-height: 44px; align-items: center; gap: .45em; padding: .55rem .95rem; border: 1px solid #fffdf3; border-radius: 99px; }

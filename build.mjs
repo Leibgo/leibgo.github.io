@@ -58,7 +58,6 @@ function page({title, description = site.description, current, root, body}) {
   <a class="skip" href="#main">跳到正文</a>
   <header class="site-header">
     <div class="shell header-inner">
-      <a class="brand" href="${root}"><span class="brand-mark" aria-hidden="true">✳</span>${escape(site.title)}</a>
       <nav class="site-nav" id="site-nav" aria-label="主导航">${nav.map(([label, path]) => {
         const href = path === 'home' ? root : `${root}${path}/`;
         const active = current === path ? ' aria-current="page"' : '';
@@ -125,7 +124,7 @@ const timeline = `<aside class="life-timeline" aria-labelledby="timeline-title" 
 const home = `<section class="hero" aria-label="网站简介与栏目">
   <div class="hero-feature">
     <div class="hero-copy">
-      <h1>${escape(site.description).replace('，', '，<br>')}</h1>
+      <h1>${escape(site.description).replace(/记忆|预测/g, '<span class="hero-keyword">$&</span>').replace('，', '，<br>')}</h1>
       <p class="hero-profile">Backend Engineer<br>Learning AI &amp; Agent<br>ShenHua &amp; Family</p>
       <div class="hero-links"><a class="primary" href="archive/">浏览文章 <span aria-hidden="true">↗</span></a><a class="hero-secondary" href="about/">关于我 <span aria-hidden="true">→</span></a></div>
     </div>
