@@ -4,6 +4,7 @@ date: 2026-12-04
 category: tech
 topic: agent
 summary: 了解 Agent 的记忆架构
+cover: agent-memory-diagram.png
 ---
 
 ## 一、核心结论

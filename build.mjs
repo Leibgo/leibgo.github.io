@@ -36,6 +36,9 @@ for (const filename of await readdir('content')) {
   }
   const date = new Date(meta.date);
   if (!Number.isFinite(+date) || date.toISOString().slice(0, 10) !== meta.date) throw Error(`${filename} 的日期无效`);
+  if (meta.cover && !/^[a-z0-9-]+\.(?:png|jpe?g|webp)$/i.test(meta.cover)) {
+    throw Error(`${filename} 的封面文件名无效`);
+  }
   articles.push({...meta, slug: filename.slice(0, -3), body: marked.parse(match[2]), example: meta.sample === 'true'});
 }
 articles.sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
@@ -159,7 +162,10 @@ pages.set('archive/index.html', page({title:'归档', current:'archive', root:'.
 pages.set('about/index.html', page({title:'关于我', current:'about', root:'../', body:`<header class="page-heading"><h1>关于我</h1></header><div class="prose"><p>${escape(site.about).replaceAll('\n', '<br>')}</p></div>${timeline}`}));
 for (const post of articles) {
   const category = categories[post.category].label;
-  const body = `<article class="post"><a class="back" href="../../${post.category}/">← ${category}</a><header class="page-heading"><time datetime="${post.date}">${post.date}</time><h1>${escape(post.title)}</h1><p>${escape(post.summary)}</p>${post.topic ? `<div class="entry-meta topic-nav">${topicLink(post.topic, '../../')}</div>` : ''}${post.example ? '<p class="example">这是一篇用于展示网站的示例文章。</p>' : ''}</header><div class="prose">${post.body}</div></article>`;
+  const cover = post.cover
+    ? `<img class="post-cover" src="../../assets/${escape(post.cover)}" alt="${escape(post.title)}图">`
+    : '';
+  const body = `<article class="post"><a class="back" href="../../${post.category}/">← ${category}</a><header class="page-heading"><time datetime="${post.date}">${post.date}</time><h1>${escape(post.title)}</h1>${cover}<p>${escape(post.summary)}</p>${post.topic ? `<div class="entry-meta topic-nav">${topicLink(post.topic, '../../')}</div>` : ''}${post.example ? '<p class="example">这是一篇用于展示网站的示例文章。</p>' : ''}</header><div class="prose">${post.body}</div></article>`;
   pages.set(`posts/${post.slug}/index.html`, page({title:post.title, description:post.summary, root:'../../', body}));
 }
 
@@ -167,6 +173,8 @@ for (const post of articles) {
 await rm('docs/posts', {recursive: true, force: true});
 await mkdir('docs/assets', {recursive: true});
 for (const asset of ['site.css', 'theme.js', 'timeline.js', 'stadium.jpg', 'stadium-cover.webp', 'stadium-panorama.jpg', 'newsreader-italic-latin.woff2', 'newsreader-OFL.txt']) await copyFile(`assets/${asset}`, `docs/assets/${asset}`);
+const covers = new Set(articles.map(post => post.cover).filter(Boolean));
+for (const cover of covers) await copyFile(`assets/${cover}`, `docs/assets/${cover}`);
 await writeFile('docs/.nojekyll', '');
 for (const [path, html] of pages) {
   const directory = path.lastIndexOf('/');

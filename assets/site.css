@@ -142,6 +142,7 @@ a.category:hover { color: var(--ink); text-decoration: underline; text-underline
 .post { max-width: 740px; margin: auto; padding-top: 2.3rem; }
 .post .page-heading { padding-top: 1.25rem; }
 .post .page-heading h1 { margin-top: .35rem; }
+.post-cover { display: block; width: 100%; height: auto; margin: 1rem 0; border-radius: .5rem; }
 .page-heading .example { margin-top: .8rem; font-size: .88rem; }
 .prose { max-width: 740px; margin-top: 1.6rem; line-height: 1.9; overflow-wrap: anywhere; }
 .prose a { color: var(--accent); text-decoration: underline; }
