@@ -9,7 +9,7 @@ const categories = {
 const topics = {
   agent: {label: 'Agent', description: '关于 Agent 的架构与实践。'},
 };
-const nav = [['生活记录', 'life'], ['技术笔记', 'tech'], ['归档', 'archive'], ['关于', 'about']];
+const nav = [['首页', 'home'], ['生活记录', 'life'], ['技术笔记', 'tech'], ['归档', 'archive'], ['关于', 'about']];
 const escape = text => String(text).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 const articles = [];
 for (const filename of await readdir('content')) {
@@ -53,8 +53,12 @@ function page({title, description = site.description, current, root, body}) {
   <a class="skip" href="#main">跳到正文</a>
   <header class="site-header">
     <div class="shell header-inner">
-      <a class="brand" href="${root}" ${current === 'home' ? 'aria-current="page"' : ''}><span class="brand-mark" aria-hidden="true">✳</span>${escape(site.title)}</a>
-      <nav class="site-nav" id="site-nav" aria-label="主导航">${nav.map(([label, path]) => `<a href="${root}${path}/" ${current === path ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
+      <a class="brand" href="${root}"><span class="brand-mark" aria-hidden="true">✳</span>${escape(site.title)}</a>
+      <nav class="site-nav" id="site-nav" aria-label="主导航">${nav.map(([label, path]) => {
+        const href = path === 'home' ? root : `${root}${path}/`;
+        const active = current === path ? ' aria-current="page"' : '';
+        return `<a href="${href}"${active}>${label}</a>`;
+      }).join('')}</nav>
       <div class="header-actions">
         <button id="theme-toggle" class="icon-button" type="button" hidden>☾</button>
         <button id="nav-toggle" class="icon-button nav-toggle" type="button" aria-label="展开导航" aria-controls="site-nav" aria-expanded="false" hidden><span aria-hidden="true">☰</span></button>
