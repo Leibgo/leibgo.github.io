@@ -94,7 +94,7 @@ const home = `<section class="hero" aria-label="网站简介与栏目">
       <p>${escape(site.description)}</p>
       <div class="hero-links"><a class="primary" href="archive/">浏览文章 <span aria-hidden="true">↗</span></a><a class="hero-secondary" href="about/">关于本站 <span aria-hidden="true">→</span></a></div>
     </div>
-    <figure class="hero-photo"><img src="assets/stadium.jpg" width="1080" height="1728" alt="" fetchpriority="high"></figure>
+    <figure class="hero-photo"><img src="assets/stadium-cover.webp" width="1022" height="842" alt="" fetchpriority="high"></figure>
   </div>
   <aside class="hero-index" aria-labelledby="index-title">
     <h2 id="index-title">栏目索引</h2>
@@ -132,7 +132,7 @@ for (const post of articles) {
 // Regenerate article routes so removed posts disappear on the next deploy.
 await rm('docs/posts', {recursive: true, force: true});
 await mkdir('docs/assets', {recursive: true});
-for (const asset of ['site.css', 'theme.js', 'stadium.jpg']) await copyFile(`assets/${asset}`, `docs/assets/${asset}`);
+for (const asset of ['site.css', 'theme.js', 'stadium.jpg', 'stadium-cover.webp']) await copyFile(`assets/${asset}`, `docs/assets/${asset}`);
 await writeFile('docs/.nojekyll', '');
 for (const [path, html] of pages) {
   const directory = path.lastIndexOf('/');
