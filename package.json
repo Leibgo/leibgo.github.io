@@ -1,0 +1,7 @@
+{
+  "name": "everyday-and-code",
+  "private": true,
+  "type": "module",
+  "scripts": {"build": "node build.mjs", "preview": "python3 -m http.server 4173 --bind 127.0.0.1 --directory docs"},
+  "dependencies": {"marked": "17.0.1"}
+}

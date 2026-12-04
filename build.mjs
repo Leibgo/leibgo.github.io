@@ -1,0 +1,103 @@
+import {mkdir, readdir, readFile, writeFile, copyFile, rm} from 'node:fs/promises';
+import {marked} from 'marked';
+
+const site = JSON.parse(await readFile('site.json', 'utf8'));
+const categories = {
+  life: {label: '生活记录', description: '随笔、散步和日常观察。'},
+  tech: {label: '技术笔记', description: '开发实践、问题排查和技术总结。'},
+};
+const nav = [['生活记录', 'life'], ['技术笔记', 'tech'], ['归档', 'archive'], ['关于', 'about']];
+const escape = text => String(text).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
+const articles = [];
+for (const filename of await readdir('content')) {
+  if (!filename.endsWith('.md')) continue;
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*\.md$/.test(filename)) throw Error(`无效的文章文件名 ${filename}`);
+  const raw = (await readFile(`content/${filename}`, 'utf8')).replace(/\r\n/g, '\n');
+  const match = raw.match(/^---\n([\s\S]+?)\n---\n([\s\S]*)$/);
+  if (!match) throw Error(`${filename} 缺少文章信息`);
+  const meta = Object.fromEntries(match[1].split('\n').filter(Boolean).map(line => {
+    const entry = line.match(/^([a-z]+):\s*(.+)$/);
+    if (!entry) throw Error(`${filename} 中的文章信息格式无效`);
+    return [entry[1], entry[2].trim()];
+  }));
+  if (meta.draft === 'true') continue;
+  if (!meta.title || !meta.summary || !Object.hasOwn(categories, meta.category) || !/^\d{4}-\d{2}-\d{2}$/.test(meta.date ?? '')) {
+    throw Error(`${filename} 需要填写有效的 title、summary、category 和 date`);
+  }
+  const date = new Date(meta.date);
+  if (!Number.isFinite(+date) || date.toISOString().slice(0, 10) !== meta.date) throw Error(`${filename} 的日期无效`);
+  articles.push({...meta, slug: filename.slice(0, -3), body: marked.parse(match[2]), example: meta.sample === 'true'});
+}
+articles.sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
+
+function page({title, description = site.description, current, root, body}) {
+  const documentTitle = title ? `${title} · ${site.title}` : site.title;
+  return `<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="${escape(description)}">
+  <meta name="color-scheme" content="light dark">
+  <title>${escape(documentTitle)}</title>
+  <link rel="stylesheet" href="${root}assets/site.css">
+  <script src="${root}assets/theme.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="shell site-header">
+    <a class="brand" href="${root}" ${current === 'home' ? 'aria-current="page"' : ''}><span class="brand-mark" aria-hidden="true">✳</span>${escape(site.title)}</a>
+    <nav aria-label="主导航">${nav.map(([label, path]) => `<a href="${root}${path}/" ${current === path ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
+    <button id="theme-toggle" class="theme-toggle" type="button" hidden>☾</button>
+  </header>
+  <main id="main" class="shell">${body}</main>
+  <footer class="shell site-footer"><a href="${root}">${escape(site.title)}</a><a href="${root}about/">关于本站 ↗</a></footer>
+</body>
+</html>\n`;
+}
+
+function articleList(posts, root) {
+  if (!posts.length) return '<p class="muted">这里还没有文章。</p>';
+  return `<div class="article-list">${posts.map(post => `<article class="entry">
+    <div class="entry-meta"><span class="category ${post.category}">${categories[post.category].label}</span><time datetime="${post.date}">${post.date.replaceAll('-', '.')}</time>${post.example ? '<span>示例</span>' : ''}</div>
+    <h3><a href="${root}posts/${post.slug}/">${escape(post.title)} <span aria-hidden="true">↗</span></a></h3>
+    <p>${escape(post.summary)}</p>
+  </article>`).join('')}</div>`;
+}
+
+const home = `<section class="hero">
+  <div class="hero-copy">
+    <h1><span>日常之外，</span><em>还有代码。</em></h1>
+    <p>${escape(site.description)}</p>
+    <div class="hero-links"><a class="primary" href="archive/">浏览文章 <span aria-hidden="true">↗</span></a><a href="about/">关于本站 <span aria-hidden="true">→</span></a></div>
+  </div>
+  <figure class="hero-photo"><img src="assets/forest.jpg" width="1100" height="733" alt="" fetchpriority="high"></figure>
+</section>
+<section class="recent" aria-labelledby="recent-title"><div class="section-head"><h2 id="recent-title">最近文章</h2><a href="archive/">查看归档 <span aria-hidden="true">↗</span></a></div>${articleList(articles.slice(0, 6), './')}</section>`;
+
+const pages = new Map([['index.html', page({current:'home', root:'./', body:home})]]);
+for (const [key, {label, description}] of Object.entries(categories)) {
+  const body = `<header class="page-heading"><h1>${label}</h1><p>${description}</p></header><section aria-label="文章列表">${articleList(articles.filter(post => post.category === key), '../')}</section>`;
+  pages.set(`${key}/index.html`, page({title:label, description, current:key, root:'../', body}));
+}
+const years = [...new Set(articles.map(post => post.date.slice(0, 4)))];
+const archiveSections = years.map(year => `<section class="archive-year"><h2>${year}</h2>${articleList(articles.filter(post => post.date.startsWith(year)), '../')}</section>`).join('');
+pages.set('archive/index.html', page({title:'归档', current:'archive', root:'../', body:`<header class="page-heading"><h1>归档</h1><p>按年份浏览全部文章。</p></header>${archiveSections || '<p class="muted">这里还没有文章。</p>'}`}));
+pages.set('about/index.html', page({title:'关于', current:'about', root:'../', body:`<header class="page-heading"><h1>关于本站</h1></header><div class="prose"><p>${escape(site.about)}</p></div>`}));
+for (const post of articles) {
+  const category = categories[post.category].label;
+  const body = `<article class="post"><a class="back" href="../../${post.category}/">← ${category}</a><header class="page-heading"><time datetime="${post.date}">${post.date}</time><h1>${escape(post.title)}</h1><p>${escape(post.summary)}</p>${post.example ? '<p class="example">这是一篇用于展示网站的示例文章。</p>' : ''}</header><div class="prose">${post.body}</div></article>`;
+  pages.set(`posts/${post.slug}/index.html`, page({title:post.title, description:post.summary, root:'../../', body}));
+}
+
+// Regenerate article routes so removed posts disappear on the next deploy.
+await rm('docs/posts', {recursive: true, force: true});
+await mkdir('docs/assets', {recursive: true});
+for (const asset of ['site.css', 'theme.js', 'forest.jpg']) await copyFile(`assets/${asset}`, `docs/assets/${asset}`);
+await writeFile('docs/.nojekyll', '');
+for (const [path, html] of pages) {
+  const directory = path.lastIndexOf('/');
+  if (directory >= 0) await mkdir(`docs/${path.slice(0, directory)}`, {recursive: true});
+  await writeFile(`docs/${path}`, html);
+}
+console.log(`已生成 ${pages.size} 个页面，含 ${articles.length} 篇文章。`);
