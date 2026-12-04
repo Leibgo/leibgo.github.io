@@ -6,8 +6,9 @@
   <meta name="description" content="每一条记忆，都是关于未来的一次预测">
   <meta name="color-scheme" content="light dark">
   <title>自言之地</title>
-  <link rel="stylesheet" href="./assets/site.css?v=94dfa5e0b359">
+  <link rel="stylesheet" href="./assets/site.css?v=16fe07fb23b8">
   <script src="./assets/theme.js" defer></script>
+  <script src="./assets/timeline.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">跳到正文</a>
@@ -21,7 +22,7 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><section class="hero" aria-label="网站简介与栏目">
+  <main id="main" class="shell home-main"><section class="hero" aria-label="网站简介与栏目">
   <div class="hero-feature">
     <div class="hero-copy">
       <h1>每一条记忆，<br>都是关于未来的一次预测</h1>
@@ -39,11 +40,33 @@
     </ul>
   </aside>
 </section>
+<div class="home-content">
+<aside class="life-timeline" aria-labelledby="timeline-title" id="life-timeline">
+  <h2 id="timeline-title">人生时间线</h2>
+  <ol class="timeline-list"><li><button class="timeline-node" type="button" aria-current="step">
+    <time datetime="1997">1997</time><span class="timeline-event">出生于浙江宁波</span>
+  </button></li><li><button class="timeline-node" type="button">
+    <time datetime="2013">2013</time><span class="timeline-event">与爱人相遇于高中</span>
+  </button></li><li><button class="timeline-node" type="button">
+    <time datetime="2016">2016</time><span class="timeline-event">中国计量大学现代科技学院</span>
+  </button></li><li><button class="timeline-node" type="button">
+    <time datetime="2020">2020</time><span class="timeline-event">杭州电子科技大学</span>
+  </button></li><li><button class="timeline-node" type="button">
+    <time datetime="2023">2023</time><span class="timeline-event">群核科技</span>
+  </button></li></ol>
+  <div class="timeline-controls" hidden>
+    <button type="button" data-timeline-prev aria-label="上一个节点">←</button>
+    <button type="button" data-timeline-play>播放</button>
+    <button type="button" data-timeline-next aria-label="下一个节点">→</button>
+    <output class="timeline-count" aria-live="off">1 / 5</output>
+  </div>
+</aside>
 <section class="recent" aria-labelledby="recent-title"><div class="section-head"><h2 id="recent-title">最近文章</h2><a href="archive/">查看归档 <span aria-hidden="true">↗</span></a></div><div class="article-list"><article class="entry">
     <div class="entry-meta"><span class="category tech">技术笔记</span><a class="category tech" href="./tech/agent/">Agent</a><time datetime="2026-12-04">2026.12.04</time></div>
     <h3 class="entry-title"><a href="./posts/agent-memory-architecture/">Agent 记忆架构 <span aria-hidden="true">↗</span></a></h3>
     <p>拆解 Agent 的短期记忆、长期记忆和原始记录，梳理写入、离线巩固、检索与验收方法。</p>
-  </article></div></section></main>
+  </article></div></section>
+</div></main>
   <footer class="shell site-footer home-footer"><a href="./">自言之地</a><a href="./about/">关于我 ↗</a></footer>
 </body>
 </html>

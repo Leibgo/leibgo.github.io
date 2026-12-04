@@ -50,7 +50,8 @@ function page({title, description = site.description, current, root, body}) {
   <meta name="color-scheme" content="light dark">
   <title>${escape(documentTitle)}</title>
   <link rel="stylesheet" href="${root}assets/site.css?v=${stylesheetVersion}">
-  <script src="${root}assets/theme.js" defer></script>
+  <script src="${root}assets/theme.js" defer></script>${current === 'home' ? `
+  <script src="${root}assets/timeline.js" defer></script>` : ''}
 </head>
 <body>
   <a class="skip" href="#main">跳到正文</a>
@@ -68,7 +69,7 @@ function page({title, description = site.description, current, root, body}) {
       </div>
     </div>
   </header>
-  <main id="main" class="shell">${body}</main>
+  <main id="main" class="shell${current === 'home' ? ' home-main' : ''}">${body}</main>
   <footer class="shell site-footer${current === 'home' ? ' home-footer' : ''}"><a href="${root}">${escape(site.title)}</a><a href="${root}about/">关于我 ↗</a></footer>
 </body>
 </html>\n`;
@@ -86,6 +87,19 @@ function articleList(posts, root) {
     <p>${escape(post.summary)}</p>
   </article>`).join('')}</div>`;
 }
+
+const timeline = `<aside class="life-timeline" aria-labelledby="timeline-title" id="life-timeline">
+  <h2 id="timeline-title">人生时间线</h2>
+  <ol class="timeline-list">${site.timeline.map(({year, event}, index) => `<li><button class="timeline-node" type="button"${index === 0 ? ' aria-current="step"' : ''}>
+    <time datetime="${escape(year)}">${escape(year)}</time><span class="timeline-event">${escape(event)}</span>
+  </button></li>`).join('')}</ol>
+  <div class="timeline-controls" hidden>
+    <button type="button" data-timeline-prev aria-label="上一个节点">←</button>
+    <button type="button" data-timeline-play>播放</button>
+    <button type="button" data-timeline-next aria-label="下一个节点">→</button>
+    <output class="timeline-count" aria-live="off">1 / ${site.timeline.length}</output>
+  </div>
+</aside>`;
 
 const home = `<section class="hero" aria-label="网站简介与栏目">
   <div class="hero-feature">
@@ -105,7 +119,10 @@ const home = `<section class="hero" aria-label="网站简介与栏目">
     </ul>
   </aside>
 </section>
-<section class="recent" aria-labelledby="recent-title"><div class="section-head"><h2 id="recent-title">最近文章</h2><a href="archive/">查看归档 <span aria-hidden="true">↗</span></a></div>${articleList(articles.slice(0, 6), './')}</section>`;
+<div class="home-content">
+${timeline}
+<section class="recent" aria-labelledby="recent-title"><div class="section-head"><h2 id="recent-title">最近文章</h2><a href="archive/">查看归档 <span aria-hidden="true">↗</span></a></div>${articleList(articles.slice(0, 6), './')}</section>
+</div>`;
 
 const pages = new Map([['index.html', page({current:'home', root:'./', body:home})]]);
 for (const [key, {label, description}] of Object.entries(categories)) {
@@ -132,7 +149,7 @@ for (const post of articles) {
 // Regenerate article routes so removed posts disappear on the next deploy.
 await rm('docs/posts', {recursive: true, force: true});
 await mkdir('docs/assets', {recursive: true});
-for (const asset of ['site.css', 'theme.js', 'stadium.jpg', 'stadium-cover.webp', 'stadium-panorama.jpg', 'newsreader-italic-latin.woff2', 'newsreader-OFL.txt']) await copyFile(`assets/${asset}`, `docs/assets/${asset}`);
+for (const asset of ['site.css', 'theme.js', 'timeline.js', 'stadium.jpg', 'stadium-cover.webp', 'stadium-panorama.jpg', 'newsreader-italic-latin.woff2', 'newsreader-OFL.txt']) await copyFile(`assets/${asset}`, `docs/assets/${asset}`);
 await writeFile('docs/.nojekyll', '');
 for (const [path, html] of pages) {
   const directory = path.lastIndexOf('/');
