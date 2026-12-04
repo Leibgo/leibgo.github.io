@@ -11,10 +11,15 @@
 </head>
 <body>
   <a class="skip" href="#main">跳到正文</a>
-  <header class="shell site-header">
-    <a class="brand" href="../" ><span class="brand-mark" aria-hidden="true">✳</span>日常与代码</a>
-    <nav aria-label="主导航"><a href="../life/" aria-current="page">生活记录</a><a href="../tech/" >技术笔记</a><a href="../archive/" >归档</a><a href="../about/" >关于</a></nav>
-    <button id="theme-toggle" class="theme-toggle" type="button" hidden>☾</button>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="../" ><span class="brand-mark" aria-hidden="true">✳</span>日常与代码</a>
+      <nav class="site-nav" id="site-nav" aria-label="主导航"><a href="../life/" aria-current="page">生活记录</a><a href="../tech/" >技术笔记</a><a href="../archive/" >归档</a><a href="../about/" >关于</a></nav>
+      <div class="header-actions">
+        <button id="theme-toggle" class="icon-button" type="button" hidden>☾</button>
+        <button id="nav-toggle" class="icon-button nav-toggle" type="button" aria-label="展开导航" aria-controls="site-nav" aria-expanded="false" hidden><span aria-hidden="true">☰</span></button>
+      </div>
+    </div>
   </header>
   <main id="main" class="shell"><header class="page-heading"><h1>生活记录</h1><p>随笔、散步和日常观察。</p></header><section aria-label="文章列表"><p class="muted">这里还没有文章。</p></section></main>
   <footer class="shell site-footer"><a href="../">日常与代码</a><a href="../about/">关于本站 ↗</a></footer>

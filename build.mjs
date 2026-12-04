@@ -51,10 +51,15 @@ function page({title, description = site.description, current, root, body}) {
 </head>
 <body>
   <a class="skip" href="#main">跳到正文</a>
-  <header class="shell site-header">
-    <a class="brand" href="${root}" ${current === 'home' ? 'aria-current="page"' : ''}><span class="brand-mark" aria-hidden="true">✳</span>${escape(site.title)}</a>
-    <nav aria-label="主导航">${nav.map(([label, path]) => `<a href="${root}${path}/" ${current === path ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
-    <button id="theme-toggle" class="theme-toggle" type="button" hidden>☾</button>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="${root}" ${current === 'home' ? 'aria-current="page"' : ''}><span class="brand-mark" aria-hidden="true">✳</span>${escape(site.title)}</a>
+      <nav class="site-nav" id="site-nav" aria-label="主导航">${nav.map(([label, path]) => `<a href="${root}${path}/" ${current === path ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
+      <div class="header-actions">
+        <button id="theme-toggle" class="icon-button" type="button" hidden>☾</button>
+        <button id="nav-toggle" class="icon-button nav-toggle" type="button" aria-label="展开导航" aria-controls="site-nav" aria-expanded="false" hidden><span aria-hidden="true">☰</span></button>
+      </div>
+    </div>
   </header>
   <main id="main" class="shell">${body}</main>
   <footer class="shell site-footer"><a href="${root}">${escape(site.title)}</a><a href="${root}about/">关于本站 ↗</a></footer>
@@ -70,18 +75,28 @@ function articleList(posts, root) {
   if (!posts.length) return '<p class="muted">这里还没有文章。</p>';
   return `<div class="article-list">${posts.map(post => `<article class="entry">
     <div class="entry-meta"><span class="category ${post.category}">${categories[post.category].label}</span>${post.topic ? topicLink(post.topic, root) : ''}<time datetime="${post.date}">${post.date.replaceAll('-', '.')}</time>${post.example ? '<span>示例</span>' : ''}</div>
-    <h3><a href="${root}posts/${post.slug}/">${escape(post.title)} <span aria-hidden="true">↗</span></a></h3>
+    <h3 class="entry-title"><a href="${root}posts/${post.slug}/">${escape(post.title)} <span aria-hidden="true">↗</span></a></h3>
     <p>${escape(post.summary)}</p>
   </article>`).join('')}</div>`;
 }
 
-const home = `<section class="hero">
-  <div class="hero-copy">
-    <h1><span>日常之外，</span><em>还有代码。</em></h1>
-    <p>${escape(site.description)}</p>
-    <div class="hero-links"><a class="primary" href="archive/">浏览文章 <span aria-hidden="true">↗</span></a><a href="about/">关于本站 <span aria-hidden="true">→</span></a></div>
+const home = `<section class="hero" aria-label="网站简介与栏目">
+  <div class="hero-feature">
+    <div class="hero-copy">
+      <h1><span>日常之外，</span><em>还有代码。</em></h1>
+      <p>${escape(site.description)}</p>
+      <div class="hero-links"><a class="primary" href="archive/">浏览文章 <span aria-hidden="true">↗</span></a><a class="hero-secondary" href="about/">关于本站 <span aria-hidden="true">→</span></a></div>
+    </div>
+    <figure class="hero-photo"><img src="assets/forest.jpg" width="1100" height="733" alt="" fetchpriority="high"></figure>
   </div>
-  <figure class="hero-photo"><img src="assets/forest.jpg" width="1100" height="733" alt="" fetchpriority="high"></figure>
+  <aside class="hero-index" aria-labelledby="index-title">
+    <h2 id="index-title">栏目索引</h2>
+    <ul class="index-list">
+      <li><a class="index-link" href="life/"><strong>生活记录</strong><span>随笔与日常观察</span><b aria-hidden="true">↗</b></a></li>
+      <li><a class="index-link" href="tech/"><strong>技术笔记</strong><span>开发实践与技术总结</span><b aria-hidden="true">↗</b></a><a class="category tech index-topic" href="tech/agent/">Agent <span aria-hidden="true">↗</span></a></li>
+      <li><a class="index-link" href="archive/"><strong>归档</strong><span>按年份浏览文章</span><b aria-hidden="true">↗</b></a></li>
+    </ul>
+  </aside>
 </section>
 <section class="recent" aria-labelledby="recent-title"><div class="section-head"><h2 id="recent-title">最近文章</h2><a href="archive/">查看归档 <span aria-hidden="true">↗</span></a></div>${articleList(articles.slice(0, 6), './')}</section>`;
 

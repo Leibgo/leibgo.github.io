@@ -21,3 +21,33 @@ toggle.addEventListener('click', () => {
 system.addEventListener('change', ({matches}) => {
   if (!getStored()) update(matches ? 'dark' : 'light');
 });
+
+const header = document.querySelector('.site-header');
+const menuButton = document.querySelector('#nav-toggle');
+const nav = document.querySelector('#site-nav');
+const mobile = matchMedia('(max-width: 760px)');
+
+function setMenu(open) {
+  header.dataset.menu = open ? 'open' : 'closed';
+  menuButton.setAttribute('aria-expanded', String(open));
+  menuButton.setAttribute('aria-label', open ? '收起导航' : '展开导航');
+  menuButton.firstElementChild.textContent = open ? '×' : '☰';
+}
+
+setMenu(false);
+menuButton.hidden = false;
+menuButton.addEventListener('click', () => {
+  const open = header.dataset.menu !== 'open';
+  setMenu(open);
+  if (open) nav.querySelector('a')?.focus();
+});
+header.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !mobile.matches || header.dataset.menu !== 'open') return;
+  event.preventDefault();
+  setMenu(false);
+  menuButton.focus();
+});
+document.addEventListener('pointerdown', event => {
+  if (!header.contains(event.target)) setMenu(false);
+});
+mobile.addEventListener('change', () => setMenu(false));
