@@ -69,7 +69,7 @@ function page({title, description = site.description, current, root, body}) {
     </div>
   </header>
   <main id="main" class="shell">${body}</main>
-  <footer class="shell site-footer"><a href="${root}">${escape(site.title)}</a><a href="${root}about/">关于我 ↗</a></footer>
+  <footer class="shell site-footer${current === 'home' ? ' home-footer' : ''}"><a href="${root}">${escape(site.title)}</a><a href="${root}about/">关于我 ↗</a></footer>
 </body>
 </html>\n`;
 }
