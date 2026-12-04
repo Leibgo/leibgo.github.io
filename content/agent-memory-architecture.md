@@ -99,4 +99,4 @@ Anthropic《Introducing Contextual Retrieval》强调为 chunk 补充上下文�
 ## 六、资料与链接状态
 
 1. [Anthropic 《The components of agent memory》](https://www.anthropic.com/research/components-of-agent-memory)
-2. [Anthropic《Introducing Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval)
+2. [Anthropic《Introducing Contextual Retrieval》](https://www.anthropic.com/news/contextual-retrieval)
