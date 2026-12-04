@@ -115,20 +115,18 @@ a.category:hover { color: var(--ink); text-decoration: underline; text-underline
 .prose table { display: block; overflow: auto; border-collapse: collapse; }
 .prose th, .prose td { border: 1px solid var(--line); padding: .35rem .65rem; }
 .site-footer { display: flex; justify-content: space-between; gap: 1rem; margin-top: 3.4rem; padding: 1.2rem 0 2rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; }
-/* Expand the homepage hero into the right gutter while reserving the left gutter. */
+/* Expand the homepage into the right gutter while reserving the left gutter. */
 @media (min-width: 1500px) {
   .hero, .recent, .home-footer {
     --wide-span: calc(100% + min(44rem, (100vw - 100%) / 2 - 3rem));
   }
-  .hero {
-    width: var(--wide-span);
-    grid-template-columns: minmax(0, 1fr) 20rem;
-  }
-  .recent, .home-footer {
+  .hero, .recent { width: var(--wide-span); }
+  .hero { grid-template-columns: minmax(0, 1fr) 20rem; }
+  .home-footer {
     position: relative;
     border-top-color: transparent;
   }
-  .recent::before, .home-footer::before {
+  .home-footer::before {
     position: absolute;
     top: -1px;
     left: 0;
