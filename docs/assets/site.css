@@ -59,6 +59,7 @@ nav a[aria-current='page'] { color: var(--accent); text-decoration: underline; t
 .entry-meta { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; color: var(--muted); font-size: .79rem; }
 .category { padding: .13rem .55rem; border-radius: 5px; background: var(--tag); color: var(--ink); }
 .category.tech { background: var(--tech); }
+.topic-nav { margin-top: 1rem; font-size: .9rem; }
 .entry h3 { margin: .55rem 0 .22rem; font-size: 1.18rem; line-height: 1.5; }
 .entry h3 span { color: var(--accent); font-size: .8em; }
 .entry p, .page-heading p, .page-heading time, .muted { color: var(--muted); margin: 0; }

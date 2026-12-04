@@ -6,6 +6,9 @@ const categories = {
   life: {label: '生活记录', description: '随笔、散步和日常观察。'},
   tech: {label: '技术笔记', description: '开发实践、问题排查和技术总结。'},
 };
+const topics = {
+  agent: {label: 'Agent', description: '关于 Agent 的架构与实践。'},
+};
 const nav = [['生活记录', 'life'], ['技术笔记', 'tech'], ['归档', 'archive'], ['关于', 'about']];
 const escape = text => String(text).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 const articles = [];
@@ -23,6 +26,9 @@ for (const filename of await readdir('content')) {
   if (meta.draft === 'true') continue;
   if (!meta.title || !meta.summary || !Object.hasOwn(categories, meta.category) || !/^\d{4}-\d{2}-\d{2}$/.test(meta.date ?? '')) {
     throw Error(`${filename} 需要填写有效的 title、summary、category 和 date`);
+  }
+  if (meta.topic && (meta.category !== 'tech' || !Object.hasOwn(topics, meta.topic))) {
+    throw Error(`${filename} 的技术专题无效：${meta.topic}`);
   }
   const date = new Date(meta.date);
   if (!Number.isFinite(+date) || date.toISOString().slice(0, 10) !== meta.date) throw Error(`${filename} 的日期无效`);
@@ -56,10 +62,14 @@ function page({title, description = site.description, current, root, body}) {
 </html>\n`;
 }
 
+function topicLink(key, root) {
+  return `<a class="category tech" href="${root}tech/${key}/">${topics[key].label}</a>`;
+}
+
 function articleList(posts, root) {
   if (!posts.length) return '<p class="muted">这里还没有文章。</p>';
   return `<div class="article-list">${posts.map(post => `<article class="entry">
-    <div class="entry-meta"><span class="category ${post.category}">${categories[post.category].label}</span><time datetime="${post.date}">${post.date.replaceAll('-', '.')}</time>${post.example ? '<span>示例</span>' : ''}</div>
+    <div class="entry-meta"><span class="category ${post.category}">${categories[post.category].label}</span>${post.topic ? topicLink(post.topic, root) : ''}<time datetime="${post.date}">${post.date.replaceAll('-', '.')}</time>${post.example ? '<span>示例</span>' : ''}</div>
     <h3><a href="${root}posts/${post.slug}/">${escape(post.title)} <span aria-hidden="true">↗</span></a></h3>
     <p>${escape(post.summary)}</p>
   </article>`).join('')}</div>`;
@@ -77,8 +87,15 @@ const home = `<section class="hero">
 
 const pages = new Map([['index.html', page({current:'home', root:'./', body:home})]]);
 for (const [key, {label, description}] of Object.entries(categories)) {
-  const body = `<header class="page-heading"><h1>${label}</h1><p>${description}</p></header><section aria-label="文章列表">${articleList(articles.filter(post => post.category === key), '../')}</section>`;
+  const topicNav = key === 'tech'
+    ? `<nav class="topic-nav" aria-label="技术笔记分类">${Object.keys(topics).map(topic => topicLink(topic, '../')).join('')}</nav>`
+    : '';
+  const body = `<header class="page-heading"><h1>${label}</h1><p>${description}</p></header>${topicNav}<section aria-label="文章列表">${articleList(articles.filter(post => post.category === key), '../')}</section>`;
   pages.set(`${key}/index.html`, page({title:label, description, current:key, root:'../', body}));
+}
+for (const [key, {label, description}] of Object.entries(topics)) {
+  const body = `<header class="page-heading"><a class="back" href="../">← 技术笔记</a><h1>${label}</h1><p>${description}</p></header><section aria-label="文章列表">${articleList(articles.filter(post => post.topic === key), '../../')}</section>`;
+  pages.set(`tech/${key}/index.html`, page({title:label, description, root:'../../', body}));
 }
 const years = [...new Set(articles.map(post => post.date.slice(0, 4)))];
 const archiveSections = years.map(year => `<section class="archive-year"><h2>${year}</h2>${articleList(articles.filter(post => post.date.startsWith(year)), '../')}</section>`).join('');
@@ -86,7 +103,7 @@ pages.set('archive/index.html', page({title:'归档', current:'archive', root:'.
 pages.set('about/index.html', page({title:'关于', current:'about', root:'../', body:`<header class="page-heading"><h1>关于本站</h1></header><div class="prose"><p>${escape(site.about)}</p></div>`}));
 for (const post of articles) {
   const category = categories[post.category].label;
-  const body = `<article class="post"><a class="back" href="../../${post.category}/">← ${category}</a><header class="page-heading"><time datetime="${post.date}">${post.date}</time><h1>${escape(post.title)}</h1><p>${escape(post.summary)}</p>${post.example ? '<p class="example">这是一篇用于展示网站的示例文章。</p>' : ''}</header><div class="prose">${post.body}</div></article>`;
+  const body = `<article class="post"><a class="back" href="../../${post.category}/">← ${category}</a><header class="page-heading"><time datetime="${post.date}">${post.date}</time><h1>${escape(post.title)}</h1><p>${escape(post.summary)}</p>${post.topic ? `<div class="entry-meta topic-nav">${topicLink(post.topic, '../../')}</div>` : ''}${post.example ? '<p class="example">这是一篇用于展示网站的示例文章。</p>' : ''}</header><div class="prose">${post.body}</div></article>`;
   pages.set(`posts/${post.slug}/index.html`, page({title:post.title, description:post.summary, root:'../../', body}));
 }
 
