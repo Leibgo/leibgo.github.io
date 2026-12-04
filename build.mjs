@@ -122,7 +122,7 @@ for (const [key, {label, description}] of Object.entries(topics)) {
 const years = [...new Set(articles.map(post => post.date.slice(0, 4)))];
 const archiveSections = years.map(year => `<section class="archive-year"><h2>${year}</h2>${articleList(articles.filter(post => post.date.startsWith(year)), '../')}</section>`).join('');
 pages.set('archive/index.html', page({title:'归档', current:'archive', root:'../', body:`<header class="page-heading"><h1>归档</h1><p>按年份浏览全部文章。</p></header>${archiveSections || '<p class="muted">这里还没有文章。</p>'}`}));
-pages.set('about/index.html', page({title:'关于我', current:'about', root:'../', body:`<header class="page-heading"><h1>关于我</h1></header><div class="prose"><p>${escape(site.about)}</p></div>`}));
+pages.set('about/index.html', page({title:'关于我', current:'about', root:'../', body:`<header class="page-heading"><h1>关于我</h1></header><div class="prose"><p>${escape(site.about).replaceAll('\n', '<br>')}</p></div>`}));
 for (const post of articles) {
   const category = categories[post.category].label;
   const body = `<article class="post"><a class="back" href="../../${post.category}/">← ${category}</a><header class="page-heading"><time datetime="${post.date}">${post.date}</time><h1>${escape(post.title)}</h1><p>${escape(post.summary)}</p>${post.topic ? `<div class="entry-meta topic-nav">${topicLink(post.topic, '../../')}</div>` : ''}${post.example ? '<p class="example">这是一篇用于展示网站的示例文章。</p>' : ''}</header><div class="prose">${post.body}</div></article>`;
