@@ -115,6 +115,22 @@ a.category:hover { color: var(--ink); text-decoration: underline; text-underline
 .prose table { display: block; overflow: auto; border-collapse: collapse; }
 .prose th, .prose td { border: 1px solid var(--line); padding: .35rem .65rem; }
 .site-footer { display: flex; justify-content: space-between; gap: 1rem; margin-top: 3.4rem; padding: 1.2rem 0 2rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; }
+/* Expand the homepage hero into the right gutter while reserving the left gutter. */
+@media (min-width: 1500px) {
+  .hero {
+    width: calc(100% + min(44rem, (100vw - 100%) / 2 - 3rem));
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+  .hero-photo {
+    left: 0;
+    background: linear-gradient(110deg, #35424a, #1c2429 72%);
+    clip-path: polygon(33% 0, 100% 0, 100% 100%, 0 100%);
+  }
+  .hero-photo img { object-fit: contain; object-position: right center; }
+  .hero-feature::after {
+    background: linear-gradient(90deg, #151514 25%, #15151466 35%, transparent 48%);
+  }
+}
 @media (max-width: 760px) {
   .shell { width: calc(100% - 32px); }
   .header-inner { grid-template-columns: 1fr auto; min-height: 64px; gap: 0 .5rem; }
