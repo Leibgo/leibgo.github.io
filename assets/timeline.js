@@ -5,6 +5,9 @@ const previous = timeline.querySelector('[data-timeline-prev]');
 const next = timeline.querySelector('[data-timeline-next]');
 const play = timeline.querySelector('[data-timeline-play]');
 const count = timeline.querySelector('.timeline-count');
+const wires = [...timeline.querySelectorAll('.timeline-wires > path')];
+const detailYear = timeline.querySelector('.timeline-detail time');
+const detailEvent = timeline.querySelector('.timeline-detail span');
 const last = nodes.length - 1;
 let active = 0;
 let timer;
@@ -12,10 +15,17 @@ let timer;
 function select(index) {
   active = Math.max(0, Math.min(index, last));
   nodes.forEach((node, position) => {
-    node.parentElement.classList.toggle('is-past', position < active);
     if (position === active) node.setAttribute('aria-current', 'step');
     else node.removeAttribute('aria-current');
   });
+  wires.forEach((wire, position) => {
+    wire.classList.toggle('is-past', position < active - 1);
+    wire.classList.toggle('is-active', active === 0 ? position === 0 : position === active - 1);
+  });
+  const year = nodes[active].querySelector('time');
+  detailYear.dateTime = year.dateTime;
+  detailYear.textContent = year.textContent;
+  detailEvent.textContent = nodes[active].querySelector('.timeline-event').textContent;
   previous.disabled = active === 0;
   next.disabled = active === last;
   count.textContent = `${active + 1} / ${nodes.length}`;

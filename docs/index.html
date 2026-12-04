@@ -6,9 +6,9 @@
   <meta name="description" content="每一条记忆，都是关于未来的一次预测">
   <meta name="color-scheme" content="light dark">
   <title>自言之地</title>
-  <link rel="stylesheet" href="./assets/site.css?v=16fe07fb23b8">
+  <link rel="stylesheet" href="./assets/site.css?v=208afa9d235e">
   <script src="./assets/theme.js" defer></script>
-  <script src="./assets/timeline.js" defer></script>
+  <script src="./assets/timeline.js?v=6f3609a24a72" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">跳到正文</a>
@@ -42,18 +42,25 @@
 </section>
 <div class="home-content">
 <aside class="life-timeline" aria-labelledby="timeline-title" id="life-timeline">
-  <h2 id="timeline-title">人生时间线</h2>
-  <ol class="timeline-list"><li><button class="timeline-node" type="button" aria-current="step">
-    <time datetime="1997">1997</time><span class="timeline-event">出生于浙江宁波</span>
-  </button></li><li><button class="timeline-node" type="button">
-    <time datetime="2013">2013</time><span class="timeline-event">与爱人相遇于高中</span>
-  </button></li><li><button class="timeline-node" type="button">
-    <time datetime="2016">2016</time><span class="timeline-event">中国计量大学现代科技学院</span>
-  </button></li><li><button class="timeline-node" type="button">
-    <time datetime="2020">2020</time><span class="timeline-event">杭州电子科技大学</span>
-  </button></li><li><button class="timeline-node" type="button">
-    <time datetime="2023">2023</time><span class="timeline-event">群核科技</span>
-  </button></li></ol>
+  <header class="timeline-header"><h2 id="timeline-title">人生流程图</h2><span class="timeline-status">1997–2023</span></header>
+  <div class="timeline-graph">
+    <svg class="timeline-wires" viewBox="0 0 100 120" preserveAspectRatio="none" aria-hidden="true">
+      <defs><marker id="timeline-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 7 7"><path d="M1 1L6 3.5L1 6" fill="none" stroke="context-stroke"/></marker></defs>
+      <path d="M 24 20 H 54"/><path d="M 76 24 V 47"/><path d="M 76 60 H 46"/><path d="M 24 64 V 87"/>
+    </svg>
+    <ol class="timeline-list"><li><button class="timeline-node" type="button" aria-current="step">
+      <time datetime="1997">1997</time><span class="timeline-event">出生于浙江宁波</span>
+    </button></li><li><button class="timeline-node" type="button">
+      <time datetime="2013">2013</time><span class="timeline-event">与爱人相遇于高中</span>
+    </button></li><li><button class="timeline-node" type="button">
+      <time datetime="2016">2016</time><span class="timeline-event">中国计量大学现代科技学院</span>
+    </button></li><li><button class="timeline-node" type="button">
+      <time datetime="2020">2020</time><span class="timeline-event">杭州电子科技大学</span>
+    </button></li><li><button class="timeline-node" type="button">
+      <time datetime="2023">2023</time><span class="timeline-event">群核科技</span>
+    </button></li></ol>
+  </div>
+  <div class="timeline-detail" aria-live="polite"><time datetime="1997">1997</time><span>出生于浙江宁波</span></div>
   <div class="timeline-controls" hidden>
     <button type="button" data-timeline-prev aria-label="上一个节点">←</button>
     <button type="button" data-timeline-play>播放</button>

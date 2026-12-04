@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import {marked} from 'marked';
 
 const stylesheetVersion = createHash('sha256').update(await readFile('assets/site.css')).digest('hex').slice(0, 12);
+const timelineVersion = createHash('sha256').update(await readFile('assets/timeline.js')).digest('hex').slice(0, 12);
 
 const site = JSON.parse(await readFile('site.json', 'utf8'));
 const categories = {
@@ -51,7 +52,7 @@ function page({title, description = site.description, current, root, body}) {
   <title>${escape(documentTitle)}</title>
   <link rel="stylesheet" href="${root}assets/site.css?v=${stylesheetVersion}">
   <script src="${root}assets/theme.js" defer></script>${current === 'home' ? `
-  <script src="${root}assets/timeline.js" defer></script>` : ''}
+  <script src="${root}assets/timeline.js?v=${timelineVersion}" defer></script>` : ''}
 </head>
 <body>
   <a class="skip" href="#main">跳到正文</a>
@@ -89,10 +90,17 @@ function articleList(posts, root) {
 }
 
 const timeline = `<aside class="life-timeline" aria-labelledby="timeline-title" id="life-timeline">
-  <h2 id="timeline-title">人生时间线</h2>
-  <ol class="timeline-list">${site.timeline.map(({year, event}, index) => `<li><button class="timeline-node" type="button"${index === 0 ? ' aria-current="step"' : ''}>
-    <time datetime="${escape(year)}">${escape(year)}</time><span class="timeline-event">${escape(event)}</span>
-  </button></li>`).join('')}</ol>
+  <header class="timeline-header"><h2 id="timeline-title">人生流程图</h2><span class="timeline-status">${site.timeline[0].year}–${site.timeline.at(-1).year}</span></header>
+  <div class="timeline-graph">
+    <svg class="timeline-wires" viewBox="0 0 100 120" preserveAspectRatio="none" aria-hidden="true">
+      <defs><marker id="timeline-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 7 7"><path d="M1 1L6 3.5L1 6" fill="none" stroke="context-stroke"/></marker></defs>
+      <path d="M 24 20 H 54"/><path d="M 76 24 V 47"/><path d="M 76 60 H 46"/><path d="M 24 64 V 87"/>
+    </svg>
+    <ol class="timeline-list">${site.timeline.map(({year, event}, index) => `<li><button class="timeline-node" type="button"${index === 0 ? ' aria-current="step"' : ''}>
+      <time datetime="${escape(year)}">${escape(year)}</time><span class="timeline-event">${escape(event)}</span>
+    </button></li>`).join('')}</ol>
+  </div>
+  <div class="timeline-detail" aria-live="polite"><time datetime="${escape(site.timeline[0].year)}">${escape(site.timeline[0].year)}</time><span>${escape(site.timeline[0].event)}</span></div>
   <div class="timeline-controls" hidden>
     <button type="button" data-timeline-prev aria-label="上一个节点">←</button>
     <button type="button" data-timeline-play>播放</button>
