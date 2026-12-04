@@ -89,14 +89,27 @@ function articleList(posts, root) {
   </article>`).join('')}</div>`;
 }
 
+const timelineNodes = site.timeline.map((entry, index) => {
+  const row = Math.floor(index / 2);
+  const column = row % 2 === 0 ? index % 2 : 1 - index % 2;
+  return {...entry, row, column, x: 25 + column * 50, y: 20 + row * 40};
+});
+const timelineWires = timelineNodes.slice(1).map((node, index) => {
+  const previous = timelineNodes[index];
+  const destination = node.row === previous.row
+    ? `H ${node.x === 75 ? 54 : 46}`
+    : `V ${node.y - 13}`;
+  return `<path d="M ${previous.x} ${previous.y} ${destination}"/>`;
+}).join('');
+
 const timeline = `<aside class="life-timeline" aria-labelledby="timeline-title" id="life-timeline">
   <header class="timeline-header"><h2 id="timeline-title">人生流程图</h2><span class="timeline-status">${site.timeline[0].year}–${site.timeline.at(-1).year}</span></header>
   <div class="timeline-graph">
-    <svg class="timeline-wires" viewBox="0 0 100 120" preserveAspectRatio="none" aria-hidden="true">
+    <svg class="timeline-wires" viewBox="0 0 100 ${Math.ceil(timelineNodes.length / 2) * 40}" preserveAspectRatio="none" aria-hidden="true">
       <defs><marker id="timeline-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 7 7"><path d="M1 1L6 3.5L1 6" fill="none" stroke="context-stroke"/></marker></defs>
-      <path d="M 24 20 H 54"/><path d="M 76 24 V 47"/><path d="M 76 60 H 46"/><path d="M 24 64 V 87"/>
+      ${timelineWires}
     </svg>
-    <ol class="timeline-list">${site.timeline.map(({year, event}, index) => `<li><button class="timeline-node" type="button"${index === 0 ? ' aria-current="step"' : ''}>
+    <ol class="timeline-list">${timelineNodes.map(({year, event, row, column}, index) => `<li style="grid-area: ${row + 1} / ${column + 1}"><button class="timeline-node" type="button"${index === 0 ? ' aria-current="step"' : ''}>
       <time datetime="${escape(year)}">${escape(year)}</time><span class="timeline-event">${escape(event)}</span>
     </button></li>`).join('')}</ol>
   </div>
