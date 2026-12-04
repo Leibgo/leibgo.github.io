@@ -1,5 +1,8 @@
 import {mkdir, readdir, readFile, writeFile, copyFile, rm} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import {marked} from 'marked';
+
+const stylesheetVersion = createHash('sha256').update(await readFile('assets/site.css')).digest('hex').slice(0, 12);
 
 const site = JSON.parse(await readFile('site.json', 'utf8'));
 const categories = {
@@ -46,7 +49,7 @@ function page({title, description = site.description, current, root, body}) {
   <meta name="description" content="${escape(description)}">
   <meta name="color-scheme" content="light dark">
   <title>${escape(documentTitle)}</title>
-  <link rel="stylesheet" href="${root}assets/site.css">
+  <link rel="stylesheet" href="${root}assets/site.css?v=${stylesheetVersion}">
   <script src="${root}assets/theme.js" defer></script>
 </head>
 <body>
