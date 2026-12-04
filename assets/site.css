@@ -59,10 +59,7 @@ button { font: inherit; }
 .hero-feature::after { position: absolute; z-index: -1; inset: 0; content: ''; background: linear-gradient(112deg, #151514 28%, #151514c7 28.5%, #15151400 52%); pointer-events: none; }
 .hero-copy { position: relative; }
 .hero h1, .page-heading h1, .section-head h2, .entry-title, .hero-index h2 { font-family: var(--display); }
-.hero h1 { margin: 0; font-size: clamp(2.7rem, 5.4vw, 5rem); line-height: 1.14; letter-spacing: -.04em; }
-.hero h1 span, .hero h1 em { display: block; }
-.hero h1 em { color: #f2d58b; font-style: normal; }
-.hero-description { max-width: 32ch; margin: 1.25rem 0 .85rem; color: #efede3; }
+.hero h1 { margin: 0 0 1.1rem; font-size: clamp(1.5rem, 3.4vw, 3.1rem); line-height: 1.22; letter-spacing: -.025em; }
 .hero-profile { margin: 0 0 1.4rem; font: italic 400 clamp(1.05rem, 1.7vw, 1.25rem)/1.45 Newsreader, Georgia, "Times New Roman", serif; }
 .hero-links { display: flex; flex-wrap: wrap; gap: .65rem; font-size: .91rem; font-weight: 650; }
 .hero-links a { display: inline-flex; min-height: 44px; align-items: center; gap: .45em; padding: .55rem .95rem; border: 1px solid #fffdf3; border-radius: 99px; }

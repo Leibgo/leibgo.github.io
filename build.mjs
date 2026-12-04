@@ -90,8 +90,7 @@ function articleList(posts, root) {
 const home = `<section class="hero" aria-label="网站简介与栏目">
   <div class="hero-feature">
     <div class="hero-copy">
-      <h1><span>日常之外，</span><em>还有代码。</em></h1>
-      <p class="hero-description">${escape(site.description)}</p>
+      <h1>${escape(site.description).replace('，', '，<br>')}</h1>
       <p class="hero-profile">Backend Engineer<br>Learning AI &amp; Agent<br>ShenHua &amp; Family</p>
       <div class="hero-links"><a class="primary" href="archive/">浏览文章 <span aria-hidden="true">↗</span></a><a class="hero-secondary" href="about/">关于我 <span aria-hidden="true">→</span></a></div>
     </div>
