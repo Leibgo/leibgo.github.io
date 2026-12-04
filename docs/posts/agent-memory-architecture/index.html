@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="拆解 Agent 的短期记忆、长期记忆和原始记录，梳理写入、离线巩固、检索与验收方法。">
+  <meta name="description" content="了解 Agent 的记忆架构">
   <meta name="color-scheme" content="light dark">
   <title>Agent 记忆架构 · 自言之地</title>
   <link rel="stylesheet" href="../../assets/site.css?v=d58ab1ab851d">
@@ -20,7 +20,7 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/">← 技术笔记</a><header class="page-heading"><time datetime="2026-12-04">2026-12-04</time><h1>Agent 记忆架构</h1><p>拆解 Agent 的短期记忆、长期记忆和原始记录，梳理写入、离线巩固、检索与验收方法。</p><div class="entry-meta topic-nav"><a class="category tech" href="../../tech/agent/">Agent</a></div></header><div class="prose"><h2>一、核心结论</h2>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/">← 技术笔记</a><header class="page-heading"><time datetime="2026-12-04">2026-12-04</time><h1>Agent 记忆架构</h1><p>了解 Agent 的记忆架构</p><div class="entry-meta topic-nav"><a class="category tech" href="../../tech/agent/">Agent</a></div></header><div class="prose"><h2>一、核心结论</h2>
 <p>Agent 记忆体系不是“一个向量数据库”，而是三层结构：</p>
 <ol>
 <li><strong>短期记忆</strong>：当前会话上下文，相当于“工作台”，容量有限。</li>
@@ -82,36 +82,7 @@
 </tbody></table>
 <p>最后再结合 Embedding、BM25 和 Reranking 提升长文档检索效果。</p>
 <hr>
-<h2>五、实践安排与可检验标志</h2>
-<p>学习内容按入门、进阶、实战三个阶段组织，并配套练习、30 天最小闭环和验收标准。</p>
-<h3>1. 入门阶段</h3>
-<p>入门阶段集中在三层记忆体系、短期记忆的裁剪与摘要、BM25 与向量召回的分工。配套练习包括：画三层记忆图并举例；给一段 20 轮对话标出可裁剪、需保留原文、可摘要的轮次；对同一组查询分别设计 BM25 查询词和向量检索查询句。</p>
-<h3>2. 进阶阶段</h3>
-<p>进阶阶段集中在长期记忆的在线写入与离线巩固、原始记录与摘要递归风险、检索的路由、混合召回与重排。配套练习包括：设计“在线写入 → 离线复盘 → 修正长期记忆”的流程；构造摘要递归导致订单号被改写的失败案例并写出阻断方案；对比 BM25、向量召回、混合检索的命中差异；区分 RAG 与向量召回并举例。</p>
-<h3>3. 实战阶段</h3>
-<p>实战阶段集中在最小架构落地、离线复盘与纠错机制、评估与验收。最小架构包括：短期层保留近期原文窗口并在超预算时摘要；长期层在线轻量写入并记录来源、时间、置信度；原始层全量落盘、只读保存；检索层先上 BM25，再叠加向量召回和重排。</p>
-<h3>4. 30 天最小闭环</h3>
-<p>30 天最小闭环按周安排如下：</p>
-<ul>
-<li><strong>第 1 周</strong>：全量保存原始对话到 SQLite/JSONL，只读、不删；短期上下文保留最近若干轮原文，超预算才触发摘要；产出“原始记录 + 短期摘要”双份留存。</li>
-<li><strong>第 2 周</strong>：把提炼后的长期记忆做成可检索条目，先只用 BM25；下一轮会话开始时检索 top-k 注入短期上下文；产出实体型查询能命中正确记忆，并能说明命中的关键词。</li>
-<li><strong>第 3 周</strong>：在线只写高置信、结构化的事实或规则，记录来源和时间；离线任务读取原始记录，检查错误、过期、重复，做软修正和合并；产出至少一条错误记忆的修正记录，并保留旧记录和修正理由。</li>
-<li><strong>第 4 周</strong>：在 BM25 旁叠加向量召回和重排，对比查询类型差异；跑实体型、偏好型、纠错型、长对话压缩四类测试；产出一页对比记录，说明哪些查询 BM25 更强、哪些向量更强、重排带来什么变化。</li>
-</ul>
-<h3>5. 验收标准</h3>
-<p>验收项包括：</p>
-<ol>
-<li>能明确说出短期、长期、原始记录三层的职责和物理载体。</li>
-<li>长对话不爆上下文；近期原文保留；摘要后关键数字、否定条件、承诺内容不丢。</li>
-<li>在线写入有来源、时间、置信度；不破坏性覆盖旧记忆。</li>
-<li>能对照原始记录发现至少一类错误，并完成软修正，旧记录可追溯。</li>
-<li>实体型查询 BM25 可命中；语义型查询向量可补充；混合加重新排序后整体命中不下降。</li>
-<li>能解释 RAG 不等于向量召回，并能举出非向量 RAG 的例子。</li>
-<li>LLM-as-judge 只用于粗筛或一致性检查，关键事实有规则或原文兜底。</li>
-<li>记忆系统上线后，下游任务完成率或答案准确率有可对比的提升，而不是只看记忆条数或摘要长度。</li>
-</ol>
-<hr>
-<h2>六、伪学习陷阱</h2>
+<h2>五、伪学习陷阱</h2>
 <p>十类容易出现的伪学习陷阱：</p>
 <ol>
 <li>把向量数据库当记忆系统。</li>
@@ -127,7 +98,7 @@
 </ol>
 <p>这些陷阱的共同指向是：记忆系统的质量不取决于“存了多少”，而取决于写得是否克制、原文是否可查、错误能否软修正、检索能否命中。</p>
 <hr>
-<h2>七、资料与链接状态</h2>
+<h2>六、资料与链接状态</h2>
 <ol>
 <li><a href="https://www.anthropic.com/research/components-of-agent-memory">Anthropic 《The components of agent memory》</a></li>
 <li><a href="https://www.anthropic.com/news/contextual-retrieval">Anthropic《Introducing Contextual Retrieval</a></li>
