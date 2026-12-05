@@ -4,6 +4,7 @@ date: 2026-12-05
 category: tech
 topic: agent
 summary: 评测 Agent 不能只看最终答案对不对，还要看过程干不干净、出事能不能恢复
+cover: agent-evaluation.png
 ---
 
 # Agent 评测框架
