@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="评测要严查真实状态与轨迹；调优按“改提示词、调工具、卡流程、换模型”逐级深入；最后靠回归测试兜底防退化。">
+  <meta name="color-scheme" content="light dark">
+  <title>Agent 评测实时与调优指南 · 自言之地</title>
+  <link rel="stylesheet" href="../../assets/site.css?v=bbc5592e92ea">
+  <script src="../../assets/theme.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <nav class="site-nav" id="site-nav" aria-label="主导航"><a href="../../">首页</a><a href="../../life/">生活记录</a><a href="../../tech/">技术笔记</a><a href="../../archive/">归档</a><a href="../../about/">关于我</a></nav>
+      <div class="header-actions">
+        <button id="theme-toggle" class="icon-button" type="button" hidden>☾</button>
+        <button id="nav-toggle" class="icon-button nav-toggle" type="button" aria-label="展开导航" aria-controls="site-nav" aria-expanded="false" hidden><span aria-hidden="true">☰</span></button>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/">← 技术笔记</a><header class="page-heading"><time datetime="2026-12-05">2026-12-05</time><h1>Agent 评测实时与调优指南</h1><img class="post-cover" src="../../assets/agent-evaluation-action.png" alt="Agent 评测实时与调优指南图"><p>评测要严查真实状态与轨迹；调优按“改提示词、调工具、卡流程、换模型”逐级深入；最后靠回归测试兜底防退化。</p><div class="entry-meta topic-nav"><a class="category tech" href="../../tech/agent/">Agent</a></div></header><div class="prose"><h1>Agent 评测实施与调优指南</h1>
+<h2>1. 概述</h2>
+<p>在 Agent 的生产落地中，评测与调优是一个持续迭代的闭环。评测不仅需要验证最终结果，更需要深入执行轨迹，检查工具调用顺序、参数正确性以及状态变化。当评测暴露出失败模式时，优化措施需遵循分层干预的原则，从最轻量的提示词调整，逐步深入到工具设计、架构约束及模型迭代，最终通过回归测试确保系统整体的稳定性。</p>
+<h2>2. 轨迹层核心评测方法：以工具调用顺序为例</h2>
+<p>检查 Agent 工具调用顺序是否合理、是否存在危险操作，是轨迹层评测的核心。工程实践中通常采用三种方法组合评估。</p>
+<h3>2.1 代码规则断言（硬规则兜底）</h3>
+<p>对于有明确标准作业程序（SOP）或安全底线的任务，应优先使用代码脚本进行确定性判定。</p>
+<ul>
+<li><strong>实施方式</strong>：在测试脚本或 CI/CD 流水线中，直接解析轨迹日志。例如，规定必须先调用 <code>get_logs</code> 再调用 <code>restart_service</code>，若代码检测到执行顺序颠倒，则直接判定失败。</li>
+<li><strong>优势</strong>：零幻觉、极低执行成本、响应速度快，适合高频回归测试。</li>
+<li><strong>局限</strong>：仅适用于死规则。对于多分支、非线性的复杂任务，难以穷举所有正确路径。</li>
+</ul>
+<h3>2.2 LLM as a Judge（软逻辑评估）</h3>
+<p>对于复杂因果关系、模糊边界或非唯一正确路径的场景，使用大语言模型作为裁判。</p>
+<ul>
+<li><strong>实施方式</strong>：将完整的执行轨迹（包含模型思考、工具调用序列、返回结果）输入给具备强推理能力的裁判模型，并通过预设的 Prompt 评估其操作逻辑是否合理。</li>
+<li><strong>优势</strong>：具备语义理解能力，能够处理复杂、多变的操作序列，扩展性强。</li>
+<li><strong>局限</strong>：存在误判和幻觉风险，长轨迹输入会带来较高的 Token 成本和延迟。</li>
+</ul>
+<h3>2.3 人工评判与校准（金标准）</h3>
+<ul>
+<li><strong>实施方式</strong>：由领域专家或开发人员定期抽检执行轨迹。</li>
+<li><strong>定位</strong>：人工不作为规模化测试的日常手段，而是作为<strong>校准基准</strong>。通过人工标注，验证“代码规则”是否遗漏，以及“LLM 裁判”的判定是否准确。若发现裁判误判，则据此优化代码规则或调整裁判模型的 Prompt。</li>
+</ul>
+<h3>2.4 评测组合策略</h3>
+<p>在实际工程中，应采用分层过滤机制：<strong>先由代码规则守住安全底线，再由 LLM 裁判评估复杂逻辑，最后通过人工抽检校准前两者的准确性。</strong></p>
+<h2>3. 发现问题后的分层调优策略</h2>
+<p>当评测发现 Agent 选错工具、顺序错误或参数偏离根因时，应避免只依赖修改提示词。调优需按以下四个层级由浅入深进行干预：</p>
+<h3>3.1 第一层：策略与提示词调整</h3>
+<p>适用于 Agent 具备执行能力，但缺乏特定领域常识或偶发遗漏。</p>
+<ul>
+<li><strong>引入标准作业程序</strong>：在系统提示词中强制规定动作顺序。</li>
+<li><strong>Few-shot 示范</strong>：将高分的正确轨迹作为少样本示例（Few-shot）注入 Prompt。</li>
+<li><strong>强制自我反思</strong>：要求 Agent 在关键操作前输出思考过程，例如确认当前动作是否满足前置条件。</li>
+</ul>
+<h3>3.2 第二层：工具设计与接口调整（治本之策）</h3>
+<p>很多时候，工具调用错误源于工具设计不清晰，而非模型能力不足。</p>
+<ul>
+<li><strong>优化工具描述</strong>：清晰界定相似工具的区别与适用场景。</li>
+<li><strong>强制参数约束</strong>：在工具的 Schema 中固化必填项，参数错误直接拦截并返回明确报错，倒逼 Agent 修正行为。</li>
+<li><strong>工具合并与拆分</strong>：若两个动作必须原子化执行（如“扣库存”与“生成订单”），应合并为一个工具，从物理上消除顺序错误的可能。</li>
+</ul>
+<h3>3.3 第三层：架构与工作流约束（系统边界）</h3>
+<p>针对高风险任务，不应完全依赖模型的自主规划能力，需引入代码级约束。</p>
+<ul>
+<li><strong>降级为确定性工作流</strong>：将开放式的自主规划（Plan）固化为预设的工作流（Workflow），Agent 仅在特定节点内执行具体动作，无法跨越步骤。</li>
+<li><strong>引入状态机</strong>：设定严格的上下文状态，未获取前置授权或未满足前置状态，禁止调用后续高危工具。</li>
+<li><strong>沙箱与最小权限</strong>：在系统层面限制 Agent 的能力边界，确保其即使意图出错，物理上也无法造成不可逆破坏。</li>
+</ul>
+<h3>3.4 第四层：模型与数据迭代</h3>
+<p>若上述干预均无法满足复杂推理要求，则需考虑模型层面的升级。</p>
+<ul>
+<li><strong>更换模型</strong>：从轻量级模型切换为长上下文、强推理能力的模型（如 GPT-4o 或 Claude 3.5 Sonnet）。</li>
+<li><strong>微调（Fine-tuning）</strong>：当规则复杂至 Prompt 无法承载时，利用积累的正确/错误轨迹对，微调专属小模型。</li>
+<li><strong>数据回流</strong>：将评测中发现的 Bad Case 加入测试集，防止同类型问题再次发生。</li>
+</ul>
+<h2>4. 调优后的验证闭环</h2>
+<p>调整完成后，必须执行全量回归测试。单点修复往往存在副作用（例如：为了限制高危操作而增加提示词，可能导致 Agent 在正常场景下过度保守）。回归测试需验证：</p>
+<ol>
+<li>目标问题是否已修复。</li>
+<li>历史测试用例的成功率是否未发生下降。</li>
+<li>修复策略是否引入了新的执行代价（如 Token 消耗激增、响应延迟增加）。</li>
+</ol>
+<h2>5. 调优原则总结</h2>
+<ul>
+<li><strong>软性问题改提示词</strong>：补充常识、规范流程。</li>
+<li><strong>工具问题改接口</strong>：消除歧义、强制入参。</li>
+<li><strong>高危问题卡流程</strong>：状态机约束、物理隔离。</li>
+<li><strong>能力瓶颈换模型</strong>：模型升级、定向微调。</li>
+<li><strong>底线防御靠系统</strong>：沙箱隔离、最小权限，不完全依赖模型自觉。</li>
+</ul>
+</div></article></main>
+  <footer class="shell site-footer"><a href="../../">自言之地</a><a href="../../about/">关于我 ↗</a></footer>
+</body>
+</html>
