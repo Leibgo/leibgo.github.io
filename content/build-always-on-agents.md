@@ -111,7 +111,7 @@ Sandbox 提供代码执行、文件操作和网络访问的隔离环境，防止
 
 该流程中，模型只负责当前 Run 的判断；将多次 Run 连接为同一长期任务的，是 Runtime 中持续存在的目标、任务状态、调度计划和环境状态。
 
-![Agent各组件构成](../docs/assets/always-on-agent-diagram.png)
+![Agent各组件构成](/assets/always-on-agent-diagram.png)
 
 ## 5 关键设计原则
 
