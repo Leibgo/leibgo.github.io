@@ -125,6 +125,7 @@
 <li>Scheduler 到期或新事件到达，从 Checkpoint/Session 恢复，进入下一次 Run。</li>
 </ol>
 <p>该流程中，模型只负责当前 Run 的判断；将多次 Run 连接为同一长期任务的，是 Runtime 中持续存在的目标、任务状态、调度计划和环境状态。</p>
+<p><img src="docs/assets/always-on-agent-diagram.png" alt="Agent各组件构成"></p>
 <h2>5 关键设计原则</h2>
 <p>第一，事件接收与执行解耦。先持久化再处理，避免丢失与并发冲突。</p>
 <p>第二，未来任务与已到达事件分离。Timers 管理计划，Inbox 管理就绪事件。</p>
