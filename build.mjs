@@ -36,7 +36,7 @@ for (const filename of await readdir('content')) {
   }
   const date = new Date(meta.date);
   if (!Number.isFinite(+date) || date.toISOString().slice(0, 10) !== meta.date) throw Error(`${filename} 的日期无效`);
-  if (meta.cover && !/^[a-z0-9-]+\.(?:png|jpe?g|webp)$/i.test(meta.cover)) {
+  if (meta.cover && !/^[a-z0-9-]+\.(?:png|jpe?g|webp|gif)$/i.test(meta.cover)) {
     throw Error(`${filename} 的封面文件名无效`);
   }
   articles.push({...meta, slug: filename.slice(0, -3), body: marked.parse(match[2]), example: meta.sample === 'true'});
