@@ -54,7 +54,7 @@ function page({title, description = site.description, current, root, body}) {
   <meta name="color-scheme" content="light dark">
   <title>${escape(documentTitle)}</title>
   <link rel="stylesheet" href="${root}assets/site.css?v=${stylesheetVersion}">
-  <script src="${root}assets/theme.js" defer></script>${current === 'about' ? `
+  <script src="${root}assets/theme.js" defer></script>${current === 'about' && site.timeline.length ? `
   <script src="${root}assets/timeline.js?v=${timelineVersion}" defer></script>` : ''}
 </head>
 <body>
@@ -104,7 +104,7 @@ const timelineWires = timelineNodes.slice(1).map((node, index) => {
   return `<path d="M ${previous.x} ${previous.y} ${destination}"/>`;
 }).join('');
 
-const timeline = `<aside class="life-timeline" aria-labelledby="timeline-title" id="life-timeline">
+const timeline = site.timeline.length ? `<aside class="life-timeline" aria-labelledby="timeline-title" id="life-timeline">
   <header class="timeline-header"><h2 id="timeline-title">人生流程图</h2><span class="timeline-status">${site.timeline[0].year}–${site.timeline.at(-1).year}</span></header>
   <div class="timeline-graph">
     <svg class="timeline-wires" viewBox="0 0 100 ${Math.ceil(timelineNodes.length / 2) * 40}" preserveAspectRatio="none" aria-hidden="true">
@@ -122,7 +122,7 @@ const timeline = `<aside class="life-timeline" aria-labelledby="timeline-title" 
     <button type="button" data-timeline-next aria-label="下一个节点">→</button>
     <output class="timeline-count" aria-live="off">1 / ${site.timeline.length}</output>
   </div>
-</aside>`;
+</aside>` : '';
 
 const home = `<section class="hero" aria-label="网站简介与栏目">
   <div class="hero-feature">
