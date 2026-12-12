@@ -123,9 +123,13 @@ pipeline 逐 session 逐 batch 处理。每个 session 内部：
 
 ### 作为 DSH 插件运行
 
-插件本身用 JS 写（index.js + client.js），pipeline 用 Python 跑。插件面板提供配置填写（provider/base_url/model/api_key/batch_size）、立即运行、查看 memory.md 等入口。运行时调系统 `python3` 跑 `run_from_config.py`，需要本机预装 Python 3.11+ 和 pyyaml、zstandard。
+这个项目是两层结构。
 
-API key 存在插件 Config 里（权限 0600），不走环境变量。`config.yaml` 在 `.gitignore` 里，不提交。
+**JS 层（index.js + client.js）是 DSH 插件的外壳**，负责跟宿主打交道。index.js 是 Host 插件，注册 HTTP 路由（读配置、写配置、触发运行），收到「立即运行」请求时用 `spawn` 起一个 Python 子进程跑 pipeline。client.js 是 Client 插件，在 DSH 侧边栏画一个「记忆整理」面板，提供配置表单、运行按钮、结果展示。这一层本身不做任何记忆整理逻辑，只是 UI + 进程调度 + 配置读写。
+
+**Python 层（core/ + adapters/ + `__main__.py` + `run_from_config.py`）是 pipeline 本体**，负责读会话日志、脱敏、调 LLM 抽取、打分、去重、写 `index.json`、渲染 `memory.md`。JS 层通过 `spawn('python3', ['run_from_config.py', configPath])` 把活全交给它。
+
+两层是独立的。pipeline 本身是一个 CLI，可以直接 `python -m dreaming --config config.yaml run --once` 跑，不依赖 DSH 插件机制。JS 层的存在只是因为 DSH 的插件体系要求：想在侧边栏加面板、点按钮触发、在 UI 上改配置，就得按 DSH 的 Host/Client 插件规范写 JS。脱离 DSH，JS 层没有意义，但 pipeline 照样能用命令行跑。
 
 ## 待办
 

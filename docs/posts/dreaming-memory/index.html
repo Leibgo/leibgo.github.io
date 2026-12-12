@@ -136,8 +136,10 @@
 <li><strong>M6</strong> ⏳ 开源适配器协议。ChatLogAdapter Protocol 已定义（list_sessions / read_messages / get_cursor / save_cursor），但目前只有 DeepSeekHarnessAdapter 一个实现。</li>
 </ul>
 <h3>作为 DSH 插件运行</h3>
-<p>插件本身用 JS 写（index.js + client.js），pipeline 用 Python 跑。插件面板提供配置填写（provider/base_url/model/api_key/batch_size）、立即运行、查看 memory.md 等入口。运行时调系统 <code>python3</code> 跑 <code>run_from_config.py</code>，需要本机预装 Python 3.11+ 和 pyyaml、zstandard。</p>
-<p>API key 存在插件 Config 里（权限 0600），不走环境变量。<code>config.yaml</code> 在 <code>.gitignore</code> 里，不提交。</p>
+<p>这个项目是两层结构。</p>
+<p><strong>JS 层（index.js + client.js）是 DSH 插件的外壳</strong>，负责跟宿主打交道。index.js 是 Host 插件，注册 HTTP 路由（读配置、写配置、触发运行），收到「立即运行」请求时用 <code>spawn</code> 起一个 Python 子进程跑 pipeline。client.js 是 Client 插件，在 DSH 侧边栏画一个「记忆整理」面板，提供配置表单、运行按钮、结果展示。这一层本身不做任何记忆整理逻辑，只是 UI + 进程调度 + 配置读写。</p>
+<p><strong>Python 层（core/ + adapters/ + <code>__main__.py</code> + <code>run_from_config.py</code>）是 pipeline 本体</strong>，负责读会话日志、脱敏、调 LLM 抽取、打分、去重、写 <code>index.json</code>、渲染 <code>memory.md</code>。JS 层通过 <code>spawn(&#39;python3&#39;, [&#39;run_from_config.py&#39;, configPath])</code> 把活全交给它。</p>
+<p>两层是独立的。pipeline 本身是一个 CLI，可以直接 <code>python -m dreaming --config config.yaml run --once</code> 跑，不依赖 DSH 插件机制。JS 层的存在只是因为 DSH 的插件体系要求：想在侧边栏加面板、点按钮触发、在 UI 上改配置，就得按 DSH 的 Host/Client 插件规范写 JS。脱离 DSH，JS 层没有意义，但 pipeline 照样能用命令行跑。</p>
 <h2>待办</h2>
 <h3>运行安全与可观测</h3>
 <p>当前 pipeline 一旦触发就跑到底，没有中断手段，也没有费用感知。四个功能解决这个隐患：</p>
