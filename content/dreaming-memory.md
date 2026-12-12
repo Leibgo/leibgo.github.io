@@ -9,7 +9,7 @@ cover: dreaming-memory-architecture.png
 
 ## 这是什么
 
-dsh-dreaming-memory 是一个本地离线运行的记忆整理插件。电脑空闲时，它增量回看 DeepSeek Harness（DSH）的聊天记录，脱敏后抽取重要信息，写入一份可读、可版本控制、可人工审核的 `memory.md`，下次对话按需注入上下文。
+[dsh-dreaming-memory](https://github.com/Leibgo/dsh-dreaming-memory) 是一个本地离线运行的记忆整理插件。电脑空闲时，它增量回看 DeepSeek Harness（DSH）的聊天记录，脱敏后抽取重要信息，写入一份可读、可版本控制、可人工审核的 `memory.md`，下次对话按需注入上下文。
 
 它不训练模型，不改权重，不训练 LoRA。产物是一份结构化的 `index.json`（唯一真相源）加上一份 `memory.md`（派生视图），两者都能用 git 追踪、diff、回滚。
 

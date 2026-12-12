@@ -21,7 +21,7 @@
     </div>
   </header>
   <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/">← 技术笔记</a><header class="page-heading"><time datetime="2026-12-13">2026-12-13</time><h1>给 Agent 装一本离线笔记本：dsh-dreaming-memory</h1><img class="post-cover" src="../../assets/dreaming-memory-architecture.png" alt="给 Agent 装一本离线笔记本：dsh-dreaming-memory图"><p>借鉴 songe 的空闲巩固思路，不改模型权重，把对话整理成可读可回滚的结构化记忆</p><div class="entry-meta topic-nav"><a class="category tech" href="../../tech/agent/">Agent</a></div></header><div class="prose"><h2>这是什么</h2>
-<p>dsh-dreaming-memory 是一个本地离线运行的记忆整理插件。电脑空闲时，它增量回看 DeepSeek Harness（DSH）的聊天记录，脱敏后抽取重要信息，写入一份可读、可版本控制、可人工审核的 <code>memory.md</code>，下次对话按需注入上下文。</p>
+<p><a href="https://github.com/Leibgo/dsh-dreaming-memory">dsh-dreaming-memory</a> 是一个本地离线运行的记忆整理插件。电脑空闲时，它增量回看 DeepSeek Harness（DSH）的聊天记录，脱敏后抽取重要信息，写入一份可读、可版本控制、可人工审核的 <code>memory.md</code>，下次对话按需注入上下文。</p>
 <p>它不训练模型，不改权重，不训练 LoRA。产物是一份结构化的 <code>index.json</code>（唯一真相源）加上一份 <code>memory.md</code>（派生视图），两者都能用 git 追踪、diff、回滚。</p>
 <p>这篇文章记录它的设计动机、架构、当前实现进度和待办。</p>
 <h2>背景：Agent 记忆不是向量库</h2>
