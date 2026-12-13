@@ -335,123 +335,6 @@
     g.lineWidth = 1;
   }
 
-  /* The establishing shot: the ground from outside, used for the push-in that
-     opens the scene. Painted once into its own canvas. */
-  function paintFar(g) {
-    const SF = 2.3;
-    const cx = CW / 2;
-    const cy = 138;
-    const X = (x, y) => cx + (x - y) * 0.866 * SF;
-    const Y = (x, y, z = 0) => cy + (x + y) * 0.5 * SF - z * SF;
-    const poly = (pts, fill) => {
-      g.beginPath();
-      g.moveTo(X(pts[0][0], pts[0][1]), Y(pts[0][0], pts[0][1], pts[0][2] || 0));
-      for (let i = 1; i < pts.length; i += 1) g.lineTo(X(pts[i][0], pts[i][1]), Y(pts[i][0], pts[i][1], pts[i][2] || 0));
-      g.closePath();
-      g.fillStyle = fill;
-      g.fill();
-    };
-    const sky = g.createLinearGradient(0, 0, 0, CH);
-    sky.addColorStop(0, '#04060a');
-    sky.addColorStop(0.55, '#080c13');
-    sky.addColorStop(1, '#0a0f16');
-    g.fillStyle = sky;
-    g.fillRect(0, 0, CW, CH);
-    // plaza and the ring road
-    poly([[-70, -70], [110, -70], [110, 100], [-70, 100]], '#0c1117');
-    poly([[-46, -46], [86, -46], [86, 78], [-46, 78]], '#0f141c');
-    // building shell: the two walls that face us
-    const zr = 23;
-    poly([[60, -18, zr], [60, 44, zr], [60, 44, 0], [60, -18, 0]], '#151d27');
-    poly([[-22, 44, zr], [60, 44, zr], [60, 44, 0], [-22, 44, 0]], '#101721');
-    // lit window bands
-    for (let i = 0; i < 10; i += 1) {
-      const z = 4 + i * 1.9;
-      g.fillStyle = i % 3 ? 'rgba(132,164,204,.18)' : 'rgba(233,200,106,.22)';
-      g.beginPath();
-      g.moveTo(X(60, -16), Y(60, -16, z));
-      g.lineTo(X(60, 42), Y(60, 42, z));
-      g.lineTo(X(60, 42), Y(60, 42, z - 0.5));
-      g.lineTo(X(60, -16), Y(60, -16, z - 0.5));
-      g.closePath();
-      g.fill();
-      g.beginPath();
-      g.moveTo(X(-20, 44), Y(-20, 44, z));
-      g.lineTo(X(58, 44), Y(58, 44, z));
-      g.lineTo(X(58, 44), Y(58, 44, z - 0.5));
-      g.lineTo(X(-20, 44), Y(-20, 44, z - 0.5));
-      g.closePath();
-      g.fill();
-    }
-    // roof ring with the pitch bowl cut out of it
-    poly([[-24, -22, zr], [64, -22, zr], [64, 48, zr], [-24, 48, zr]], '#28323f');
-    poly([[-3, -3, zr], [43, -3, zr], [43, 29, zr], [-3, 29, zr]], '#0a1017');
-    // the pitch, lit, seen through the opening
-    poly([[0.5, 0.5], [39.5, 0.5], [39.5, 25.5], [0.5, 25.5]], '#2c7c45');
-    g.strokeStyle = 'rgba(238,244,232,.5)';
-    g.lineWidth = 1;
-    g.strokeRect(X(0.5, 0.5), Y(0.5, 0.5) - 0, 0.1, 0.1);
-    // roof rim
-    g.strokeStyle = 'rgba(126,146,172,.42)';
-    g.lineWidth = 1;
-    g.beginPath();
-    g.moveTo(X(-24, 48), Y(-24, 48, zr));
-    g.lineTo(X(64, 48), Y(64, 48, zr));
-    g.lineTo(X(64, -22), Y(64, -22, zr));
-    g.stroke();
-    // roof panel seams and the lit inner rim of the bowl
-    g.strokeStyle = 'rgba(104,122,146,.18)';
-    g.lineWidth = 1;
-    for (let x = -20; x < 62; x += 7) {
-      g.beginPath();
-      g.moveTo(X(x, -20), Y(x, -20, zr));
-      g.lineTo(X(x, 46), Y(x, 46, zr));
-      g.stroke();
-    }
-    g.strokeStyle = 'rgba(233,200,106,.30)';
-    g.beginPath();
-    g.moveTo(X(-3, -3), Y(-3, -3, zr));
-    g.lineTo(X(43, -3), Y(43, -3, zr));
-    g.lineTo(X(43, 29), Y(43, 29, zr));
-    g.lineTo(X(-3, 29), Y(-3, 29, zr));
-    g.closePath();
-    g.stroke();
-    // corner floodlights: only the far pair, so nothing crosses the bowl
-    for (const [px0, py0] of [[-24, -22], [64, -22]]) {
-      const bx = X(px0, py0);
-      const by = Y(px0, py0);
-      const top = Y(px0, py0, zr + 16);
-      const halo = g.createRadialGradient(bx, top, 2, bx, top, 40);
-      halo.addColorStop(0, 'rgba(255,240,200,.35)');
-      halo.addColorStop(1, 'rgba(255,240,200,0)');
-      g.fillStyle = halo;
-      g.fillRect(bx - 40, top - 40, 80, 80);
-      g.fillStyle = '#0a0f15';
-      g.fillRect(Math.round(bx) - 1, Math.round(top), 2, Math.round(by - top));
-      g.fillStyle = '#f4e7bf';
-      g.fillRect(Math.round(bx) - 4, Math.round(top) - 3, 9, 3);
-    }
-    // car park lights, for scale
-    for (let i = 0; i < 26; i += 1) {
-      const a = rand() * Math.PI * 2;
-      const r = 58 + rand() * 30;
-      const gx = Math.round(cx + Math.cos(a) * r * 1.35);
-      const gy = Math.round(cy + Math.sin(a) * r * 0.72);
-      if (gy < 0 || gy > CH) continue;
-      g.fillStyle = 'rgba(240,214,160,.30)';
-      g.fillRect(gx, gy, 1, 1);
-      g.fillStyle = 'rgba(240,214,160,.07)';
-      g.fillRect(gx - 2, gy - 1, 5, 3);
-    }
-    // haze over the far side
-    const haze = g.createLinearGradient(0, 0, 0, CH);
-    haze.addColorStop(0, 'rgba(8,12,20,.42)');
-    haze.addColorStop(0.6, 'rgba(8,12,20,.05)');
-    haze.addColorStop(1, 'rgba(8,12,20,.3)');
-    g.fillStyle = haze;
-    g.fillRect(0, 0, CW, CH);
-  }
-
   (function paint() {
     const g = bgx;
     const sky = g.createLinearGradient(0, 0, 0, CH);
@@ -1212,7 +1095,9 @@
 
   // ---------- HUD ----------
   let lastHud = '';
+  const slideEl = canvas.closest('.hero-slide');
   function updateHud() {
+    if (slideEl) slideEl.toggleAttribute('data-final', state.phase === 'celebrate');
     const secs = Math.min(MATCH, Math.floor(state.t));
     const clock = state.phase === 'celebrate' ? 'FULL TIME' : `00:${String(secs).padStart(2, '0')}`;
     const key = `${state.score.blue}-${state.score.red}-${clock}`;
@@ -1265,31 +1150,14 @@
     cancelAnimationFrame(raf);
   }
 
-  const farCanvas = document.querySelector('canvas[data-pitch-far]');
-  if (farCanvas) paintFar(farCanvas.getContext('2d'));
-
   resetMatch();
   render();
   updateHud();
 
   const stage = canvas.closest('[data-pitch-stage]') || canvas;
-  const slideEl = canvas.closest('.hero-slide--pitch');
-  let introPlayed = false;
-  const playIntro = () => {
-    if (introPlayed || !slideEl || reduce.matches) return;
-    introPlayed = true;
-    slideEl.classList.add('is-intro');
-    setTimeout(() => slideEl.classList.remove('is-intro'), 2600);
-  };
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) { stop(); return; }
-      if (!introPlayed) {
-        playIntro();
-        setTimeout(start, 1500);
-      } else {
-        start();
-      }
+      if (entry.isIntersecting) start(); else stop();
     }, { threshold: 0.12 }).observe(stage);
   } else {
     start();

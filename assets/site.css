@@ -190,24 +190,10 @@ button { font: inherit; }
 .pitch-stack { position: absolute; inset: 0; }
 .pitch-stack canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 54%; image-rendering: pixelated; }
 .pitch-bg { transform-origin: 50% 50%; }
-/* Establishing shot: the ground from outside, then the camera drops in. */
-.pitch-far { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 46%; image-rendering: pixelated; transform-origin: 50% 46%; opacity: 0; pointer-events: none; }
-.hero-slide--pitch.is-intro .pitch-far { opacity: 1; animation: far-in 2.5s cubic-bezier(.32,.06,.24,1) both; }
-.hero-slide--pitch.is-intro .pitch-stack { animation: near-in 2.5s cubic-bezier(.32,.06,.24,1) both; }
-@keyframes far-in {
-  0% { transform: scale(1); opacity: 1; }
-  58% { opacity: 1; }
-  100% { transform: scale(2.35); opacity: 0; }
-}
-@keyframes near-in {
-  0% { transform: scale(1.2); opacity: 0; }
-  40% { opacity: 0; }
-  100% { transform: scale(1); opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .hero-slide--pitch.is-intro .pitch-far, .hero-slide--pitch.is-intro .pitch-stack { animation: none; }
-  .pitch-far { display: none; }
-}
+.pitch-champion { position: absolute; right: 0; bottom: clamp(1.6rem, 5vw, 3.4rem); left: 0; margin: 0; font-family: var(--display); font-size: clamp(1.3rem, 3.1vw, 2.5rem); letter-spacing: .1em; line-height: 1; text-align: center; color: #fffdf3; text-shadow: 0 2px 18px rgb(0 0 0 / .65); opacity: 0; transform: translateY(.7rem); transition: opacity .5s ease, transform .7s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
+.pitch-champion span { color: var(--pelican-beak, #e9c86a); }
+.hero-slide[data-final] .pitch-champion { opacity: 1; transform: none; }
+.pitch-champion::after { display: block; width: 5.5rem; height: 1px; margin: .7rem auto 0; content: ''; background: linear-gradient(90deg, transparent, #e9c86a, transparent); opacity: .8; }
 .pitch-hud { position: absolute; inset: .95rem 1.05rem auto; display: flex; align-items: flex-start; justify-content: flex-end; gap: .8rem; margin: 0; pointer-events: none; }
 .pitch-meta { display: flex; align-items: center; gap: .5rem; margin: 0; padding: .4rem .62rem; border: 1px solid rgb(255 253 243 / .16); border-radius: .5rem; background: rgb(6 8 12 / .6); backdrop-filter: blur(8px); color: rgb(255 253 243 / .75); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
 .pitch-state { color: #e9c86a; }
