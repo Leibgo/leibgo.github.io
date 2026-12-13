@@ -28,11 +28,15 @@ function heroSentence(description) {
     return `${head}<span class="hero-fade">，</span><br><span class="hero-fade">${escape(after.join('，'))}</span>`;
   }).join('');
 }
-// Masthead wordmark: the first character survives, the rest fold away on scroll.
-// Keep the first two characters as the short mark, the rest retract on scroll.
-const brandChars = [...site.title].map((char, index) =>
-  `<span class="brand-char${index === 0 ? ' brand-lead' : ''}"${index < 2 ? '' : ' data-drop'}>${escape(char)}</span>`
-).join('');
+// Masthead wordmark: the first two characters stay as the short mark, the rest
+// retract on scroll, right to left, one staggered step per character.
+const brandLetters = [...site.title];
+const brandChars = brandLetters.map((char, index) => {
+  const drop = index >= 2;
+  const start = 10 + (brandLetters.length - 1 - index) * 26;
+  const range = drop ? ` style="animation-range: ${start}px ${start + 86}px"` : '';
+  return `<span class="brand-char${index === 0 ? ' brand-lead' : ''}"${drop ? ' data-drop' : ''}${range}>${escape(char)}</span>`;
+}).join('');
 const readingMinutes = markdown => {
   const text = markdown
     .replace(/```[\s\S]*?```/g, ' ')

@@ -49,20 +49,18 @@ button { font: inherit; }
 .site-nav a[aria-current='page'] { text-decoration: underline; text-underline-offset: .3em; }
 .header-actions { display: flex; grid-column: 3; justify-self: end; gap: .45rem; }
 .header-brand { grid-column: 1; display: flex; align-items: center; gap: .8rem; min-width: 0; }
-.site-brand { display: inline-flex; flex: none; align-items: center; min-height: 44px; color: var(--ink); font-family: var(--display); font-size: 1.3rem; letter-spacing: .04em; }
+.site-brand { display: inline-flex; flex: none; align-items: center; min-height: 44px; color: var(--ink); font-family: var(--display); font-size: 1.42rem; letter-spacing: 0; }
 .running-head { min-width: 0; margin: 0; padding-left: .8rem; border-left: 1px solid var(--line); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-size: .82rem; opacity: 0; transform: translateX(-.35rem); transition: opacity .3s ease, transform .3s ease; }
 .site-header[data-reading] .running-head { opacity: 1; transform: none; }
 .site-brand:hover { color: var(--accent); }
 .brand-word { display: inline-flex; align-items: baseline; }
-.brand-char { display: inline-block; width: 1.05em; overflow: hidden; text-align: center; line-height: 1.35; }
-.brand-char[data-drop] { margin-left: .04em; }
+/* Natural glyph widths; the gap rides inside each box so the fold takes it with it. */
+.brand-char { display: inline-block; max-width: 1.02em; overflow: hidden; letter-spacing: .1em; line-height: 1.35; }
 .brand-lead { transform-origin: left center; }
-@keyframes brand-fold { from { width: 1.05em; margin-left: .04em; opacity: 1; } to { width: 0; margin-left: 0; opacity: 0; } }
+@keyframes brand-fold { 0% { max-width: 1.02em; opacity: 1; } 30% { opacity: 0; } 100% { max-width: 0; opacity: 0; } }
 /* Masthead wordmark keeps its first two characters; the rest retract right to left. */
 @supports (animation-timeline: scroll()) {
   .brand-char[data-drop] { animation: brand-fold linear both; animation-timeline: scroll(root block); }
-  .brand-char[data-drop]:nth-child(4) { animation-range: 10px 100px; }
-  .brand-char[data-drop]:nth-child(3) { animation-range: 50px 150px; }
 }
 /* Homepage hero: the stadium photograph pushes in as the page leaves the top. */
 @keyframes hero-push { from { transform: scale(1.02) translateY(0); } to { transform: scale(1.1) translateY(-1.5%); } }
