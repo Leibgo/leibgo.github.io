@@ -65,6 +65,28 @@ if (heroSentence && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   addEventListener('resize', measure);
 }
 
+// The two pips under the poster double as slide switches.
+const heroDots = document.querySelector('.hero-dots');
+if (heroDots) {
+  const pips = [...heroDots.querySelectorAll('button')];
+  const panStart = 180;                                  // must match animation-range in site.css
+  const panEnd = () => panStart + innerHeight * 0.56;
+  const sync = () => {
+    const onPitch = scrollY >= (panStart + panEnd()) / 2;
+    pips.forEach((pip, i) => {
+      if (i === (onPitch ? 1 : 0)) pip.setAttribute('aria-current', 'true');
+      else pip.removeAttribute('aria-current');
+    });
+  };
+  pips.forEach((pip, i) => pip.addEventListener('click', () => {
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    scrollTo({ top: i === 0 ? panStart : panEnd(), behavior: still ? 'auto' : 'smooth' });
+  }));
+  addEventListener('scroll', sync, { passive: true });
+  addEventListener('resize', sync);
+  sync();
+}
+
 const postHead = document.querySelector('.post-head');
 if (postHead) {
   new IntersectionObserver(([entry]) => {

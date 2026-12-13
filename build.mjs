@@ -241,18 +241,15 @@ const bike = `<svg class="axis-bike" viewBox="0 0 60 38" width="60" height="38" 
     <g class="crank"><circle cx="29" cy="30.4" r="2.5" stroke-width=".95"/><path d="M29 27.9 31.3 32" stroke-width="1.05"/></g>
   </g>
   <g class="pelican">
-    <!-- neck first, so the head and body read as one bird -->
     <path fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" d="M25.2 12.6C27 9.8 29.4 7.8 31.4 6.9"/>
-    <!-- tail, belly, breast -->
     <path fill="currentColor" stroke="none" d="M11.2 10.6c-1.3-3 1-6.7 4.6-7.6 2.9-.8 5.6.2 7 2.2l1.1 1.8c.5.9 1.2 1.7 2 2.3l2.4 1.6c1.6 1.1 2.5 2.8 2.6 4.4l.1 1-2.6-.6-2.9-1.5c-1.1 2.9-3.9 5-7.3 5.2-3.9.2-7-2.6-7.2-6.2-.1-1.4.3-2.7 1-3.7z"/>
-    <circle cx="33.6" cy="6.4" r="3.4" fill="currentColor" stroke="none"/>
-    <path fill="currentColor" stroke="none" d="M36 4.6 53.4 8.4 36.2 8.6z"/>
-    <path fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" d="M36.4 8.6c4.8 4.4 10.8 3.4 16.4-1"/>
-    <path fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" d="M16.4 12.6c2.6-1.5 5.4-1.1 7 .7"/>
-    <path fill="none" stroke="var(--bg)" stroke-width="1.05" stroke-linecap="round" d="M18 15.2c2.4-1.1 4.8-.8 6.2.6"/>
-    <path fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" d="M22 19.6 23.4 25.2 31.2 31.6"/>
-    <path fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" d="M24.4 20 26.8 25.4 30.2 31.4"/>
-    <circle cx="34.4" cy="5.6" r=".9" fill="var(--bg)" stroke="none"/>
+    <circle cx="33.8" cy="6.2" r="3.8" fill="currentColor" stroke="none"/>
+    <ellipse cx="16" cy="15.6" rx="3.6" ry="2.8" fill="var(--bg)" opacity=".9" transform="rotate(-14 16 15.6)"/>
+    <path fill="var(--pelican-beak)" stroke="var(--pelican-line)" stroke-width=".75" stroke-linejoin="round" d="M36 4.6 53.4 8.4 36.2 8.6z"/>
+    <path fill="none" stroke="var(--pelican-pouch)" stroke-width="1.2" stroke-linecap="round" d="M36.4 8.6c4.8 4.4 10.8 3.4 16.4-1"/>
+    <path fill="none" stroke="var(--pelican-leg)" stroke-width="1.3" stroke-linecap="round" d="M22 19.6 23.4 25.2 31.2 31.6"/>
+    <path fill="none" stroke="var(--pelican-leg)" stroke-width="1.3" stroke-linecap="round" d="M24.4 20 26.8 25.4 30.2 31.4"/>
+    <circle cx="34.4" cy="5.6" r=".95" fill="var(--bg)" stroke="none"/>
   </g>
 </svg>`;const axisNodes = axisEvents.map(([year, label, detail, en, tags], index) => {
   const next = axisEvents[index + 1]?.[0];
@@ -295,11 +292,10 @@ const home = `<section class="hero-stage"><div class="hero-block"><div class="he
           <p class="hero-profile">Backend Engineer<br>Learning AI &amp; Agent<br>ShenHua &amp; Family</p>
         </div>
       </div>
-      <p class="hero-hint"><span>继续下滑</span><span class="hero-hint-key">翻到球场</span><i aria-hidden="true">→</i></p>
     </div>
     ${pitchSlide}
   </div>
-  <div class="hero-dots" aria-hidden="true"><i></i><i></i></div>
+  <div class="hero-dots"><button type="button" data-slide="0" aria-label="回到首屏"><i></i></button><button type="button" data-slide="1" aria-label="翻到足球场"><i></i></button></div>
 </div>
     ${axis}</div>
   <div class="hero-tail" aria-hidden="true"></div>
