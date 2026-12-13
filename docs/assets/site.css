@@ -135,22 +135,49 @@ a.category:hover { color: var(--ink); text-decoration: underline; text-underline
 .entry-title a:hover span, .entry-title a:focus-visible span { transform: translate(.14rem, -.14rem); }
 .entry p, .page-heading p, .page-heading time, .muted { color: var(--muted); margin: 0; }
 .muted { margin-top: 1rem; }
-.page-heading { padding: 3.5rem 0 1.6rem; border-bottom: 1px solid var(--line); }
-.page-heading h1 { margin: 0 0 .5rem; font-size: clamp(2.15rem, 6vw, 3.8rem); line-height: 1.24; }
+.page-heading { padding: 3.2rem 0 1.5rem; border-bottom: 1px solid var(--line); }
+.page-heading h1 { margin: 0 0 .45rem; font-size: clamp(1.8rem, 3.6vw, 2.6rem); line-height: 1.3; letter-spacing: -.015em; }
 .archive-year { margin-top: 2rem; }
 .archive-year h2 { margin: 0; }
-.post { max-width: 740px; margin: auto; padding-top: 2.3rem; }
-.post .page-heading { padding-top: 1.25rem; }
-.post .page-heading h1 { margin-top: .35rem; }
-.post-cover { display: block; width: 100%; height: auto; margin: 1rem 0; border-radius: .5rem; }
-.page-heading .example { margin-top: .8rem; font-size: .88rem; }
-.prose { max-width: 740px; margin-top: 1.6rem; line-height: 1.9; overflow-wrap: anywhere; }
-.prose a { color: var(--accent); text-decoration: underline; }
+
+/* Article page: restrained masthead, 720px measure, serif-deck + sans body. */
+.post { max-width: 720px; margin: auto; padding-top: 2.2rem; }
+.post .back { display: inline-block; font-size: .85rem; }
+.post-head { margin-top: 2.1rem; padding-bottom: 1.6rem; border-bottom: 1px solid var(--line); }
+.post-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 1.05rem; color: var(--muted); font-size: .79rem; }
+.post-kicker time { font-variant-numeric: tabular-nums; }
+.post-kicker .category { font-size: .79rem; }
+.post-head h1 { margin: 0; font-family: var(--display); font-size: clamp(1.6rem, 3vw, 2.05rem); line-height: 1.38; letter-spacing: -.012em; text-wrap: balance; }
+.post-deck { margin: 1rem 0 0; color: var(--muted); font-size: 1.02rem; line-height: 1.75; }
+.post-head .example { margin: .9rem 0 0; color: var(--muted); font-size: .85rem; }
+.post-cover { margin: 2rem 0 2.4rem; }
+.post-cover img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: .6rem; }
+
+.prose { font-size: 1.0625rem; line-height: 1.9; overflow-wrap: anywhere; }
+.prose > :first-child { margin-top: 0; }
+.prose p { margin: 0 0 1.1em; }
+.prose h2 { margin: 2.5em 0 .8em; font-size: 1.4rem; line-height: 1.45; letter-spacing: -.005em; }
+.prose h3 { margin: 2em 0 .65em; font-size: 1.1rem; line-height: 1.5; }
+.prose ul, .prose ol { margin: 0 0 1.1em; padding-left: 1.35em; }
+.prose li { margin: .35em 0; }
+.prose li::marker { color: var(--muted); }
+.prose a { color: var(--accent); text-decoration: underline; text-underline-offset: .18em; }
+.prose a:hover { text-decoration-thickness: 2px; }
+.heading-anchor { margin-left: .35em; color: var(--muted); text-decoration: none !important; opacity: 0; transition: opacity .15s; }
+.prose h2:hover .heading-anchor, .prose h3:hover .heading-anchor, .heading-anchor:focus-visible { opacity: .6; }
+.prose blockquote { margin: 1.5em 0; padding: .1em 0 .1em 1.1em; border-left: 2px solid var(--line); color: var(--muted); }
 .prose img { max-width: 100%; height: auto; }
-.prose pre { overflow: auto; padding: 1rem; background: var(--soft); }
-.prose code { font-family: "IBM Plex Mono", monospace; }
-.prose table { display: block; overflow: auto; border-collapse: collapse; }
-.prose th, .prose td { border: 1px solid var(--line); padding: .35rem .65rem; }
+.prose figure { margin: 2em 0; }
+.prose figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: .5rem; }
+.prose figcaption { margin-top: .7rem; color: var(--muted); font-size: .82rem; line-height: 1.6; }
+.prose code { font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace; }
+.prose :not(pre) > code { padding: .12em .38em; border-radius: .28rem; background: var(--soft); font-size: .88em; }
+.prose pre { overflow: auto; margin: 1.6em 0; padding: 1rem 1.15rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--soft); font-size: .88rem; line-height: 1.75; }
+.prose pre code { font-size: inherit; }
+.prose table { display: block; max-width: 100%; overflow: auto; margin: 1.6em 0; border-collapse: collapse; font-size: .92rem; }
+.prose th, .prose td { border: 1px solid var(--line); padding: .5rem .7rem; text-align: left; }
+.prose th { background: var(--soft); font-weight: 650; }
+.prose hr { margin: 2.6em 0; border: 0; border-top: 1px solid var(--line); }
 .site-footer { display: flex; justify-content: space-between; gap: 1rem; margin-top: 3.4rem; padding: 1.2rem 0 2rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; }
 /* Give the homepage matching gutters on wide screens. */
 @media (min-width: 1500px) {

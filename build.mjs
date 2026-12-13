@@ -15,6 +15,70 @@ const topics = {
 };
 const nav = [['首页', 'home'], ['生活记录', 'life'], ['技术笔记', 'tech'], ['归档', 'archive'], ['关于我', 'about']];
 const escape = text => String(text).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
+const formatDate = date => `${date.slice(0, 4)} 年 ${Number(date.slice(5, 7))} 月 ${Number(date.slice(8, 10))} 日`;
+const readingMinutes = markdown => {
+  const text = markdown
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[#>*_`|~-]/g, ' ');
+  const cjk = (text.match(/[\u3400-\u9fff]/g) ?? []).length;
+  const words = (text.match(/[A-Za-z0-9][A-Za-z0-9_-]*/g) ?? []).length;
+  return Math.max(1, Math.round(cjk / 400 + words / 200));
+};
+const slugify = text => text.trim().toLowerCase()
+  .replace(/[^\p{L}\p{N}]+/gu, '-')
+  .replace(/^-+|-+$/g, '') || 'section';
+
+// Give body headings stable anchors and turn standalone images into captioned figures.
+function enhanceBody(html, title) {
+  const usedIds = new Set();
+  let figure = 0;
+  // The page title already renders the article name: drop a repeated first heading,
+  // demote any other body h1 so each page keeps a single h1.
+  const withoutLeadingH1 = html.replace(/^<h1>([\s\S]*?)<\/h1>\s*/, (_, inner) => {
+    const text = inner.replace(/<[^>]+>/g, '');
+    return sameTitle(text, title) ? '' : `<h2>${inner}</h2>`;
+  });
+  const withFigures = withoutLeadingH1.replace(/<p><img\s+([^>]*?)><\/p>/g, (_, attrs) => {
+    figure += 1;
+    const alt = attrs.match(/alt="([^"]*)"/)?.[1] ?? '';
+    return `<figure><img ${attrs}><figcaption>图 ${figure}${alt ? ` · ${alt}` : ''}</figcaption></figure>`;
+  });
+  return withFigures.replace(/<(h2|h3)>([\s\S]*?)<\/\1>/g, (_, tag, inner) => {
+    const base = slugify(inner.replace(/<[^>]+>/g, ''));
+    let id = base;
+    for (let index = 2; usedIds.has(id); index += 1) id = `${base}-${index}`;
+    usedIds.add(id);
+    const anchor = inner.includes('<a ') ? '' : `<a class="heading-anchor" href="#${id}" aria-label="本节链接">#</a>`;
+    return `<${tag} id="${id}">${inner}${anchor}</${tag}>`;
+  });
+}
+
+const plainText = text => text.replace(/[\s\p{P}\p{S}]/gu, '').toLowerCase();
+function sameTitle(a, b) {
+  const left = plainText(a);
+  const right = plainText(b);
+  if (!left || !right) return false;
+  if (left === right || left.startsWith(right) || right.startsWith(left)) return true;
+  if (left.length < 6 || right.length < 6) return false;
+  return distance(left, right) <= 2;
+}
+function distance(a, b) {
+  const row = Array.from({length: b.length + 1}, (_, index) => index);
+  for (let i = 1; i <= a.length; i += 1) {
+    let previous = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const current = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, previous + (a[i - 1] === b[j - 1] ? 0 : 1));
+      previous = current;
+    }
+  }
+  return row[b.length];
+}
+
+
 const articles = [];
 for (const filename of await readdir('content')) {
   if (!filename.endsWith('.md')) continue;
@@ -39,7 +103,7 @@ for (const filename of await readdir('content')) {
   if (meta.cover && !/^[a-z0-9-]+\.(?:png|jpe?g|webp|gif)$/i.test(meta.cover)) {
     throw Error(`${filename} 的封面文件名无效`);
   }
-  articles.push({...meta, slug: filename.slice(0, -3), body: marked.parse(match[2]), example: meta.sample === 'true'});
+  articles.push({...meta, slug: filename.slice(0, -3), body: enhanceBody(marked.parse(match[2]), meta.title), minutes: readingMinutes(match[2]), example: meta.sample === 'true'});
 }
 articles.sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
 
@@ -162,10 +226,15 @@ pages.set('archive/index.html', page({title:'归档', current:'archive', root:'.
 pages.set('about/index.html', page({title:'关于我', current:'about', root:'../', body:`<header class="page-heading"><h1>关于我</h1></header><div class="prose"><p>${escape(site.about).replaceAll('\n', '<br>')}</p></div>${timeline}`}));
 for (const post of articles) {
   const category = categories[post.category].label;
+  const kicker = [
+    post.topic ? topicLink(post.topic, '../../') : '',
+    `<time datetime="${post.date}">${formatDate(post.date)}</time>`,
+    `<span>约 ${post.minutes} 分钟</span>`,
+  ].filter(Boolean).join('<span aria-hidden="true">·</span>');
   const cover = post.cover
-    ? `<img class="post-cover" src="../../assets/${escape(post.cover)}" alt="${escape(post.title)}图">`
+    ? `<figure class="post-cover"><img src="../../assets/${escape(post.cover)}" alt="${escape(post.title)}"></figure>`
     : '';
-  const body = `<article class="post"><a class="back" href="../../${post.category}/">← ${category}</a><header class="page-heading"><time datetime="${post.date}">${post.date}</time><h1>${escape(post.title)}</h1>${cover}<p>${escape(post.summary)}</p>${post.topic ? `<div class="entry-meta topic-nav">${topicLink(post.topic, '../../')}</div>` : ''}${post.example ? '<p class="example">这是一篇用于展示网站的示例文章。</p>' : ''}</header><div class="prose">${post.body}</div></article>`;
+  const body = `<article class="post"><a class="back" href="../../${post.category}/">← ${category}</a><header class="post-head"><p class="post-kicker">${kicker}</p><h1>${escape(post.title)}</h1><p class="post-deck">${escape(post.summary)}</p>${post.example ? '<p class="example">这是一篇用于展示网站的示例文章。</p>' : ''}</header>${cover}<div class="prose">${post.body}</div></article>`;
   pages.set(`posts/${post.slug}/index.html`, page({title:post.title, description:post.summary, root:'../../', body}));
 }
 
