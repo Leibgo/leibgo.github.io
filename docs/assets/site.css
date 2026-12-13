@@ -184,6 +184,29 @@ button { font: inherit; }
 }
 .hero-keyword { color: #f8e2a8; text-shadow: 0 1px 2px rgb(0 0 0 / .45), 0 0 26px rgb(236 199 108 / .38); }
 .hero-profile { margin: 0; font: italic 400 clamp(1.1rem, 1.75vw, 1.32rem)/1.62 Newsreader, Georgia, "Times New Roman", serif; -webkit-text-stroke: .28px currentColor; color: #fffdf3; }
+
+/* Match day: an isometric pixel match under the poster. */
+.match { margin-block: clamp(2.4rem, 5vw, 4rem); }
+.match-note { margin: 0; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; }
+.match-stage { position: relative; margin: 0; border: 1px solid var(--line); border-radius: 1rem; background: #080a10; overflow: hidden; }
+.match-stage canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.match-hud { position: absolute; inset: .95rem 1.05rem auto; display: flex; align-items: flex-start; justify-content: space-between; gap: .8rem; margin: 0; }
+.match-teams { display: flex; align-items: center; gap: .42rem; margin: 0; padding: .4rem .62rem; border: 1px solid rgb(255 253 243 / .16); border-radius: .5rem; background: rgb(8 10 14 / .58); backdrop-filter: blur(8px); color: #fffdf3; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; letter-spacing: .04em; }
+.match-teams b { min-width: 1ch; color: #fffdf3; font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.match-teams em { color: rgb(255 253 243 / .45); font-style: normal; }
+.match-teams .team { display: inline-flex; align-items: center; gap: .3rem; color: rgb(255 253 243 / .7); }
+.match-teams .team i { width: 6px; height: 6px; border-radius: 50%; }
+.match-teams .is-blue i { background: #4a7ce8; box-shadow: 0 0 8px 1px rgb(74 124 232 / .7); }
+.match-teams .is-red i { background: #d8474b; box-shadow: 0 0 8px 1px rgb(216 71 75 / .7); }
+.match-teams .is-red { flex-direction: row-reverse; }
+.match-meta { display: flex; align-items: center; gap: .5rem; margin: 0; padding: .4rem .62rem; border: 1px solid rgb(255 253 243 / .16); border-radius: .5rem; background: rgb(8 10 14 / .58); backdrop-filter: blur(8px); color: rgb(255 253 243 / .75); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
+.match-state { color: #e9c86a; }
+.match-state.is-final { color: #fffdf3; letter-spacing: .12em; }
+@media (max-width: 760px) {
+  .match-teams, .match-meta { font-size: .7rem; }
+  .match-teams b { font-size: .95rem; }
+  .match-note { display: none; }
+}
 .life-timeline {
   max-width: 25rem;
   margin: 1.5rem 0 0;

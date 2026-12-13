@@ -5,6 +5,7 @@ import {marked} from 'marked';
 const stylesheetVersion = createHash('sha256').update(await readFile('assets/site.css')).digest('hex').slice(0, 12);
 const timelineVersion = createHash('sha256').update(await readFile('assets/timeline.js')).digest('hex').slice(0, 12);
 const lightboxVersion = createHash('sha256').update(await readFile('assets/lightbox.js')).digest('hex').slice(0, 12);
+const pitchVersion = createHash('sha256').update(await readFile('assets/pitch.js')).digest('hex').slice(0, 12);
 
 const site = JSON.parse(await readFile('site.json', 'utf8'));
 const categories = {
@@ -129,7 +130,7 @@ for (const filename of await readdir('content')) {
 }
 articles.sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
 
-function page({title, description = site.description, current, root, body, lightbox = false, progress = false, runningHead = ''}) {
+function page({title, description = site.description, current, root, body, lightbox = false, progress = false, runningHead = '', pitch = false}) {
   const documentTitle = title ? `${title} · ${site.title}` : site.title;
   return `<!doctype html>
 <html lang="zh-CN">
@@ -140,7 +141,8 @@ function page({title, description = site.description, current, root, body, light
   <meta name="color-scheme" content="light dark">
   <title>${escape(documentTitle)}</title>
   <link rel="stylesheet" href="${root}assets/site.css?v=${stylesheetVersion}">
-  <script src="${root}assets/theme.js" defer></script>${lightbox ? `
+  <script src="${root}assets/theme.js" defer></script>${pitch ? `
+  <script src="${root}assets/pitch.js?v=${pitchVersion}" defer></script>` : ''}${lightbox ? `
   <script src="${root}assets/lightbox.js?v=${lightboxVersion}" defer></script>` : ''}${current === 'about' && site.timeline.length ? `
   <script src="${root}assets/timeline.js?v=${timelineVersion}" defer></script>` : ''}
 </head>
@@ -250,6 +252,17 @@ const axis = `<div class="hero-axis" role="img" style="--now: ${nowPct}%; --now-
     <div class="axis-tail"><b>continue...</b></div>
     <div class="axis-rider">${bike}</div>
   </div>`;
+
+const match = `<section class="match" aria-labelledby="match-title"><div class="section-head"><h2 id="match-title">比赛日</h2><p class="match-note">蓝队 vs 红队 · 五人制 · 三十秒一场</p></div>
+  <figure class="match-stage" data-pitch-stage>
+    <canvas data-pitch width="560" height="315" role="img" aria-label="像素风夜间足球场：蓝队与红队五人制比赛，第三十分钟蓝队以二比一获胜并捧起奖杯"></canvas>
+    <figcaption class="match-hud">
+      <p class="match-teams"><span class="team is-blue"><i aria-hidden="true"></i>蓝队</span><b data-score-blue>0</b><em>:</em><b data-score-red>0</b><span class="team is-red">红队<i aria-hidden="true"></i></span></p>
+      <p class="match-meta"><span data-pitch-clock>00:00</span><span class="match-state" data-pitch-state>LIVE</span></p>
+    </figcaption>
+  </figure>
+</section>`;
+
 const home = `<section class="hero-stage"><div class="hero-block"><div class="hero" aria-label="网站简介与栏目" role="region">
   <figure class="hero-photo"><img src="assets/stadium-panorama.jpg" width="2000" height="923" alt="" fetchpriority="high"></figure>
   <div class="hero-feature">
@@ -262,9 +275,9 @@ const home = `<section class="hero-stage"><div class="hero-block"><div class="he
     ${axis}</div>
   <div class="hero-tail" aria-hidden="true"></div>
 </section>
-<section class="recent" aria-labelledby="recent-title"><div class="section-head"><h2 id="recent-title">最近文章</h2><a href="archive/">查看归档 <span aria-hidden="true">↗</span></a></div>${articleList(articles.slice(0, 6), './')}</section>`;
+${match}<section class="recent" aria-labelledby="recent-title"><div class="section-head"><h2 id="recent-title">最近文章</h2><a href="archive/">查看归档 <span aria-hidden="true">↗</span></a></div>${articleList(articles.slice(0, 6), './')}</section>`;
 
-const pages = new Map([['index.html', page({current:'home', root:'./', body:home})]]);
+const pages = new Map([['index.html', page({current:'home', root:'./', body:home, pitch:true})]]);
 for (const [key, {label, description}] of Object.entries(categories)) {
   const topicNav = key === 'tech'
     ? `<nav class="topic-nav" aria-label="技术笔记分类">${Object.keys(topics).map(topic => topicLink(topic, '../')).join('')}</nav>`
@@ -297,7 +310,7 @@ for (const post of articles) {
 // Regenerate article routes so removed posts disappear on the next deploy.
 await rm('docs/posts', {recursive: true, force: true});
 await mkdir('docs/assets', {recursive: true});
-for (const asset of ['site.css', 'theme.js', 'timeline.js', 'lightbox.js', 'stadium.jpg', 'stadium-cover.webp', 'stadium-panorama.jpg', 'newsreader-italic-latin.woff2', 'newsreader-OFL.txt']) await copyFile(`assets/${asset}`, `docs/assets/${asset}`);
+for (const asset of ['site.css', 'theme.js', 'timeline.js', 'lightbox.js', 'pitch.js', 'stadium.jpg', 'stadium-cover.webp', 'stadium-panorama.jpg', 'newsreader-italic-latin.woff2', 'newsreader-OFL.txt']) await copyFile(`assets/${asset}`, `docs/assets/${asset}`);
 const covers = new Set(articles.map(post => post.cover).filter(Boolean));
 for (const cover of covers) await copyFile(`assets/${cover}`, `docs/assets/${cover}`);
 await writeFile('docs/.nojekyll', '');
