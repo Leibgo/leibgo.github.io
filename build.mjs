@@ -256,7 +256,7 @@ const home = `<section class="hero-stage"><div class="hero-block"><div class="he
     </div>
   </div>
   <aside class="hero-index" aria-labelledby="index-title">
-    <h2 id="index-title">栏目索引</h2>
+    <div class="index-head"><p class="index-kicker" aria-hidden="true">INDEX</p><h2 id="index-title">栏目索引</h2></div>
     <ul class="index-list">
       <li><a class="index-link" href="life/"><strong>生活记录</strong><span>随笔与日常观察</span><b aria-hidden="true">↗</b></a></li>
       <li><a class="index-link" href="tech/"><strong>技术笔记</strong><span>开发实践与技术总结</span><b aria-hidden="true">↗</b></a><a class="category tech index-topic" href="tech/agent/">Agent <span aria-hidden="true">↗</span></a></li>
