@@ -86,7 +86,7 @@ button { font: inherit; }
   .entry { animation: entry-in linear both; animation-timeline: view(); animation-range: entry 0% entry 32%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .brand-char[data-drop], .hero-photo img, .read-progress, .hero-keyword::after, .entry, .axis-rider, .axis-past, .axis-stream, .axis-node.is-now .axis-dot, .axis-tip::after { animation: none; }
+  .brand-char[data-drop], .hero-photo img, .read-progress, .hero-keyword::after, .entry, .axis-rider, .axis-past, .axis-stream, .axis-node.is-now .axis-dot, .axis-tip::after, .axis-bike .wheel, .axis-bike .crank, .axis-bike .pelican { animation: none; }
 }
 .icon-button { display: grid; place-items: center; width: 44px; height: 44px; background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
 .icon-button:hover { background: var(--soft); }
@@ -166,6 +166,12 @@ button { font: inherit; }
 .axis-rider { position: absolute; z-index: 2; transition: opacity .2s ease; top: calc(5rem - 6px); left: 0; color: var(--ink); transform: translateY(-100%); }
 .axis-rider::after { position: absolute; right: 7px; bottom: -3px; left: 7px; height: 5px; content: ''; border-radius: 50%; background: color-mix(in srgb, var(--ink) 30%, transparent); filter: blur(2.5px); }
 .axis-bike { position: relative; display: block; filter: drop-shadow(1.2px 1.2px 0 color-mix(in srgb, var(--ink) 22%, transparent)); }
+/* wheels roll, the bird pumps, the beak and pouch lag a beat behind */
+.axis-bike .wheel { transform-box: fill-box; transform-origin: 50% 50%; animation: wheel-roll 1.15s linear infinite; }
+.axis-bike .crank { transform-box: fill-box; transform-origin: 50% 45%; animation: wheel-roll 1.15s linear infinite; }
+.axis-bike .pelican { animation: pelican-bob 1.15s ease-in-out infinite; }
+@keyframes wheel-roll { to { transform: rotate(360deg); } }
+@keyframes pelican-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-.9px) rotate(-1.2deg); } }
 @keyframes axis-ride { from { left: 0; } to { left: calc(var(--now) - 24px); } }
 @keyframes axis-fill { from { transform: scaleX(0); } to { transform: scaleX(var(--now-ratio)); } }
 @supports (animation-timeline: scroll()) {

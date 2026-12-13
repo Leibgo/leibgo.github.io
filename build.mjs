@@ -231,8 +231,30 @@ const axisEvents = [
 const axisPct = year => ((year - axisStart) / (axisEnd - axisStart) * 100).toFixed(2);
 const nowPct = axisPct(2026);
 const nowRatio = ((2026 - axisStart) / (axisEnd - axisStart)).toFixed(4);
-const bike = `<svg class="axis-bike" viewBox="0 0 48 34" width="48" height="34" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="27" r="6"/><circle cx="38" cy="27" r="6"/><path d="M10 27 L24 27 M19 15 L24 27 M24 27 L32 15 M19 15 L32 15 M32 15 L38 27 M32 15 L35 11 M17.5 14 L21.5 14"/><circle cx="25.4" cy="4.6" r="2.3"/><path d="M24.9 6.8 C23.2 9.2 21.2 12 19.7 14 M23.8 8.4 L33.6 11.4 M19.7 14 L22.6 19.2 L23.6 24.4 M19.7 14 L20.6 19.6 L21.8 24.2"/></svg>`;
-const axisNodes = axisEvents.map(([year, label, detail, en, tags], index) => {
+const bike = `<svg class="axis-bike" viewBox="0 0 60 38" width="60" height="38" aria-hidden="true">
+  <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+    <g class="wheel"><circle cx="11.5" cy="28.4" r="6.3" stroke-width="1.35"/><path d="M11.5 22.2v12.4M5.3 28.4h12.4M7.1 24.1l8.8 8.6M15.9 24.1l-8.8 8.6" stroke-width=".55"/></g>
+    <g class="wheel"><circle cx="45.5" cy="28.4" r="6.3" stroke-width="1.35"/><path d="M45.5 22.2v12.4M39.3 28.4h12.4M41.1 24.1l8.8 8.6M49.9 24.1l-8.8 8.6" stroke-width=".55"/></g>
+    <path d="M11.5 28.4 23 21.2 29 30.4 45.5 28.4" stroke-width="1.15"/>
+    <path d="M23 21.2 29.4 18.8 41.6 20.4" stroke-width="1.15"/>
+    <path d="M41.6 20.4 43.2 14.4 47.6 13.2" stroke-width="1.15"/>
+    <g class="crank"><circle cx="29" cy="30.4" r="2.5" stroke-width=".95"/><path d="M29 27.9 31.3 32" stroke-width="1.05"/></g>
+  </g>
+  <g class="pelican">
+    <!-- neck first, so the head and body read as one bird -->
+    <path fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" d="M25.2 12.6C27 9.8 29.4 7.8 31.4 6.9"/>
+    <!-- tail, belly, breast -->
+    <path fill="currentColor" stroke="none" d="M11.2 10.6c-1.3-3 1-6.7 4.6-7.6 2.9-.8 5.6.2 7 2.2l1.1 1.8c.5.9 1.2 1.7 2 2.3l2.4 1.6c1.6 1.1 2.5 2.8 2.6 4.4l.1 1-2.6-.6-2.9-1.5c-1.1 2.9-3.9 5-7.3 5.2-3.9.2-7-2.6-7.2-6.2-.1-1.4.3-2.7 1-3.7z"/>
+    <circle cx="33.6" cy="6.4" r="3.4" fill="currentColor" stroke="none"/>
+    <path fill="currentColor" stroke="none" d="M36 4.6 53.4 8.4 36.2 8.6z"/>
+    <path fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" d="M36.4 8.6c4.8 4.4 10.8 3.4 16.4-1"/>
+    <path fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" d="M16.4 12.6c2.6-1.5 5.4-1.1 7 .7"/>
+    <path fill="none" stroke="var(--bg)" stroke-width="1.05" stroke-linecap="round" d="M18 15.2c2.4-1.1 4.8-.8 6.2.6"/>
+    <path fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" d="M22 19.6 23.4 25.2 31.2 31.6"/>
+    <path fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" d="M24.4 20 26.8 25.4 30.2 31.4"/>
+    <circle cx="34.4" cy="5.6" r=".9" fill="var(--bg)" stroke="none"/>
+  </g>
+</svg>`;const axisNodes = axisEvents.map(([year, label, detail, en, tags], index) => {
   const next = axisEvents[index + 1]?.[0];
   const span = next ? (axisPct(next) - axisPct(year)).toFixed(2) : '0.00';
   const range = next ? `${year} — ${next}` : `${year}`;
