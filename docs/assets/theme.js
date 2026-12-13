@@ -51,3 +51,23 @@ document.addEventListener('pointerdown', event => {
   if (!header.contains(event.target)) setMenu(false);
 });
 mobile.addEventListener('change', () => setMenu(false));
+
+// The hero thesis folds down to its two key words; widths are measured once.
+const heroSentence = document.querySelector('.hero-sentence');
+if (heroSentence && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const fades = [...heroSentence.querySelectorAll('.hero-fade')];
+  const measure = () => {
+    heroSentence.classList.remove('fold-ready');
+    for (const fade of fades) fade.style.setProperty('--fold-width', `${Math.ceil(fade.getBoundingClientRect().width)}px`);
+    heroSentence.classList.add('fold-ready');
+  };
+  requestAnimationFrame(measure);
+  addEventListener('resize', measure);
+}
+
+const postHead = document.querySelector('.post-head');
+if (postHead) {
+  new IntersectionObserver(([entry]) => {
+    header.toggleAttribute('data-reading', !entry.isIntersecting && entry.boundingClientRect.top < 0);
+  }).observe(postHead);
+}
