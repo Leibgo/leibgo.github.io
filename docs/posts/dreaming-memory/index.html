@@ -21,15 +21,15 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/">← 技术笔记</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/agent/">Agent</a><span aria-hidden="true">·</span><time datetime="2026-12-13">2026 年 12 月 13 日</time><span aria-hidden="true">·</span><span>约 8 分钟</span></p><h1>dsh-dreaming-memory：给 Agent 装上离线长期记忆的 Harness 插件(1)</h1><p class="post-deck">借鉴 songe 的空闲巩固思路，不改模型权重，把对话整理成可读可回滚的结构化记忆</p></header><figure class="post-cover"><a class="zoom" href="../../assets/dreaming-memory-architecture.png" aria-label="查看大图"><img src="../../assets/dreaming-memory-architecture.png" alt="dsh-dreaming-memory：给 Agent 装上离线长期记忆的 Harness 插件(1)"></a></figure><div class="prose"><blockquote>
-<p><strong>速览</strong>：本地离线跑的记忆整理插件，不改模型权重。空闲时读 DSH 聊天记录，脱敏抽取后写成 <code>index.json</code>（真相源）和 <code>memory.md</code>（可读视图），下次对话按需注入。核心链路已跑通（M1–M4），空闲调度和适配器协议还没完成（M5–M6）。</p>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/">← 技术笔记</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/agent/">Agent</a><span aria-hidden="true">·</span><time datetime="2026-12-13">2026 年 12 月 13 日</time><span aria-hidden="true">·</span><span>约 9 分钟</span></p><h1>dsh-dreaming-memory：给 Agent 装上离线长期记忆的 Harness 插件(1)</h1><p class="post-deck">借鉴 songe 的空闲巩固思路，不改模型权重，把对话整理成可读可回滚的结构化记忆</p></header><figure class="post-cover"><a class="zoom" href="../../assets/dreaming-memory-architecture.png" aria-label="查看大图"><img src="../../assets/dreaming-memory-architecture.png" alt="dsh-dreaming-memory：给 Agent 装上离线长期记忆的 Harness 插件(1)"></a></figure><div class="prose"><blockquote>
+<p><strong>摘要</strong>：本地离线运行的记忆整理插件，不改模型权重。在电脑空闲时读取 DSH 聊天记录，脱敏抽取后写成 <code>index.json</code>（真相源）和 <code>memory.md</code>（可读视图），下次对话时按需注入。核心链路已完成（M1–M4），空闲调度与适配器协议尚未完成（M5–M6）。</p>
 </blockquote>
-<h2 id="这是什么">这是什么<a class="heading-anchor" href="#这是什么" aria-label="本节链接">#</a></h2>
-<p><a href="https://github.com/Leibgo/dsh-dreaming-memory">dsh-dreaming-memory</a> 是一个本地离线运行的记忆整理插件。电脑空闲时，它增量回看 DeepSeek Harness（DSH）的聊天记录，脱敏后抽取重要信息，写进可读、可版本控制、可人工审核的文件，下次对话按需注入上下文。</p>
+<h2 id="概述">概述<a class="heading-anchor" href="#概述" aria-label="本节链接">#</a></h2>
+<p><a href="https://github.com/Leibgo/dsh-dreaming-memory">dsh-dreaming-memory</a> 是一个本地离线运行的记忆整理插件。在电脑空闲时，它增量读取 DeepSeek Harness（DSH）的聊天记录，脱敏后抽取重要信息，写进可读、可版本控制、可人工审核的文件，下次对话时按需注入上下文。</p>
 <p>它不训练模型，不改权重，不训练 LoRA。产物是两份文件：<code>index.json</code> 是唯一真相源，<code>memory.md</code> 是从它渲染出来的派生视图。两者都能用 git 追踪、diff、回滚。</p>
-<h2 id="为什么做">为什么做<a class="heading-anchor" href="#为什么做" aria-label="本节链接">#</a></h2>
+<h2 id="设计动机">设计动机<a class="heading-anchor" href="#设计动机" aria-label="本节链接">#</a></h2>
 <p>上一篇 <a href="../agent-memory-architecture/">Agent 记忆架构</a> 把记忆分成三层：短期记忆是工作台，长期记忆是笔记本，原始对话是底稿。三层各有用途，不能混为一谈。</p>
-<p>那篇文章还列了十类伪学习陷阱，工程里最常踩的五条是：</p>
+<p>那篇文章还列出十类伪学习陷阱，工程实践中最常见的五条是：</p>
 <ul>
 <li>把向量数据库当记忆系统。</li>
 <li>只留摘要、删掉原始记录。</li>
@@ -37,19 +37,19 @@
 <li>在线写入过多，把噪声当事实。</li>
 <li>纠错时直接删除覆盖，无法证伪。</li>
 </ul>
-<p>它们指向同一件事：记忆系统的质量不取决于&quot;存了多少&quot;，而取决于写得是否克制、原文是否可查、错误能否软修正、检索能否命中。</p>
-<p>dsh-dreaming-memory 就是按这四条做的：不做向量检索，不做滚动摘要，在 Agent 空闲时离线读原始对话，抽取结构化事实，写进可审计的文件。</p>
+<p>这些陷阱指向同一个结论：记忆系统的质量不取决于&quot;存了多少&quot;，而取决于写得是否克制、原文是否可查、错误能否软修正、检索能否命中。</p>
+<p>dsh-dreaming-memory 正是围绕这四条设计的：不做向量检索，不做滚动摘要，在 Agent 空闲时离线读取原始对话，抽取结构化事实，写进可审计的文件。</p>
 <h2 id="灵感来源-songe-的空闲巩固">灵感来源：songe 的空闲巩固<a class="heading-anchor" href="#灵感来源-songe-的空闲巩固" aria-label="本节链接">#</a></h2>
 <p><a href="https://github.com/sous-labs/songe">songe</a> 是一个本地模型训练引擎。它在 Agent 和模型服务器之间架一层 OpenAI 兼容代理，录制所有对话；Agent 空闲时把对话变成 lessons，生成 practice 场景，自蒸馏训练一个 LoRA adapter，再用你自己的对话做校验——只有新版本比旧版本更好才会启用。</p>
-<p>有四个设计点直接搬了过来：</p>
+<p>直接沿用了以下四个设计点：</p>
 <ul>
-<li><strong>空闲触发</strong>：只在 Agent 安静、内存够、电量够时跑，用户回来立即停。</li>
+<li><strong>空闲触发</strong>：只在 Agent 安静、内存够、电量够时运行，用户返回后立即停止。</li>
 <li><strong>原始数据全量保留</strong>：对话是 lessons 的来源，删了就无法证伪。</li>
 <li><strong>密钥脱敏</strong>：对话里的密码、token 永远不会被学习。</li>
-<li><strong>预算上限</strong>：夜间训练有费用和调用次数上限，超了就停。</li>
+<li><strong>预算上限</strong>：夜间训练有费用和调用次数上限，超出即停止。</li>
 </ul>
-<p>但 songe 改的是模型权重。它假设你有一个能训 LoRA 的本地模型，需要 NVIDIA/AMD GPU 或 Apple Silicon。</p>
-<p>dsh-dreaming-memory 借了它的&quot;空闲巩固&quot;外壳，换了一个内核：不改模型，只整理外部记忆。两条路解决同一个问题——让 Agent 从自己的对话里学到东西——代价和适用范围不同：</p>
+<p>但 songe 改的是模型权重。它假设本机有一个可训练 LoRA 的模型，需要 NVIDIA/AMD GPU 或 Apple Silicon。</p>
+<p>dsh-dreaming-memory 借了它的&quot;空闲巩固&quot;外壳，换了一个内核：不改模型，只整理外部记忆。两种方案解决同一个问题——让 Agent 从自己的对话中学习——代价和适用范围不同：</p>
 <table>
 <thead>
 <tr>
@@ -89,23 +89,23 @@
 <td>用任意 LLM、想让上下文更准</td>
 </tr>
 </tbody></table>
-<p>换来的是零 GPU 门槛、完全可读的产物、精确到单条记忆的溯源与回滚。代价是记忆不改变模型本身的能力，只改变每次对话注入的上下文。</p>
+<p>收益是零 GPU 门槛、完全可读的产物、精确到单条记忆的溯源与回滚；代价是记忆不改变模型本身的能力，只改变每次对话注入的上下文。</p>
 <h2 id="架构">架构<a class="heading-anchor" href="#架构" aria-label="本节链接">#</a></h2>
 <p>整体是一条单向 pipeline，从原始会话日志流到注入上下文：</p>
 <figure><a class="zoom" href="../../assets/dreaming-memory-architecture.png" aria-label="查看大图"><img src="../../assets/dreaming-memory-architecture.png" alt="dsh-dreaming-memory 架构图"></a><figcaption>图 1 · dsh-dreaming-memory 架构图</figcaption></figure>
 <h3 id="一条单向-pipeline">一条单向 pipeline<a class="heading-anchor" href="#一条单向-pipeline" aria-label="本节链接">#</a></h3>
-<p>pipeline 逐 session、逐 batch 处理。每个 session 内部走七步：</p>
+<p>pipeline 逐 session、逐 batch 处理。每个 session 的处理分为七步：</p>
 <ol>
-<li><strong>增量读取</strong>：按 per-session cursor 读取 cursor 之后的新消息，不全量扫描。cursor 用全局递增的事件 seq，持久化在 <code>dreaming-cursors.json</code>。</li>
-<li><strong>输入层脱敏</strong>：整个 session 的消息一次性脱敏。Redactor 用正则扫 API key、密码、token、私钥、cookie、手机号、身份证、AWS key、GitHub token、JWT，命中片段替换成 <code>[REDACTED:name]</code>。</li>
-<li><strong>分批抽取</strong>：按 <code>batch_size</code> 分批调 LLM。Extractor 给模型一段对话、六种 type 枚举和输出约束，要求只输出 JSON 数组，每批 yield 出来。</li>
-<li><strong>打分</strong>：Scorer 按 type 查默认 importance 表，命中纠错信号（&quot;不要/别/记住/务必&quot;）加 0.1，低置信度减 0.1，clamp 到 [0, 1]。</li>
-<li><strong>去重与冲突</strong>：在同 type 的已有条目里找 Jaccard 相似度最高的一条。完全相同就合并 <code>source_refs</code>；相似度 &gt; 0.75 合并并保留最新内容；&gt; 0.85 但内容不同则标冲突，新条目 <code>pending_confirmation</code>、旧条目 <code>superseded</code>，等人确认。</li>
-<li><strong>写入</strong>：写之前再做一次输出层脱敏校验，命中密钥拒写并记日志。通过后写 <code>index.json</code>，再调 <code>render_markdown()</code> 重建 <code>memory.md</code>。</li>
-<li><strong>过期与降权</strong>：session 处理完扫一遍 active 记忆，<code>expires_at</code> 过期的标 expired，低置信度的 importance 降一档。</li>
+<li><strong>增量读取</strong>：按 per-session cursor 读取 cursor 之后的新消息，不全量扫描。cursor 使用全局递增的事件 seq，持久化在 <code>dreaming-cursors.json</code>。</li>
+<li><strong>输入层脱敏</strong>：整个 session 的消息一次性脱敏。Redactor 用正则扫描 API key、密码、token、私钥、cookie、手机号、身份证、AWS key、GitHub token、JWT，命中片段替换成 <code>[REDACTED:name]</code>。</li>
+<li><strong>分批抽取</strong>：按 <code>batch_size</code> 分批调用 LLM。Extractor 向模型提供一段对话、六种 type 枚举和输出约束，要求只输出 JSON 数组，每批 yield 出来。</li>
+<li><strong>打分</strong>：Scorer 按 type 查询默认 importance 表，命中纠错信号（&quot;不要/别/记住/务必&quot;等）时加 0.1，低置信度时减 0.1，clamp 到 [0, 1]。</li>
+<li><strong>去重与冲突</strong>：在同 type 的已有条目中查找 Jaccard 相似度最高的一条。完全相同则合并 <code>source_refs</code>；相似度 &gt; 0.75 则合并并保留最新内容；&gt; 0.85 但内容不同则标记冲突，新条目 <code>pending_confirmation</code>、旧条目 <code>superseded</code>，等待人工确认。</li>
+<li><strong>写入</strong>：写之前再做一次输出层脱敏校验，命中密钥则拒写并记录日志。通过后写入 <code>index.json</code>，再调用 <code>render_markdown()</code> 重建 <code>memory.md</code>。</li>
+<li><strong>过期与降权</strong>：session 处理完成后扫描一遍 active 记忆，<code>expires_at</code> 过期的标记为 expired，低置信度的 importance 降低一档。</li>
 </ol>
 <h3 id="数据模型">数据模型<a class="heading-anchor" href="#数据模型" aria-label="本节链接">#</a></h3>
-<p>Writer 只写 <code>index.json</code>，<code>memory.md</code> 每次从它重新渲染。直接改 <code>index.json</code>，下次 render 自动同步；回滚 <code>index.json</code> 后重新 render 就恢复 <code>memory.md</code>。这样 git diff 只反映数据变化，不掺渲染噪声。</p>
+<p>Writer 只写 <code>index.json</code>，<code>memory.md</code> 每次从它重新渲染。直接修改 <code>index.json</code>，下次 render 自动同步；回滚 <code>index.json</code> 后重新 render 即可恢复 <code>memory.md</code>。这样 git diff 只反映数据变化，不包含渲染噪声。</p>
 <p>每条记忆是一个 JSON 对象：</p>
 <pre><code class="language-json">{
   &quot;id&quot;: &quot;hash(type:content) 前 16 位&quot;,
@@ -122,19 +122,19 @@
   &quot;tags&quot;: [&quot;可选标签&quot;]
 }
 </code></pre>
-<p>三个字段值得单独看：<code>id</code> 用 <code>hash(type:content)</code> 生成，重复抽取同一条信息不会产生新 id，保证幂等；<code>source_refs</code> 指向原始对话消息，能溯源到具体哪条；<code>conflicts_with</code> 让两条矛盾的记忆互相指向。</p>
-<h2 id="四个关键取舍">四个关键取舍<a class="heading-anchor" href="#四个关键取舍" aria-label="本节链接">#</a></h2>
-<p>下面四条决定了它跟&quot;向量库 + 滚动摘要&quot;那条路的不同。</p>
-<h3 id="每批写完就推进-cursor">每批写完就推进 cursor<a class="heading-anchor" href="#每批写完就推进-cursor" aria-label="本节链接">#</a></h3>
-<p>不是跑完整轮才提交，而是每批抽取完立刻写 <code>index.json</code>、推进 cursor。LLM 重试耗尽之类的致命错误会终止整个 run，但已写入的批次保留，失败批次及之后的 cursor 不推进，下次重跑从断点继续。</p>
+<p>其中三个字段需要单独说明：<code>id</code> 用 <code>hash(type:content)</code> 生成，重复抽取同一条信息不会产生新 id，保证幂等；<code>source_refs</code> 指向原始对话消息，能溯源到具体哪一条；<code>conflicts_with</code> 让两条矛盾的记忆互相指向。</p>
+<h2 id="关键设计取舍">关键设计取舍<a class="heading-anchor" href="#关键设计取舍" aria-label="本节链接">#</a></h2>
+<p>以下四条决定了它与&quot;向量库 + 滚动摘要&quot;方案的差异。</p>
+<h3 id="每批写入后推进-cursor">每批写入后推进 cursor<a class="heading-anchor" href="#每批写入后推进-cursor" aria-label="本节链接">#</a></h3>
+<p>不等待整轮完成再提交：每批抽取完成后立即写 <code>index.json</code>、推进 cursor。LLM 重试耗尽之类的致命错误会终止整个 run，但已写入的批次保留，失败批次及之后的 cursor 不推进，下次重试时从断点继续。</p>
 <h3 id="冲突不静默覆盖">冲突不静默覆盖<a class="heading-anchor" href="#冲突不静默覆盖" aria-label="本节链接">#</a></h3>
-<p>这是上一篇&quot;纠错时直接删除覆盖&quot;的直接对策。高相似度但方向相反的记忆标 <code>pending_confirmation</code>，旧条目标 <code>superseded</code> 但保留，<code>conflicts_with</code> 字段互相指向，人工确认后才决定取舍。</p>
+<p>这是上一篇&quot;纠错时直接删除覆盖&quot;的直接对策。高相似度但方向相反的记忆标记 <code>pending_confirmation</code>，旧条目标记 <code>superseded</code> 但保留，<code>conflicts_with</code> 字段互相指向，人工确认后才决定取舍。</p>
 <h3 id="双层脱敏">双层脱敏<a class="heading-anchor" href="#双层脱敏" aria-label="本节链接">#</a></h3>
-<p>输入层在喂给模型前替换密钥，降低模型接触面；输出层在写入前再扫一遍，兜底模型漏过或重组出来的密钥。验收标准&quot;密钥不入库&quot;靠输出层保证。</p>
+<p>输入层在喂给模型前替换密钥，降低模型接触面；输出层在写入前再扫描一遍，兜底模型漏过或重组出来的密钥。验收标准「密钥不入库」由输出层保证。</p>
 <h3 id="抽取受-schema-约束">抽取受 schema 约束<a class="heading-anchor" href="#抽取受-schema-约束" aria-label="本节链接">#</a></h3>
-<p>Extractor 的输出必须符合 <code>schemas/memory.schema.json</code>：type 只能是六种枚举之一，confidence 必须在 [0, 1]。不支持 JSON mode 的模型靠 prompt 约束加容错解析（去 fence、找 <code>[...]</code> 片段）兜底。</p>
-<h2 id="现在到哪了">现在到哪了<a class="heading-anchor" href="#现在到哪了" aria-label="本节链接">#</a></h2>
-<p>核心链路已经能跑：读日志 → 脱敏 → 抽取 → 打分 → 去重 → 写入 → 注入。里程碑完成前四项。</p>
+<p>Extractor 的输出必须符合 <code>schemas/memory.schema.json</code>：type 只能是六种枚举之一，confidence 必须在 [0, 1]。不支持 JSON mode 的模型依靠 prompt 约束和容错解析（去除 fence、提取 <code>[...]</code> 片段）兜底。</p>
+<h2 id="实现进度">实现进度<a class="heading-anchor" href="#实现进度" aria-label="本节链接">#</a></h2>
+<p>核心链路已经可运行：读日志 → 脱敏 → 抽取 → 打分 → 去重 → 写入 → 注入。六个里程碑中已完成前四项。</p>
 <table>
 <thead>
 <tr>
@@ -155,7 +155,7 @@
 </tr>
 <tr>
 <td>M3</td>
-<td>查表打分 + 纠错信号加权；Jaccard 去重（无 embedding 依赖，离线可跑）；冲突标 pending 不静默覆盖；Evaluator 扫 <code>expires_at</code>、低置信度降权</td>
+<td>查表打分 + 纠错信号加权；Jaccard 去重（无 embedding 依赖，可离线运行）；冲突标 pending 不静默覆盖；Evaluator 扫 <code>expires_at</code>、低置信度降权</td>
 <td>✅</td>
 </tr>
 <tr>
@@ -165,7 +165,7 @@
 </tr>
 <tr>
 <td>M5</td>
-<td>IdleScheduler 骨架已写（检测 idle 时间 + 内存/电量，满足则跑，用户回来暂停），还没接进 DSH 插件的 UI 触发</td>
+<td>IdleScheduler 骨架已实现（检测 idle 时间 + 内存/电量，满足则运行，用户返回时暂停），尚未接入 DSH 插件的 UI 触发</td>
 <td>⏳</td>
 </tr>
 <tr>
@@ -175,7 +175,7 @@
 </tr>
 </tbody></table>
 <h3 id="两层结构-js-外壳-python-内核">两层结构：JS 外壳 + Python 内核<a class="heading-anchor" href="#两层结构-js-外壳-python-内核" aria-label="本节链接">#</a></h3>
-<p>这个项目分两层，职责不重叠：</p>
+<p>项目分为两层，职责互不重叠：</p>
 <table>
 <thead>
 <tr>
@@ -185,39 +185,39 @@
 </thead>
 <tbody><tr>
 <td>JS 外壳<br><code>index.js</code> / <code>client.js</code></td>
-<td>跟宿主打交道：注册 HTTP 路由（读配置、写配置、触发运行）、用 <code>spawn</code> 起 Python 子进程、在 DSH 侧边栏画「记忆整理」面板</td>
+<td>与宿主交互：注册 HTTP 路由（读配置、写配置、触发运行）、用 <code>spawn</code> 启动 Python 子进程、在 DSH 侧边栏渲染「记忆整理」面板</td>
 </tr>
 <tr>
 <td>Python 内核<br><code>core/</code>、<code>adapters/</code>、<code>__main__.py</code>、<code>run_from_config.py</code></td>
 <td>真正的 pipeline：读会话日志、脱敏、调 LLM 抽取、打分、去重、写 <code>index.json</code>、渲染 <code>memory.md</code></td>
 </tr>
 </tbody></table>
-<p>两层是独立的。pipeline 本身是 CLI，可以直接 <code>python -m dreaming --config config.yaml run --once</code> 跑，不依赖 DSH 插件机制。JS 层的存在只是因为插件体系要求：想在侧边栏加面板、点按钮触发、在 UI 上改配置，就得按 Host/Client 插件规范写 JS。脱离 DSH，JS 层没有意义，但 pipeline 照样能用命令行跑。</p>
-<h2 id="下一步">下一步<a class="heading-anchor" href="#下一步" aria-label="本节链接">#</a></h2>
-<p>缺三块：让它跑得安全、让检索更准、让巩固更好。</p>
+<p>两层相互独立。pipeline 本身是 CLI，可以直接 <code>python -m dreaming --config config.yaml run --once</code> 运行，不依赖 DSH 插件机制。JS 层的存在只是因为插件体系要求：要在侧边栏提供面板、通过按钮触发、在 UI 中修改配置，就需要按 Host/Client 插件规范编写 JS。脱离 DSH 后 JS 层没有意义，但 pipeline 仍可通过命令行运行。</p>
+<h2 id="后续工作">后续工作<a class="heading-anchor" href="#后续工作" aria-label="本节链接">#</a></h2>
+<p>后续工作分为三部分：运行安全、检索质量、巩固质量。</p>
 <h3 id="运行安全与可观测">运行安全与可观测<a class="heading-anchor" href="#运行安全与可观测" aria-label="本节链接">#</a></h3>
-<p>现在 pipeline 一旦触发就跑到底，没有中断手段，也没有费用感知。四项功能补这个口子：</p>
+<p>当前 pipeline 一旦触发就会执行到结束，既没有中断手段，也没有费用感知。以下四项功能补上这个缺口：</p>
 <ol>
-<li><strong>中断按钮</strong>：UI 上提供「停止」，点击后 kill 正在跑的 Python 进程。pipeline 在批次边界检查中断信号，已写入的批次保留，未处理的不推进 cursor。</li>
-<li><strong>审计日志</strong>：每次 run 记录时间、session 数、消息数、批次数、LLM 调用次数、token 数、耗时、是否成功，落到 <code>store/audit.jsonl</code>，UI 提供按时间/状态过滤的查询入口。</li>
-<li><strong>费用统计</strong>：从 LLM 响应的 usage 字段累计 input/output token，按配置单价算钱，单次 run 和累计都展示。</li>
-<li><strong>熔断</strong>：配置 <code>budget_limit</code>（费用上限）和 <code>max_requests_per_run</code>（请求次数上限），run 中实时累计，任一阈值触发即中断，不推进 cursor，下次续跑。</li>
+<li><strong>中断按钮</strong>：UI 上提供「停止」，点击后终止正在运行的 Python 进程。pipeline 在批次边界检查中断信号，已写入的批次保留，未处理的不推进 cursor。</li>
+<li><strong>审计日志</strong>：每次 run 记录时间、session 数、消息数、批次数、LLM 调用次数、token 数、耗时、是否成功，持久化到 <code>store/audit.jsonl</code>，UI 提供按时间、状态过滤的查询入口。</li>
+<li><strong>费用统计</strong>：从 LLM 响应的 usage 字段累计 input/output token，按配置单价计算费用，单次 run 和累计都展示。</li>
+<li><strong>熔断</strong>：配置 <code>budget_limit</code>（费用上限）和 <code>max_requests_per_run</code>（请求次数上限），run 中实时累计，任一阈值触发即中断，不推进 cursor，下次运行时继续。</li>
 </ol>
-<p>这四项借鉴 songe 的 nightly budget 思路——空闲巩固可以跑，但不能跑飞。</p>
+<p>这四项借鉴了 songe 的 nightly budget 思路：空闲巩固可以运行，但必须有预算约束。</p>
 <h3 id="检索升级">检索升级<a class="heading-anchor" href="#检索升级" aria-label="本节链接">#</a></h3>
-<p>当前 Retriever 只做 importance + type 过滤取 top-k，没有语义检索。这是刻意的 MVP 选择：不引入 embedding 依赖，保证完全离线可跑。</p>
-<p>后续可以加三层：</p>
+<p>当前 Retriever 只做 importance + type 过滤取 top-k，没有语义检索。这是有意的 MVP 选择：不引入 embedding 依赖，保证完全离线可运行。</p>
+<p>后续可以增加三层：</p>
 <ul>
 <li><strong>BM25 关键词检索</strong>：基于词项统计，不需要嵌入模型，擅长精确命中实体、编号、术语，作为可解释的检索起点。</li>
-<li><strong>向量召回</strong>：把 content 转稠密向量，余弦相似度找近邻。要额外依赖，但能命中语义相关、用词不同的记忆。</li>
+<li><strong>向量召回</strong>：把 content 转稠密向量，用余弦相似度查找近邻。需要额外依赖，但能命中语义相关、用词不同的记忆。</li>
 <li><strong>混合检索 + 重排</strong>：先按查询类型路由，再混合 BM25 和向量召回，最后重排。Generative Agents 的经典评分是&quot;重要性 × 时间近因 × 相关性&quot;。</li>
 </ul>
-<p>加检索通道时别忘上一篇提过的 Anthropic《Introducing Contextual Retrieval》：chunk 容易丢失原文档的定位信息，检索结果要带上来源上下文，而不是只扔一句孤立的 content 进 prompt。</p>
+<p>新增检索通道时，需要注意上一篇提到的 Anthropic《Introducing Contextual Retrieval》：chunk 容易丢失原文档的定位信息，检索结果需要带上来源上下文，而不是只提供一句孤立的 content。</p>
 <h3 id="巩固质量">巩固质量<a class="heading-anchor" href="#巩固质量" aria-label="本节链接">#</a></h3>
-<p>现在的离线巩固只做抽取 + 去重 + 冲突标记。songe 的&quot;把零散记忆合成更通用规则&quot;这一步还没实现——合并多条 fact 成一条规则、把多次 user_preference 收敛成偏好画像。</p>
-<p>还有一个 songe 做了、这里没做的：<strong>用下游任务表现校准巩固质量</strong>。songe 用你自己的对话做 check，新版本只有在更多 moments 上表现更好才会被启用。记忆系统可以照抄：抽取后跑一轮评测对话，比较&quot;有这条记忆 vs 没这条记忆&quot;的回答质量，没提升的降权或标 expired。</p>
-<p>这也是上一篇&quot;把 LLM-as-judge 当最终裁决&quot;陷阱的边界——LLM 判断可以有，但不能是唯一裁决，要和 <code>source_refs</code> 溯源、人工审核一起用。</p>
-<h2 id="资料">资料<a class="heading-anchor" href="#资料" aria-label="本节链接">#</a></h2>
+<p>当前的离线巩固只包含抽取、去重和冲突标记。songe 中&quot;把零散记忆合成更通用规则&quot;这一步尚未实现：合并多条 fact 成一条规则、把多次 user_preference 收敛成偏好画像。</p>
+<p>另一项 songe 已实现、本项目尚未实现的能力是：用下游任务表现校准巩固质量。songe 用你自己的对话做校验，新版本只有在更多 moments 上表现更好时才会启用。记忆系统可以采用同样的做法：抽取后执行一轮评测对话，比较&quot;有这条记忆 vs 没这条记忆&quot;的回答质量，表现没有提升的降权或标记为 expired。</p>
+<p>这也是上一篇&quot;把 LLM-as-judge 当最终裁决&quot;陷阱的边界——LLM 判断可以使用，但不能作为唯一裁决，需要与 <code>source_refs</code> 溯源、人工审核配合使用。</p>
+<h2 id="参考资料">参考资料<a class="heading-anchor" href="#参考资料" aria-label="本节链接">#</a></h2>
 <ul>
 <li><a href="../agent-memory-architecture/">Agent 记忆架构（上一篇）</a></li>
 <li><a href="https://github.com/sous-labs/songe">songe · A training engine for your local model</a></li>
