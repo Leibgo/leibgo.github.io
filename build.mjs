@@ -252,12 +252,6 @@ const home = `<section class="hero-stage"><div class="hero-block"><div class="he
     <div class="hero-copy">
       <h1 class="hero-title"><span class="hero-sentence">${heroSentence(site.description)}</span></h1>
       <p class="hero-profile">Backend Engineer<br>Learning AI &amp; Agent<br>ShenHua &amp; Family</p>
-      <nav class="hero-nav" aria-label="栏目">
-        <a href="life/"><i aria-hidden="true"></i>生活记录</a>
-        <a href="tech/"><i aria-hidden="true"></i>技术笔记</a>
-        <a href="archive/"><i aria-hidden="true"></i>归档</a>
-        <a class="hero-nav-more" href="about/">关于我 <span aria-hidden="true">→</span></a>
-      </nav>
     </div>
   </div>
 </div>

@@ -170,11 +170,11 @@ button { font: inherit; }
 @media (min-width: 900px) { .hero-axis { display: block; } }
 .hero-feature { position: relative; display: grid; align-items: end; min-height: clamp(430px, 37vw, 500px); padding: clamp(1.9rem, 4.2vw, 3.9rem); color: #fffdf3; }
 /* Overscan the plate 14% to the right so the head-line column and the striker never share pixels. */
-.hero-photo { position: absolute; z-index: -2; inset: 0 -14% 0 0; margin: 0; }
+.hero-photo { position: absolute; z-index: -2; inset: 0 -8% 0 0; margin: 0; }
 .hero-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 46% center; filter: brightness(1.2) contrast(1.06) saturate(1.14); }
 .hero-copy { position: relative; }
 .hero h1, .page-heading h1, .section-head h2, .entry-title { font-family: var(--display); }
-.hero h1 { max-width: 56%; margin: 0 0 1.15rem; font-size: clamp(1.85rem, 4vw, 3.7rem); line-height: 1.16; letter-spacing: -.03em; }
+.hero h1 { max-width: 56%; margin: 0 0 1.15rem; font-size: clamp(1.5rem, 3.4vw, 3.1rem); line-height: 1.2; letter-spacing: -.025em; }
 .hero-fade { display: inline-block; white-space: nowrap; clip-path: inset(0); }
 @keyframes hero-fold {
   0% { width: var(--fold-width, 100%); opacity: 1; }
@@ -185,15 +185,7 @@ button { font: inherit; }
   .fold-ready .hero-fade { animation: hero-fold linear both; animation-timeline: scroll(root block); animation-range: 40px 180px; }
 }
 .hero-keyword { color: #f8e2a8; text-shadow: 0 1px 2px rgb(0 0 0 / .45), 0 0 26px rgb(236 199 108 / .38); }
-.hero-profile { margin: 0 0 1.4rem; font: italic 400 clamp(1.1rem, 1.75vw, 1.32rem)/1.62 Newsreader, Georgia, "Times New Roman", serif; -webkit-text-stroke: .28px currentColor; color: #fffdf3; }
-/* Poster nav: bare pills with a live gold dot, floating on the photograph. */
-.hero-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .55rem; margin-top: clamp(1.4rem, 2.4vw, 2rem); }
-.hero-nav a { display: inline-flex; align-items: center; gap: .5rem; min-height: 40px; padding: .38rem .92rem; border: 1px solid rgb(255 253 243 / .26); border-radius: 999px; background: rgb(16 16 15 / .2); color: #fffdf3; font-size: .87rem; font-weight: 550; letter-spacing: .01em; backdrop-filter: blur(10px); transition: background .18s ease, border-color .18s ease, transform .18s ease; }
-.hero-nav a i { width: 5px; height: 5px; border-radius: 50%; background: #efcf78; box-shadow: 0 0 0 3px rgb(239 207 120 / .16), 0 0 9px 1px rgb(239 207 120 / .5); }
-.hero-nav a:hover { background: rgb(255 253 243 / .14); border-color: rgb(255 253 243 / .5); color: #fffdf3; transform: translateY(-1px); }
-.hero-nav a:focus-visible { outline-color: #f2d58b; }
-.hero-nav .hero-nav-more { padding-inline: .4rem; border-color: transparent; background: transparent; backdrop-filter: none; font-weight: 500; }
-.hero-nav .hero-nav-more:hover { border-color: transparent; background: transparent; color: #f2d58b; }
+.hero-profile { margin: 0; font: italic 400 clamp(1.1rem, 1.75vw, 1.32rem)/1.62 Newsreader, Georgia, "Times New Roman", serif; -webkit-text-stroke: .28px currentColor; color: #fffdf3; }
 .life-timeline {
   max-width: 25rem;
   margin: 1.5rem 0 0;
@@ -322,10 +314,6 @@ html.lightbox-open { overflow: hidden; }
   .home-main, .home-footer { width: min(128rem, calc(100% - 6rem)); }
   .hero-photo img { object-position: center 32%; }
 }
-/* Tablet: the plate crops tighter, so the headline steps down to keep clear of the striker. */
-@media (min-width: 761px) and (max-width: 1099px) {
-  .hero h1 { font-size: clamp(1.7rem, 3.2vw, 2.6rem); }
-}
 @media (max-width: 760px) {
   .shell { width: calc(100% - 32px); }
   .header-inner { grid-template-columns: 1fr auto; min-height: 64px; gap: 0 .5rem; }
@@ -338,9 +326,6 @@ html.lightbox-open { overflow: hidden; }
   .hero h1 { max-width: none; font-size: clamp(1.5rem, 5.6vw, 2rem); }
   .hero-feature { align-items: center; min-height: clamp(330px, 74vw, 420px); padding: 1.5rem 1.3rem 1.65rem; }
   .hero-photo { inset: 0; }
-  .hero-nav { gap: .45rem; margin-top: 1.25rem; }
-  .hero-nav a { min-height: 38px; padding: .34rem .78rem; font-size: .8rem; }
-  .hero-nav .hero-nav-more { display: none; }
   .hero-photo img { object-position: 4% center; }
   .page-heading { padding-top: 2.3rem; }
   .running-head { display: none; }
