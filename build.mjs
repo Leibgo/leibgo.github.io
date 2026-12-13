@@ -29,14 +29,23 @@ function heroSentence(description) {
     return `${head}<span class="hero-fade">，</span><br><span class="hero-fade">${escape(after.join('，'))}</span>`;
   }).join('');
 }
-// Masthead wordmark: the first two characters stay as the short mark, the rest
-// retract on scroll, right to left, one staggered step per character.
-const brandLetters = [...site.title];
-const brandChars = brandLetters.map((char, index) => {
-  const drop = index >= 2;
-  const start = 10 + (brandLetters.length - 1 - index) * 26;
-  const range = drop ? ` style="animation-range: ${start}px ${start + 86}px"` : '';
-  return `<span class="brand-char${index === 0 ? ' brand-lead' : ''}"${drop ? ' data-drop' : ''}${range}>${escape(char)}</span>`;
+// Masthead wordmark: LEIBGO | SHENHUA folds down to LB | SH. Characters flagged
+// here survive the fold; everything else retracts right to left on scroll.
+const BRAND_MARK = [
+  { text: 'LEIBGO', keep: [0, 3] },
+  { text: '|', keep: [0], rule: true },
+  { text: 'SHENHUA', keep: [0, 1] },
+];
+const brandLetters = BRAND_MARK.flatMap(part => [...part.text].map((char, i) => ({
+  char,
+  keep: part.keep.includes(i),
+  rule: !!part.rule,
+})));
+const brandChars = brandLetters.map(({ char, keep, rule }, index) => {
+  const start = 10 + (brandLetters.length - 1 - index) * 20;
+  const range = keep ? '' : ` style="animation-range: ${start}px ${start + 80}px"`;
+  const cls = ['brand-char', index === 0 ? 'brand-lead' : '', rule ? 'brand-rule' : ''].filter(Boolean).join(' ');
+  return `<span class="${cls}"${keep ? '' : ' data-drop'}${range}>${escape(char)}</span>`;
 }).join('');
 const readingMinutes = markdown => {
   const text = markdown
@@ -151,7 +160,7 @@ function page({title, description = site.description, current, root, body, light
   <a class="skip" href="#main">跳到正文</a>
   <header class="site-header">
     <div class="shell header-inner">
-      <div class="header-brand"><a class="site-brand" href="${root}" aria-label="${escape(site.title)} 首页"><span class="brand-word" aria-hidden="true">${brandChars}</span></a>${runningHead ? `<p class="running-head" aria-hidden="true">${escape(runningHead)}</p>` : ''}</div>
+      <div class="header-brand"><a class="site-brand" href="${root}" aria-label="LEIBGO SHENHUA 首页"><span class="brand-word" aria-hidden="true">${brandChars}</span></a>${runningHead ? `<p class="running-head" aria-hidden="true">${escape(runningHead)}</p>` : ''}</div>
       <nav class="site-nav" id="site-nav" aria-label="主导航">${nav.map(([label, path]) => {
         const href = path === 'home' ? root : `${root}${path}/`;
         const active = current === path ? ' aria-current="page"' : '';
