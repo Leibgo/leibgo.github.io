@@ -348,8 +348,6 @@ html.lightbox-open { overflow: hidden; }
   .hero { grid-template-columns: 1fr; margin-bottom: 2rem; }
   .hero-feature { min-height: clamp(300px, 62vw, 405px); }
   .hero-photo img { object-position: 39% center; }
-  .hero-feature::after { background: linear-gradient(112deg, #151514 16%, #151514c7 17%, #15151426 83%); }
-  .hero-index { border-top: 1px solid var(--line); }
   .page-heading { padding-top: 2.3rem; }
   .running-head { display: none; }
   /* Narrow columns would otherwise leave a 2-character orphan on the last line. */
