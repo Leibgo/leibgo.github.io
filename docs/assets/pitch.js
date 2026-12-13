@@ -82,7 +82,7 @@
   /* One bank of terracing. axis: 'x' means the wall runs along y and steps in x. */
   function stand(g, axis, dir, from, to, rows) {
     const total = rows || ROWS;
-    const base = dir > 0 ? (axis === 'x' ? PW : PH) + 0.55 : -0.5;
+    const base = dir > 0 ? (axis === 'x' ? PW : PH) + 1.85 : -0.5;
     const order = [];
     for (let r = 0; r < total; r += 1) order.push(r);
     if (dir < 0) order.reverse();          // far banks are painted outside in
@@ -241,7 +241,7 @@
     const y0 = 11;
     const y1 = 15;
     const h = 2.2;
-    const back = x - dir * 1.5;
+    const back = x + dir * 1.5;   // net hangs behind the goal line
     g.strokeStyle = 'rgba(228,236,222,.3)';
     g.lineWidth = 1;
     for (let i = 0; i <= 5; i += 1) {
@@ -299,7 +299,7 @@
     pool.addColorStop(1, 'rgba(255,246,214,0)');
     g.fillStyle = pool;
     g.fillRect(0, 0, CW, CH);
-    boards(g, ['south', 'east'], 1.05, 0.95);
+    boards(g, ['south', 'east'], 1.7, 0.95);
     // a low front row closes the bowl at the bottom of the frame
     stand(g, 'y', 1, -22, PW + 22, 2);
     stand(g, 'x', 1, -22, PH + 22, 2);

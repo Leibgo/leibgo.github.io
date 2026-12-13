@@ -187,15 +187,7 @@ button { font: inherit; }
 .pitch-stack { position: absolute; inset: 0; }
 .pitch-stack canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 54%; image-rendering: pixelated; }
 .pitch-bg { transform-origin: 50% 50%; }
-.pitch-hud { position: absolute; inset: .95rem 1.05rem auto; display: flex; align-items: flex-start; justify-content: space-between; gap: .8rem; margin: 0; pointer-events: none; }
-.pitch-score { display: flex; align-items: center; gap: .42rem; margin: 0; padding: .4rem .62rem; border: 1px solid rgb(255 253 243 / .16); border-radius: .5rem; background: rgb(6 8 12 / .6); backdrop-filter: blur(8px); color: #fffdf3; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; letter-spacing: .04em; }
-.pitch-score b { min-width: 1ch; color: #fffdf3; font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.pitch-score em { color: rgb(255 253 243 / .45); font-style: normal; }
-.pitch-score .team { display: inline-flex; align-items: center; gap: .3rem; color: rgb(255 253 243 / .7); }
-.pitch-score .team i { width: 6px; height: 6px; border-radius: 50%; }
-.pitch-score .is-blue i { background: #4a7ce8; box-shadow: 0 0 8px 1px rgb(74 124 232 / .7); }
-.pitch-score .is-red i { background: #d8474b; box-shadow: 0 0 8px 1px rgb(216 71 75 / .7); }
-.pitch-score .is-red { flex-direction: row-reverse; }
+.pitch-hud { position: absolute; inset: .95rem 1.05rem auto; display: flex; align-items: flex-start; justify-content: flex-end; gap: .8rem; margin: 0; pointer-events: none; }
 .pitch-meta { display: flex; align-items: center; gap: .5rem; margin: 0; padding: .4rem .62rem; border: 1px solid rgb(255 253 243 / .16); border-radius: .5rem; background: rgb(6 8 12 / .6); backdrop-filter: blur(8px); color: rgb(255 253 243 / .75); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
 .pitch-state { color: #e9c86a; }
 .pitch-state.is-final { color: #fffdf3; letter-spacing: .12em; }

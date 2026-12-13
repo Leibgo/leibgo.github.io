@@ -281,7 +281,6 @@ const pitchSlide = `<div class="hero-slide hero-slide--pitch" role="group" aria-
       <canvas class="pitch-actors" data-pitch width="720" height="310" role="img" aria-label="像素风夜间足球场：蓝队与红队五人制比赛，十五秒一场，蓝队二比一获胜后捧起奖杯"></canvas>
     </div>
     <div class="pitch-hud">
-      <p class="pitch-score"><span class="team is-blue"><i aria-hidden="true"></i>蓝队</span><b data-score-blue>0</b><em>:</em><b data-score-red>0</b><span class="team is-red">红队<i aria-hidden="true"></i></span></p>
       <p class="pitch-meta"><span data-pitch-clock>00:00</span><span class="pitch-state" data-pitch-state>LIVE</span></p>
     </div>
   </div>`;
