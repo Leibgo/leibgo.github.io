@@ -190,6 +190,24 @@ button { font: inherit; }
 .pitch-stack { position: absolute; inset: 0; }
 .pitch-stack canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 54%; image-rendering: pixelated; }
 .pitch-bg { transform-origin: 50% 50%; }
+/* Establishing shot: the ground from outside, then the camera drops in. */
+.pitch-far { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 46%; image-rendering: pixelated; transform-origin: 50% 46%; opacity: 0; pointer-events: none; }
+.hero-slide--pitch.is-intro .pitch-far { opacity: 1; animation: far-in 2.5s cubic-bezier(.32,.06,.24,1) both; }
+.hero-slide--pitch.is-intro .pitch-stack { animation: near-in 2.5s cubic-bezier(.32,.06,.24,1) both; }
+@keyframes far-in {
+  0% { transform: scale(1); opacity: 1; }
+  58% { opacity: 1; }
+  100% { transform: scale(2.35); opacity: 0; }
+}
+@keyframes near-in {
+  0% { transform: scale(1.2); opacity: 0; }
+  40% { opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-slide--pitch.is-intro .pitch-far, .hero-slide--pitch.is-intro .pitch-stack { animation: none; }
+  .pitch-far { display: none; }
+}
 .pitch-hud { position: absolute; inset: .95rem 1.05rem auto; display: flex; align-items: flex-start; justify-content: flex-end; gap: .8rem; margin: 0; pointer-events: none; }
 .pitch-meta { display: flex; align-items: center; gap: .5rem; margin: 0; padding: .4rem .62rem; border: 1px solid rgb(255 253 243 / .16); border-radius: .5rem; background: rgb(6 8 12 / .6); backdrop-filter: blur(8px); color: rgb(255 253 243 / .75); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
 .pitch-state { color: #e9c86a; }

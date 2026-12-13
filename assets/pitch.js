@@ -123,64 +123,43 @@
       g.globalAlpha = 1;
     }
     if (!roofed) return;
-    /* A full cantilever: the roof covers the whole terrace, so from above we read
-       the stand as a dark slab with one tall lit fascia facing the pitch. */
-    const oIn = base + dir * 2.6;
-    const oOut = base + dir * (0.4 + total * ROW_D + 3.4);
-    const zIn = 0.75 + total * ROW_H + 1.7;
-    const zOut = zIn + 1.5;
-    const spanA = from - 4;
-    const spanB = to + 4;
-    // roof top
-    const slab = axis === 'x'
-      ? [[oIn, spanA, zIn], [oIn, spanB, zIn], [oOut, spanB, zOut], [oOut, spanA, zOut]]
-      : [[spanA, oIn, zIn], [spanB, oIn, zIn], [spanB, oOut, zOut], [spanA, oOut, zOut]];
-    wpolyZ(g, slab, '#1c2533');
-    // panel seams running back from the fascia
-    g.strokeStyle = 'rgba(104,122,146,.22)';
+    // roof plate: a thin band along the back of the stand, then the building
+    // shell behind it with its facade ribs. Seats stay visible underneath.
+    const oBack = base + dir * (0.4 + total * ROW_D + 0.6);
+    const oLip = base + dir * (0.4 + total * ROW_D * 0.9);
+    const zTop = 0.75 + total * ROW_H + 1.9;
+    const zLip = zTop - 0.3;
+    // outer wall
+    const wallOut = oBack + dir * 5;
+    const wall = axis === 'x'
+      ? [[oBack, from - 6, 0], [oBack, to + 6, 0], [wallOut, to + 6, zTop + 1.2], [wallOut, from - 6, zTop + 1.2]]
+      : [[from - 6, oBack, 0], [to + 6, oBack, 0], [to + 6, wallOut, zTop + 1.2], [from - 6, wallOut, zTop + 1.2]];
+    wpolyZ(g, wall, '#080b10');
+    // facade ribs
+    g.strokeStyle = 'rgba(96,112,134,.22)';
     g.lineWidth = 1;
-    for (let a = spanA; a <= spanB; a += 4.6) {
+    for (let a = from - 4; a < to + 4; a += 5.2) {
       g.beginPath();
-      const p1 = axis === 'x' ? [px(oIn, a), py(oIn, a, zIn)] : [px(a, oIn), py(a, oIn, zIn)];
-      const p2 = axis === 'x' ? [px(oOut, a), py(oOut, a, zOut)] : [px(a, oOut), py(a, oOut, zOut)];
+      const p1 = axis === 'x' ? [px(oBack, a), py(oBack, a, 0)] : [px(a, oBack), py(a, oBack, 0)];
+      const p2 = axis === 'x' ? [px(wallOut, a), py(wallOut, a, zTop + 1.2)] : [px(a, wallOut), py(a, wallOut, zTop + 1.2)];
       g.moveTo(p1[0], p1[1]);
       g.lineTo(p2[0], p2[1]);
       g.stroke();
     }
-    // outer rim highlight
-    g.strokeStyle = 'rgba(126,146,172,.5)';
+    // roof plate
+    const plate = axis === 'x'
+      ? [[oBack, from - 6, zTop], [oBack, to + 6, zTop], [oLip, to + 6, zLip], [oLip, from - 6, zLip]]
+      : [[from - 6, oBack, zTop], [to + 6, oBack, zTop], [to + 6, oLip, zLip], [from - 6, oLip, zLip]];
+    wpolyZ(g, plate, '#1b222c');
+    // lit lip facing the pitch
+    quad(g, [at(oLip, from - 6, zLip), at(oLip, to + 6, zLip), at(oLip, to + 6, zLip - 0.7), at(oLip, from - 6, zLip - 0.7)], '#48535f');
+    g.strokeStyle = 'rgba(233,200,106,.34)';
     g.beginPath();
-    const r1 = axis === 'x' ? [px(oOut, spanA), py(oOut, spanA, zOut)] : [px(spanA, oOut), py(spanA, oOut, zOut)];
-    const r2 = axis === 'x' ? [px(oOut, spanB), py(oOut, spanB, zOut)] : [px(spanB, oOut), py(spanB, oOut, zOut)];
-    g.moveTo(r1[0], r1[1]);
-    g.lineTo(r2[0], r2[1]);
+    const a1 = at(oLip, from - 6, zLip - 0.74);
+    const a2 = at(oLip, to + 6, zLip - 0.74);
+    g.moveTo(a1[0], a1[1]);
+    g.lineTo(a2[0], a2[1]);
     g.stroke();
-    // light spilling from the fascia onto the roof
-    const spillBand = axis === 'x'
-      ? [[oIn, spanA, zIn + 0.05], [oIn, spanB, zIn + 0.05], [oIn + dir * 3.2, spanB, zIn + 0.42], [oIn + dir * 3.2, spanA, zIn + 0.42]]
-      : [[spanA, oIn, zIn + 0.05], [spanB, oIn, zIn + 0.05], [spanB, oIn + dir * 3.2, zIn + 0.42], [spanA, oIn + dir * 3.2, zIn + 0.42]];
-    wpolyZ(g, spillBand, 'rgba(233,200,106,.07)');
-    // the fascia: 2.6 m of lit steel over the front of the stand
-    const fz = zIn - 2.6;
-    quad(g, [at(oIn, spanA, zIn), at(oIn, spanB, zIn), at(oIn, spanB, fz), at(oIn, spanA, fz)], '#3d4855');
-    quad(g, [at(oIn, spanA, zIn), at(oIn, spanB, zIn), at(oIn, spanB, zIn - 0.5), at(oIn, spanA, zIn - 0.5)], '#6d7b8c');
-    // sponsor strip along the fascia
-    for (let a = spanA; a < spanB; a += 6.4) {
-      const x0 = Math.round(axis === 'x' ? px(oIn, a) : px(a, oIn));
-      const y0 = Math.round(axis === 'x' ? py(oIn, a, zIn - 1.6) : py(a, oIn, zIn - 1.6));
-      g.fillStyle = Math.round(a / 6.4) % 3 === 0 ? 'rgba(233,200,106,.5)' : 'rgba(120,140,164,.35)';
-      g.fillRect(x0, y0, 2, 1);
-    }
-    // warm light line where the fascia meets the roof
-    g.strokeStyle = 'rgba(233,200,106,.45)';
-    g.beginPath();
-    const l1 = at(oIn, spanA, zIn - 0.55);
-    const l2 = at(oIn, spanB, zIn - 0.55);
-    g.moveTo(l1[0], l1[1]);
-    g.lineTo(l2[0], l2[1]);
-    g.stroke();
-    // shadow the roof throws onto the run-off
-    g.fillStyle = 'rgba(0,0,0,.22)';
   }
 
   function boards(g, sides, off, t) {
@@ -354,6 +333,123 @@
     g.lineTo(px(x, y1), py(x, y1));
     g.stroke();
     g.lineWidth = 1;
+  }
+
+  /* The establishing shot: the ground from outside, used for the push-in that
+     opens the scene. Painted once into its own canvas. */
+  function paintFar(g) {
+    const SF = 2.3;
+    const cx = CW / 2;
+    const cy = 138;
+    const X = (x, y) => cx + (x - y) * 0.866 * SF;
+    const Y = (x, y, z = 0) => cy + (x + y) * 0.5 * SF - z * SF;
+    const poly = (pts, fill) => {
+      g.beginPath();
+      g.moveTo(X(pts[0][0], pts[0][1]), Y(pts[0][0], pts[0][1], pts[0][2] || 0));
+      for (let i = 1; i < pts.length; i += 1) g.lineTo(X(pts[i][0], pts[i][1]), Y(pts[i][0], pts[i][1], pts[i][2] || 0));
+      g.closePath();
+      g.fillStyle = fill;
+      g.fill();
+    };
+    const sky = g.createLinearGradient(0, 0, 0, CH);
+    sky.addColorStop(0, '#04060a');
+    sky.addColorStop(0.55, '#080c13');
+    sky.addColorStop(1, '#0a0f16');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, CW, CH);
+    // plaza and the ring road
+    poly([[-70, -70], [110, -70], [110, 100], [-70, 100]], '#0c1117');
+    poly([[-46, -46], [86, -46], [86, 78], [-46, 78]], '#0f141c');
+    // building shell: the two walls that face us
+    const zr = 23;
+    poly([[60, -18, zr], [60, 44, zr], [60, 44, 0], [60, -18, 0]], '#151d27');
+    poly([[-22, 44, zr], [60, 44, zr], [60, 44, 0], [-22, 44, 0]], '#101721');
+    // lit window bands
+    for (let i = 0; i < 10; i += 1) {
+      const z = 4 + i * 1.9;
+      g.fillStyle = i % 3 ? 'rgba(132,164,204,.18)' : 'rgba(233,200,106,.22)';
+      g.beginPath();
+      g.moveTo(X(60, -16), Y(60, -16, z));
+      g.lineTo(X(60, 42), Y(60, 42, z));
+      g.lineTo(X(60, 42), Y(60, 42, z - 0.5));
+      g.lineTo(X(60, -16), Y(60, -16, z - 0.5));
+      g.closePath();
+      g.fill();
+      g.beginPath();
+      g.moveTo(X(-20, 44), Y(-20, 44, z));
+      g.lineTo(X(58, 44), Y(58, 44, z));
+      g.lineTo(X(58, 44), Y(58, 44, z - 0.5));
+      g.lineTo(X(-20, 44), Y(-20, 44, z - 0.5));
+      g.closePath();
+      g.fill();
+    }
+    // roof ring with the pitch bowl cut out of it
+    poly([[-24, -22, zr], [64, -22, zr], [64, 48, zr], [-24, 48, zr]], '#28323f');
+    poly([[-3, -3, zr], [43, -3, zr], [43, 29, zr], [-3, 29, zr]], '#0a1017');
+    // the pitch, lit, seen through the opening
+    poly([[0.5, 0.5], [39.5, 0.5], [39.5, 25.5], [0.5, 25.5]], '#2c7c45');
+    g.strokeStyle = 'rgba(238,244,232,.5)';
+    g.lineWidth = 1;
+    g.strokeRect(X(0.5, 0.5), Y(0.5, 0.5) - 0, 0.1, 0.1);
+    // roof rim
+    g.strokeStyle = 'rgba(126,146,172,.42)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(X(-24, 48), Y(-24, 48, zr));
+    g.lineTo(X(64, 48), Y(64, 48, zr));
+    g.lineTo(X(64, -22), Y(64, -22, zr));
+    g.stroke();
+    // roof panel seams and the lit inner rim of the bowl
+    g.strokeStyle = 'rgba(104,122,146,.18)';
+    g.lineWidth = 1;
+    for (let x = -20; x < 62; x += 7) {
+      g.beginPath();
+      g.moveTo(X(x, -20), Y(x, -20, zr));
+      g.lineTo(X(x, 46), Y(x, 46, zr));
+      g.stroke();
+    }
+    g.strokeStyle = 'rgba(233,200,106,.30)';
+    g.beginPath();
+    g.moveTo(X(-3, -3), Y(-3, -3, zr));
+    g.lineTo(X(43, -3), Y(43, -3, zr));
+    g.lineTo(X(43, 29), Y(43, 29, zr));
+    g.lineTo(X(-3, 29), Y(-3, 29, zr));
+    g.closePath();
+    g.stroke();
+    // corner floodlights: only the far pair, so nothing crosses the bowl
+    for (const [px0, py0] of [[-24, -22], [64, -22]]) {
+      const bx = X(px0, py0);
+      const by = Y(px0, py0);
+      const top = Y(px0, py0, zr + 16);
+      const halo = g.createRadialGradient(bx, top, 2, bx, top, 40);
+      halo.addColorStop(0, 'rgba(255,240,200,.35)');
+      halo.addColorStop(1, 'rgba(255,240,200,0)');
+      g.fillStyle = halo;
+      g.fillRect(bx - 40, top - 40, 80, 80);
+      g.fillStyle = '#0a0f15';
+      g.fillRect(Math.round(bx) - 1, Math.round(top), 2, Math.round(by - top));
+      g.fillStyle = '#f4e7bf';
+      g.fillRect(Math.round(bx) - 4, Math.round(top) - 3, 9, 3);
+    }
+    // car park lights, for scale
+    for (let i = 0; i < 26; i += 1) {
+      const a = rand() * Math.PI * 2;
+      const r = 58 + rand() * 30;
+      const gx = Math.round(cx + Math.cos(a) * r * 1.35);
+      const gy = Math.round(cy + Math.sin(a) * r * 0.72);
+      if (gy < 0 || gy > CH) continue;
+      g.fillStyle = 'rgba(240,214,160,.30)';
+      g.fillRect(gx, gy, 1, 1);
+      g.fillStyle = 'rgba(240,214,160,.07)';
+      g.fillRect(gx - 2, gy - 1, 5, 3);
+    }
+    // haze over the far side
+    const haze = g.createLinearGradient(0, 0, 0, CH);
+    haze.addColorStop(0, 'rgba(8,12,20,.42)');
+    haze.addColorStop(0.6, 'rgba(8,12,20,.05)');
+    haze.addColorStop(1, 'rgba(8,12,20,.3)');
+    g.fillStyle = haze;
+    g.fillRect(0, 0, CW, CH);
   }
 
   (function paint() {
@@ -1169,14 +1265,31 @@
     cancelAnimationFrame(raf);
   }
 
+  const farCanvas = document.querySelector('canvas[data-pitch-far]');
+  if (farCanvas) paintFar(farCanvas.getContext('2d'));
+
   resetMatch();
   render();
   updateHud();
 
   const stage = canvas.closest('[data-pitch-stage]') || canvas;
+  const slideEl = canvas.closest('.hero-slide--pitch');
+  let introPlayed = false;
+  const playIntro = () => {
+    if (introPlayed || !slideEl || reduce.matches) return;
+    introPlayed = true;
+    slideEl.classList.add('is-intro');
+    setTimeout(() => slideEl.classList.remove('is-intro'), 2600);
+  };
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) start(); else stop();
+      if (!entry.isIntersecting) { stop(); return; }
+      if (!introPlayed) {
+        playIntro();
+        setTimeout(start, 1500);
+      } else {
+        start();
+      }
     }, { threshold: 0.12 }).observe(stage);
   } else {
     start();
