@@ -252,17 +252,14 @@ const home = `<section class="hero-stage"><div class="hero-block"><div class="he
     <div class="hero-copy">
       <h1 class="hero-title"><span class="hero-sentence">${heroSentence(site.description)}</span></h1>
       <p class="hero-profile">Backend Engineer<br>Learning AI &amp; Agent<br>ShenHua &amp; Family</p>
-      <div class="hero-links"><a class="primary" href="archive/">浏览文章 <span aria-hidden="true">↗</span></a><a class="hero-secondary" href="about/">关于我 <span aria-hidden="true">→</span></a></div>
+      <nav class="hero-nav" aria-label="栏目">
+        <a href="life/"><i aria-hidden="true"></i>生活记录</a>
+        <a href="tech/"><i aria-hidden="true"></i>技术笔记</a>
+        <a href="archive/"><i aria-hidden="true"></i>归档</a>
+        <a class="hero-nav-more" href="about/">关于我 <span aria-hidden="true">→</span></a>
+      </nav>
     </div>
   </div>
-  <aside class="hero-index" aria-labelledby="index-title">
-    <div class="index-head"><p class="index-kicker" aria-hidden="true">INDEX</p><h2 id="index-title">栏目索引</h2></div>
-    <ul class="index-list">
-      <li><a class="index-link" href="life/"><strong>生活记录</strong><span>随笔与日常观察</span><b aria-hidden="true">↗</b></a></li>
-      <li><a class="index-link" href="tech/"><strong>技术笔记</strong><span>开发实践与技术总结</span><b aria-hidden="true">↗</b></a><a class="category tech index-topic" href="tech/agent/">Agent <span aria-hidden="true">↗</span></a></li>
-      <li><a class="index-link" href="archive/"><strong>归档</strong><span>按年份浏览文章</span><b aria-hidden="true">↗</b></a></li>
-    </ul>
-  </aside>
 </div>
     ${axis}</div>
   <div class="hero-tail" aria-hidden="true"></div>
