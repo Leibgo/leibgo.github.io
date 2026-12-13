@@ -6,8 +6,9 @@
   <meta name="description" content="如何让 Agent 高效稳定的运行">
   <meta name="color-scheme" content="light dark">
   <title>构建持续运行的Agent · 自言之地</title>
-  <link rel="stylesheet" href="../../assets/site.css?v=34e5d4245c15">
+  <link rel="stylesheet" href="../../assets/site.css?v=2e042df6236d">
   <script src="../../assets/theme.js" defer></script>
+  <script src="../../assets/lightbox.js?v=419728a3721b" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">跳到正文</a>
@@ -20,7 +21,7 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/">← 技术笔记</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/agent/">Agent</a><span aria-hidden="true">·</span><time datetime="2026-12-06">2026 年 12 月 6 日</time><span aria-hidden="true">·</span><span>约 7 分钟</span></p><h1>构建持续运行的Agent</h1><p class="post-deck">如何让 Agent 高效稳定的运行</p></header><figure class="post-cover"><img src="../../assets/agent-always-on.gif" alt="构建持续运行的Agent"></figure><div class="prose"><h2 id="摘要">摘要<a class="heading-anchor" href="#摘要" aria-label="本节链接">#</a></h2>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/">← 技术笔记</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/agent/">Agent</a><span aria-hidden="true">·</span><time datetime="2026-12-06">2026 年 12 月 6 日</time><span aria-hidden="true">·</span><span>约 7 分钟</span></p><h1>构建持续运行的Agent</h1><p class="post-deck">如何让 Agent 高效稳定的运行</p></header><figure class="post-cover"><a class="zoom" href="../../assets/agent-always-on.gif" aria-label="查看大图"><img src="../../assets/agent-always-on.gif" alt="构建持续运行的Agent"></a></figure><div class="prose"><h2 id="摘要">摘要<a class="heading-anchor" href="#摘要" aria-label="本节链接">#</a></h2>
 <p>Ahthropic的核心判断：Agent 大部分时间应当处于休眠状态，零 token 消耗，只在事件到达时被唤醒执行一个 Run，完成后再次休眠。</p>
 <p>这意味着长期运行的 Agent 的本质是通过<strong>事件触发、状态持久化和任务恢复</strong>，而不是通过模型或进程持续运转。</p>
 <h2 id="1-背景与核心问题">1 背景与核心问题<a class="heading-anchor" href="#1-背景与核心问题" aria-label="本节链接">#</a></h2>
@@ -124,7 +125,7 @@
 <li>Scheduler 到期或新事件到达，从 Checkpoint/Session 恢复，进入下一次 Run。</li>
 </ol>
 <p>该流程中，模型只负责当前 Run 的判断；将多次 Run 连接为同一长期任务的，是 Runtime 中持续存在的目标、任务状态、调度计划和环境状态。</p>
-<figure><img src="/assets/always-on-agent-diagram.png" alt="Agent各组件构成"><figcaption>图 1 · Agent各组件构成</figcaption></figure>
+<figure><a class="zoom" href="/assets/always-on-agent-diagram.png" aria-label="查看大图"><img src="/assets/always-on-agent-diagram.png" alt="Agent各组件构成"></a><figcaption>图 1 · Agent各组件构成</figcaption></figure>
 <h2 id="5-关键设计原则">5 关键设计原则<a class="heading-anchor" href="#5-关键设计原则" aria-label="本节链接">#</a></h2>
 <p>第一，事件接收与执行解耦。先持久化再处理，避免丢失与并发冲突。</p>
 <p>第二，未来任务与已到达事件分离。Timers 管理计划，Inbox 管理就绪事件。</p>

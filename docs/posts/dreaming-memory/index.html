@@ -6,8 +6,9 @@
   <meta name="description" content="借鉴 songe 的空闲巩固思路，不改模型权重，把对话整理成可读可回滚的结构化记忆">
   <meta name="color-scheme" content="light dark">
   <title>dsh-dreaming-memory：给 Agent 装上离线长期记忆的 Harness 插件(1) · 自言之地</title>
-  <link rel="stylesheet" href="../../assets/site.css?v=34e5d4245c15">
+  <link rel="stylesheet" href="../../assets/site.css?v=2e042df6236d">
   <script src="../../assets/theme.js" defer></script>
+  <script src="../../assets/lightbox.js?v=419728a3721b" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">跳到正文</a>
@@ -20,7 +21,7 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/">← 技术笔记</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/agent/">Agent</a><span aria-hidden="true">·</span><time datetime="2026-12-13">2026 年 12 月 13 日</time><span aria-hidden="true">·</span><span>约 9 分钟</span></p><h1>dsh-dreaming-memory：给 Agent 装上离线长期记忆的 Harness 插件(1)</h1><p class="post-deck">借鉴 songe 的空闲巩固思路，不改模型权重，把对话整理成可读可回滚的结构化记忆</p></header><figure class="post-cover"><img src="../../assets/dreaming-memory-architecture.png" alt="dsh-dreaming-memory：给 Agent 装上离线长期记忆的 Harness 插件(1)"></figure><div class="prose"><h2 id="这是什么">这是什么<a class="heading-anchor" href="#这是什么" aria-label="本节链接">#</a></h2>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/">← 技术笔记</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/agent/">Agent</a><span aria-hidden="true">·</span><time datetime="2026-12-13">2026 年 12 月 13 日</time><span aria-hidden="true">·</span><span>约 9 分钟</span></p><h1>dsh-dreaming-memory：给 Agent 装上离线长期记忆的 Harness 插件(1)</h1><p class="post-deck">借鉴 songe 的空闲巩固思路，不改模型权重，把对话整理成可读可回滚的结构化记忆</p></header><figure class="post-cover"><a class="zoom" href="../../assets/dreaming-memory-architecture.png" aria-label="查看大图"><img src="../../assets/dreaming-memory-architecture.png" alt="dsh-dreaming-memory：给 Agent 装上离线长期记忆的 Harness 插件(1)"></a></figure><div class="prose"><h2 id="这是什么">这是什么<a class="heading-anchor" href="#这是什么" aria-label="本节链接">#</a></h2>
 <p><a href="https://github.com/Leibgo/dsh-dreaming-memory">dsh-dreaming-memory</a> 是一个本地离线运行的记忆整理插件。电脑空闲时，它增量回看 DeepSeek Harness（DSH）的聊天记录，脱敏后抽取重要信息，写入一份可读、可版本控制、可人工审核的 <code>memory.md</code>，下次对话按需注入上下文。</p>
 <p>它不训练模型，不改权重，不训练 LoRA。产物是一份结构化的 <code>index.json</code>（唯一真相源）加上一份 <code>memory.md</code>（派生视图），两者都能用 git 追踪、diff、回滚。</p>
 <p>这篇文章记录它的设计动机、架构、当前实现进度和待办。</p>
@@ -89,7 +90,7 @@
 <p>这条路的代价是：记忆不会改变模型本身的能力，只改变每次对话注入的上下文。换来的是零 GPU 门槛、完全可读的产物、和精确到单条记忆的溯源与回滚。</p>
 <h2 id="架构">架构<a class="heading-anchor" href="#架构" aria-label="本节链接">#</a></h2>
 <p>整体是一条单向 pipeline，从原始会话日志流到注入上下文：</p>
-<figure><img src="../../assets/dreaming-memory-architecture.png" alt="dsh-dreaming-memory 架构图"><figcaption>图 1 · dsh-dreaming-memory 架构图</figcaption></figure>
+<figure><a class="zoom" href="../../assets/dreaming-memory-architecture.png" aria-label="查看大图"><img src="../../assets/dreaming-memory-architecture.png" alt="dsh-dreaming-memory 架构图"></a><figcaption>图 1 · dsh-dreaming-memory 架构图</figcaption></figure>
 <h3 id="数据流">数据流<a class="heading-anchor" href="#数据流" aria-label="本节链接">#</a></h3>
 <p>pipeline 逐 session 逐 batch 处理。每个 session 内部：</p>
 <ol>

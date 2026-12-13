@@ -6,8 +6,9 @@
   <meta name="description" content="Tool、MCP 与 Skill：抽象分层与规模化机制">
   <meta name="color-scheme" content="light dark">
   <title>Agent 能力栈中的Tool、MCP与Skill · 自言之地</title>
-  <link rel="stylesheet" href="../../assets/site.css?v=34e5d4245c15">
+  <link rel="stylesheet" href="../../assets/site.css?v=2e042df6236d">
   <script src="../../assets/theme.js" defer></script>
+  <script src="../../assets/lightbox.js?v=419728a3721b" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">跳到正文</a>
@@ -20,7 +21,7 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/">← 技术笔记</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/agent/">Agent</a><span aria-hidden="true">·</span><time datetime="2026-12-07">2026 年 12 月 7 日</time><span aria-hidden="true">·</span><span>约 7 分钟</span></p><h1>Agent 能力栈中的Tool、MCP与Skill</h1><p class="post-deck">Tool、MCP 与 Skill：抽象分层与规模化机制</p></header><figure class="post-cover"><img src="../../assets/agent-capability-stack-diagram.png" alt="Agent 能力栈中的Tool、MCP与Skill"></figure><div class="prose"><h2 id="1-概述">1. 概述<a class="heading-anchor" href="#1-概述" aria-label="本节链接">#</a></h2>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/">← 技术笔记</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/agent/">Agent</a><span aria-hidden="true">·</span><time datetime="2026-12-07">2026 年 12 月 7 日</time><span aria-hidden="true">·</span><span>约 7 分钟</span></p><h1>Agent 能力栈中的Tool、MCP与Skill</h1><p class="post-deck">Tool、MCP 与 Skill：抽象分层与规模化机制</p></header><figure class="post-cover"><a class="zoom" href="../../assets/agent-capability-stack-diagram.png" aria-label="查看大图"><img src="../../assets/agent-capability-stack-diagram.png" alt="Agent 能力栈中的Tool、MCP与Skill"></a></figure><div class="prose"><h2 id="1-概述">1. 概述<a class="heading-anchor" href="#1-概述" aria-label="本节链接">#</a></h2>
 <p>在 Agent 系统中，Tool 与 Skill 是两种不同的抽象。Tool 提供具体执行能力，Skill 封装完成某类任务所需的流程、知识和资源。二者并非同一层级上的替代关系，而是 Agent 能力栈中不同层次的构成要素。引入 MCP 后，可以形成更清晰的三层结构：Tool 定义单个执行动作的契约，MCP 定义工具如何被标准化地发现、连接和调用，Skill 定义在何种流程和知识框架下组合使用这些能力。</p>
 <p>随着工具生态扩大，工具数量、工具定义体积和中间结果规模都会持续增长。若仍采用“全量暴露工具定义 + 逐次自然语言推理调用”的方式，上下文开销和工具选择错误会随之线性上升。因此，Tool Registry、Dynamic Discovery、Progressive Disclosure 和 Programmatic Tool Calling 成为维持系统可运行性的关键工程机制。</p>
 <h2 id="2-三层抽象-tool-mcp-与-skill">2. 三层抽象：Tool、MCP 与 Skill<a class="heading-anchor" href="#2-三层抽象-tool-mcp-与-skill" aria-label="本节链接">#</a></h2>

@@ -4,6 +4,7 @@ import {marked} from 'marked';
 
 const stylesheetVersion = createHash('sha256').update(await readFile('assets/site.css')).digest('hex').slice(0, 12);
 const timelineVersion = createHash('sha256').update(await readFile('assets/timeline.js')).digest('hex').slice(0, 12);
+const lightboxVersion = createHash('sha256').update(await readFile('assets/lightbox.js')).digest('hex').slice(0, 12);
 
 const site = JSON.parse(await readFile('site.json', 'utf8'));
 const categories = {
@@ -43,7 +44,8 @@ function enhanceBody(html, title) {
   const withFigures = withoutLeadingH1.replace(/<p><img\s+([^>]*?)><\/p>/g, (_, attrs) => {
     figure += 1;
     const alt = attrs.match(/alt="([^"]*)"/)?.[1] ?? '';
-    return `<figure><img ${attrs}><figcaption>图 ${figure}${alt ? ` · ${alt}` : ''}</figcaption></figure>`;
+    const src = attrs.match(/src="([^"]*)"/)?.[1] ?? '';
+    return `<figure><a class="zoom" href="${src}" aria-label="查看大图">${`<img ${attrs}>`}</a><figcaption>图 ${figure}${alt ? ` · ${alt}` : ''}</figcaption></figure>`;
   });
   return withFigures.replace(/<(h2|h3)>([\s\S]*?)<\/\1>/g, (_, tag, inner) => {
     const base = slugify(inner.replace(/<[^>]+>/g, ''));
@@ -107,7 +109,7 @@ for (const filename of await readdir('content')) {
 }
 articles.sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
 
-function page({title, description = site.description, current, root, body}) {
+function page({title, description = site.description, current, root, body, lightbox = false}) {
   const documentTitle = title ? `${title} · ${site.title}` : site.title;
   return `<!doctype html>
 <html lang="zh-CN">
@@ -118,7 +120,8 @@ function page({title, description = site.description, current, root, body}) {
   <meta name="color-scheme" content="light dark">
   <title>${escape(documentTitle)}</title>
   <link rel="stylesheet" href="${root}assets/site.css?v=${stylesheetVersion}">
-  <script src="${root}assets/theme.js" defer></script>${current === 'about' && site.timeline.length ? `
+  <script src="${root}assets/theme.js" defer></script>${lightbox ? `
+  <script src="${root}assets/lightbox.js?v=${lightboxVersion}" defer></script>` : ''}${current === 'about' && site.timeline.length ? `
   <script src="${root}assets/timeline.js?v=${timelineVersion}" defer></script>` : ''}
 </head>
 <body>
@@ -232,16 +235,16 @@ for (const post of articles) {
     `<span>约 ${post.minutes} 分钟</span>`,
   ].filter(Boolean).join('<span aria-hidden="true">·</span>');
   const cover = post.cover
-    ? `<figure class="post-cover"><img src="../../assets/${escape(post.cover)}" alt="${escape(post.title)}"></figure>`
+    ? `<figure class="post-cover"><a class="zoom" href="../../assets/${escape(post.cover)}" aria-label="查看大图"><img src="../../assets/${escape(post.cover)}" alt="${escape(post.title)}"></a></figure>`
     : '';
   const body = `<article class="post"><a class="back" href="../../${post.category}/">← ${category}</a><header class="post-head"><p class="post-kicker">${kicker}</p><h1>${escape(post.title)}</h1><p class="post-deck">${escape(post.summary)}</p>${post.example ? '<p class="example">这是一篇用于展示网站的示例文章。</p>' : ''}</header>${cover}<div class="prose">${post.body}</div></article>`;
-  pages.set(`posts/${post.slug}/index.html`, page({title:post.title, description:post.summary, root:'../../', body}));
+  pages.set(`posts/${post.slug}/index.html`, page({title:post.title, description:post.summary, root:'../../', body, lightbox:true}));
 }
 
 // Regenerate article routes so removed posts disappear on the next deploy.
 await rm('docs/posts', {recursive: true, force: true});
 await mkdir('docs/assets', {recursive: true});
-for (const asset of ['site.css', 'theme.js', 'timeline.js', 'stadium.jpg', 'stadium-cover.webp', 'stadium-panorama.jpg', 'newsreader-italic-latin.woff2', 'newsreader-OFL.txt']) await copyFile(`assets/${asset}`, `docs/assets/${asset}`);
+for (const asset of ['site.css', 'theme.js', 'timeline.js', 'lightbox.js', 'stadium.jpg', 'stadium-cover.webp', 'stadium-panorama.jpg', 'newsreader-italic-latin.woff2', 'newsreader-OFL.txt']) await copyFile(`assets/${asset}`, `docs/assets/${asset}`);
 const covers = new Set(articles.map(post => post.cover).filter(Boolean));
 for (const cover of covers) await copyFile(`assets/${cover}`, `docs/assets/${cover}`);
 await writeFile('docs/.nojekyll', '');

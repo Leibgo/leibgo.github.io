@@ -147,7 +147,7 @@ a.category:hover { color: var(--ink); text-decoration: underline; text-underline
 .post-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 1.05rem; color: var(--muted); font-size: .79rem; }
 .post-kicker time { font-variant-numeric: tabular-nums; }
 .post-kicker .category { font-size: .79rem; }
-.post-head h1 { margin: 0; font-family: var(--display); font-size: clamp(1.6rem, 3vw, 2.05rem); line-height: 1.38; letter-spacing: -.012em; text-wrap: balance; }
+.post-head h1 { margin: 0; font-family: var(--display); font-size: clamp(1.6rem, 3vw, 2.2rem); line-height: 1.38; letter-spacing: -.012em; }
 .post-deck { margin: 1rem 0 0; color: var(--muted); font-size: 1.02rem; line-height: 1.75; }
 .post-head .example { margin: .9rem 0 0; color: var(--muted); font-size: .85rem; }
 .post-cover { margin: 2rem 0 2.4rem; }
@@ -178,6 +178,22 @@ a.category:hover { color: var(--ink); text-decoration: underline; text-underline
 .prose th, .prose td { border: 1px solid var(--line); padding: .5rem .7rem; text-align: left; }
 .prose th { background: var(--soft); font-weight: 650; }
 .prose hr { margin: 2.6em 0; border: 0; border-top: 1px solid var(--line); }
+/* Clickable figures open in a full-screen viewer (assets/lightbox.js). */
+.zoom { display: block; cursor: zoom-in; }
+.prose a.zoom { text-decoration: none; }
+.zoom:focus-visible { outline-offset: 3px; }
+.lightbox { position: fixed; inset: 0; z-index: 30; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: .7rem; padding: 3.4rem 1rem 1rem; background: rgb(14 14 13 / 94%); color: #f5f2e9; }
+.lightbox-stage { display: grid; place-items: center; overflow: auto; overscroll-behavior: contain; }
+.lightbox-image { max-width: 100%; max-height: 100%; border-radius: .3rem; cursor: zoom-in; }
+.lightbox.is-actual .lightbox-stage { place-items: start; cursor: zoom-out; }
+.lightbox.is-actual .lightbox-image { max-width: none; max-height: none; cursor: zoom-out; }
+.lightbox-close { position: absolute; top: .9rem; right: .9rem; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid rgb(245 242 233 / 35%); border-radius: 50%; background: transparent; color: inherit; font-size: .95rem; cursor: pointer; }
+.lightbox-close:hover { background: rgb(245 242 233 / 14%); }
+.lightbox-bar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .2rem 1rem; font-size: .8rem; color: rgb(245 242 233 / 62%); }
+.lightbox-bar p { margin: 0; }
+.lightbox-caption { color: #f5f2e9; }
+html.lightbox-open { overflow: hidden; }
+
 .site-footer { display: flex; justify-content: space-between; gap: 1rem; margin-top: 3.4rem; padding: 1.2rem 0 2rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; }
 /* Give the homepage matching gutters on wide screens. */
 @media (min-width: 1500px) {
@@ -199,6 +215,8 @@ a.category:hover { color: var(--ink); text-decoration: underline; text-underline
   .hero-feature::after { background: linear-gradient(112deg, #151514 16%, #151514c7 17%, #15151426 83%); }
   .hero-index { border-top: 1px solid var(--line); }
   .page-heading { padding-top: 2.3rem; }
+  /* Narrow columns would otherwise leave a 2-character orphan on the last line. */
+  .post-head h1 { text-wrap: balance; }
 }
 @media (prefers-reduced-motion: reduce) {
   .entry, .entry-title span, .timeline-node { transition: none; }
