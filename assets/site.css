@@ -88,19 +88,46 @@ button { font: inherit; }
   .entry { animation: entry-in linear both; animation-timeline: view(); animation-range: entry 0% entry 32%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .brand-char[data-drop], .hero-photo img, .read-progress, .hero-keyword::after, .entry { animation: none; }
+  .brand-char[data-drop], .hero-photo img, .read-progress, .hero-keyword::after, .entry, .axis-rider, .axis-past { animation: none; }
 }
 .icon-button { display: grid; place-items: center; width: 44px; height: 44px; background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
 .icon-button:hover { background: var(--soft); }
 .nav-toggle { display: none; }
-.hero { display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(0, 1fr); border: 1px solid var(--line); border-radius: 1rem; overflow: hidden; margin-block: clamp(1.5rem, 4vw, 3.3rem) 2.7rem; }
-/* On desktop the hero holds still for a moment while the thesis folds. */
+.hero { display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(0, 1fr); border: 1px solid var(--line); border-radius: 1rem; overflow: hidden; margin-block: 0 2.7rem; }
+.hero-block { display: flow-root; margin-top: clamp(1.5rem, 4vw, 3.3rem); }
+/* On desktop the hero block (card + life axis) holds still while the thesis folds. */
 .hero-stage { display: flow-root; }
 .hero-tail { height: 0; }
 @media (min-width: 900px) {
-  .hero-stage:has(.fold-ready) .hero-tail { height: 220px; }
-  .hero-stage:has(.fold-ready) .hero { position: sticky; top: 84px; }
+  .hero-stage:has(.fold-ready) .hero-tail { height: 260px; }
+  .hero-stage:has(.fold-ready) .hero-block { position: sticky; top: 84px; }
 }
+
+/* Life axis: 1997 -> 2060, "now" deliberately in the first half. */
+.hero-axis { position: relative; display: none; height: 7rem; }
+.axis-track { position: absolute; top: 4.25rem; right: 0; left: 0; height: 1px; background: var(--line); }
+.axis-past { position: absolute; inset: 0; background: var(--accent); transform: scaleX(0); transform-origin: left center; }
+.axis-mark { position: absolute; top: 4.25rem; }
+.axis-mark b { position: absolute; top: .65rem; color: var(--muted); font-size: .7rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+.axis-start { left: 0; }
+.axis-start b { left: 0; }
+.axis-end { right: 0; }
+.axis-end b { right: 0; }
+.axis-node { position: absolute; top: 4.25rem; left: var(--at); }
+.axis-dot { position: absolute; top: -2.5px; left: -2.5px; width: 5px; height: 5px; border: 1px solid var(--ink); border-radius: 50%; background: var(--bg); }
+.axis-label { position: absolute; bottom: 2.5rem; left: 50%; color: var(--ink); font-size: .76rem; white-space: nowrap; transform: translateX(-50%); }
+.axis-year { position: absolute; top: .75rem; left: 50%; color: var(--muted); font-size: .7rem; font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; transform: translateX(-50%); }
+.axis-node.is-now .axis-dot { border-color: var(--accent); background: var(--accent); }
+.axis-node.is-now .axis-label, .axis-node.is-now .axis-year { color: var(--accent); font-weight: 700; }
+.axis-rider { position: absolute; top: 4.25rem; left: 0; color: var(--ink); transform: translateY(-100%); }
+.axis-bike { display: block; }
+@keyframes axis-ride { from { left: 0; } to { left: calc(100% - 48px); } }
+@keyframes axis-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@supports (animation-timeline: scroll()) {
+  .axis-rider { animation: axis-ride linear both; animation-timeline: scroll(root block); animation-range: 40px 280px; }
+  .axis-past { animation: axis-fill linear both; animation-timeline: scroll(root block); animation-range: 40px 280px; }
+}
+@media (min-width: 900px) { .hero-axis { display: block; } }
 .hero-feature { position: relative; isolation: isolate; display: grid; align-items: end; min-height: 440px; padding: clamp(1.6rem, 4vw, 3.6rem); background: #151514; color: #fffdf3; }
 .hero-photo { position: absolute; z-index: -2; inset: 0; margin: 0; }
 .hero-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 30% center; }
@@ -108,7 +135,7 @@ button { font: inherit; }
 .hero-copy { position: relative; }
 .hero h1, .page-heading h1, .section-head h2, .entry-title, .hero-index h2 { font-family: var(--display); }
 .hero h1 { margin: 0 0 1.1rem; font-size: clamp(1.5rem, 3.4vw, 3.1rem); line-height: 1.22; letter-spacing: -.025em; }
-.hero-fade { display: inline-block; overflow: hidden; white-space: nowrap; vertical-align: baseline; }
+.hero-fade { display: inline-block; white-space: nowrap; clip-path: inset(0); }
 @keyframes hero-fold {
   0% { width: var(--fold-width, 100%); opacity: 1; }
   45% { width: calc(var(--fold-width, 100%) * .55); opacity: 0; }
