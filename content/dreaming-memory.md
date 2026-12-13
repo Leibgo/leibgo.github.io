@@ -1,5 +1,5 @@
 ---
-title: 给 Agent 装一本离线笔记本：dsh-dreaming-memory
+title: dsh-dreaming-memory：给 Agent 装上离线长期记忆的 Harness 插件(1)
 date: 2026-12-13
 category: tech
 topic: agent
