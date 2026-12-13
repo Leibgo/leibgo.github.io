@@ -55,6 +55,7 @@
     g.fill();
   };
   const wpoly = (g, pts, fill, z = 0) => quad(g, pts.map(([x, y]) => [px(x, y), py(x, y, z)]), fill);
+  const wpolyZ = (g, pts, fill) => quad(g, pts.map(([x, y, z]) => [px(x, y), py(x, y, z)]), fill);
   const wline = (g, a, b, z = 0) => {
     g.beginPath();
     g.moveTo(px(a[0], a[1]), py(a[0], a[1], z));
@@ -80,12 +81,15 @@
   const ROW_H = 0.62;         // metres the terrace climbs per row
 
   /* One bank of terracing. axis: 'x' means the wall runs along y and steps in x. */
-  function stand(g, axis, dir, from, to, rows) {
+  /* One side of the bowl: raked seating, then a cantilever roof that covers the
+     back half of it. Four of these, with different depths, describe the ground. */
+  function stand(g, axis, dir, from, to, rows, roofed) {
     const total = rows || ROWS;
     const base = dir > 0 ? (axis === 'x' ? PW : PH) + 1.85 : -0.5;
     const order = [];
     for (let r = 0; r < total; r += 1) order.push(r);
     if (dir < 0) order.reverse();          // far banks are painted outside in
+    const at = (o, a, z) => (axis === 'x' ? [px(o, a), py(o, a, z)] : [px(a, o), py(a, o, z)]);
     for (const r of order) {
       const o0 = base + dir * (0.4 + r * ROW_D);
       const o1 = o0 + dir * (ROW_D - 0.35);
@@ -93,66 +97,69 @@
       const face = axis === 'x'
         ? [[o0, from], [o0, to], [o1, to], [o1, from]]
         : [[from, o0], [to, o0], [to, o1], [from, o1]];
-      wpoly(g, face, r % 2 ? '#2d3846' : '#26303d', z);
-      quad(g, axis === 'x'
-        ? [
-            [px(o0, from), py(o0, from, z)],
-            [px(o0, to), py(o0, to, z)],
-            [px(o0, to), py(o0, to, z - ROW_H)],
-            [px(o0, from), py(o0, from, z - ROW_H)],
-          ]
-        : [
-            [px(from, o0), py(from, o0, z)],
-            [px(to, o0), py(to, o0, z)],
-            [px(to, o0), py(to, o0, z - ROW_H)],
-            [px(from, o0), py(from, o0, z - ROW_H)],
-          ], '#151a22');
+      wpoly(g, face, r % 2 ? '#3b4859' : '#333f4e', z);
+      quad(g, [at(o0, from, z), at(o0, to, z), at(o0, to, z - ROW_H), at(o0, from, z - ROW_H)], '#1a2028');
       // aisles cut the bank into blocks
       const aisleAt = (a) => {
         const m = ((a % 7.4) + 7.4) % 7.4;
         return m < 0.75;
       };
       for (let a = from - (from % 7.4); a < to; a += 7.4) {
-        const b0 = a;
-        const b1 = a + 0.75;
         wpoly(g, axis === 'x'
-          ? [[o0, b0], [o0, b1], [o1, b1], [o1, b0]]
-          : [[b0, o0], [b1, o0], [b1, o1], [b0, o1]], '#2d3541', z + 0.02);
+          ? [[o0, a], [o0, a + 0.75], [o1, a + 0.75], [o1, a]]
+          : [[a, o0], [a + 0.75, o0], [a + 0.75, o1], [a, o1]], '#2d3541', z + 0.02);
       }
-      // crowd: two seat rows of dots per terrace row
       for (let seat = 0; seat < 3; seat += 1) {
         const b = o0 + dir * (0.4 + seat * 0.6);
         for (let a = from; a < to; a += 0.52) {
-          if (aisleAt(a)) continue;
-          if (rand() < 0.14) continue;              // empty seats
+          if (aisleAt(a) || rand() < 0.14) continue;
           const gx = Math.round(axis === 'x' ? px(b, a) : px(a, b)) + (seat ? 1 : 0);
           const gy = Math.round(axis === 'x' ? py(b, a, z + 0.2) : py(a, b, z + 0.2));
           g.fillStyle = rand() < 0.12 ? '#39424f' : pick(CROWD);
-          g.globalAlpha = 0.55 + rand() * 0.42;
+          g.globalAlpha = 0.6 + rand() * 0.4;
           g.fillRect(gx, gy - 2, 1, 2);
         }
       }
       g.globalAlpha = 1;
     }
-    // roof over the bank
-    const edge = base + dir * (0.4 + total * ROW_D);
-    const roof = axis === 'x'
-      ? [[edge, from], [edge + dir * 3, from], [edge + dir * 3, to], [edge, to]]
-      : [[from, edge], [from, edge + dir * 3], [to, edge + dir * 3], [to, edge]];
-    wpoly(g, roof, '#0c1016', 0.75 + total * ROW_H);
-    quad(g, axis === 'x'
-      ? [
-          [px(edge, from), py(edge, from, 0.75 + total * ROW_H)],
-          [px(edge, to), py(edge, to, 0.75 + total * ROW_H)],
-          [px(edge, to), py(edge, to, 0.75 + total * ROW_H - 0.35)],
-          [px(edge, from), py(edge, from, 0.75 + total * ROW_H - 0.35)],
-        ]
-      : [
-          [px(from, edge), py(from, edge, 0.75 + ROWS * ROW_H)],
-          [px(to, edge), py(to, edge, 0.75 + ROWS * ROW_H)],
-          [px(to, edge), py(to, edge, 0.75 + ROWS * ROW_H - 0.35)],
-          [px(from, edge), py(from, edge, 0.75 + ROWS * ROW_H - 0.35)],
-        ], '#39424f');
+    if (!roofed) return;
+    // roof plate: a thin band along the back of the stand, then the building
+    // shell behind it with its facade ribs. Seats stay visible underneath.
+    const oBack = base + dir * (0.4 + total * ROW_D + 0.6);
+    const oLip = base + dir * (0.4 + total * ROW_D * 0.9);
+    const zTop = 0.75 + total * ROW_H + 1.9;
+    const zLip = zTop - 0.3;
+    // outer wall
+    const wallOut = oBack + dir * 5;
+    const wall = axis === 'x'
+      ? [[oBack, from - 6, 0], [oBack, to + 6, 0], [wallOut, to + 6, zTop + 1.2], [wallOut, from - 6, zTop + 1.2]]
+      : [[from - 6, oBack, 0], [to + 6, oBack, 0], [to + 6, wallOut, zTop + 1.2], [from - 6, wallOut, zTop + 1.2]];
+    wpolyZ(g, wall, '#080b10');
+    // facade ribs
+    g.strokeStyle = 'rgba(96,112,134,.22)';
+    g.lineWidth = 1;
+    for (let a = from - 4; a < to + 4; a += 5.2) {
+      g.beginPath();
+      const p1 = axis === 'x' ? [px(oBack, a), py(oBack, a, 0)] : [px(a, oBack), py(a, oBack, 0)];
+      const p2 = axis === 'x' ? [px(wallOut, a), py(wallOut, a, zTop + 1.2)] : [px(a, wallOut), py(a, wallOut, zTop + 1.2)];
+      g.moveTo(p1[0], p1[1]);
+      g.lineTo(p2[0], p2[1]);
+      g.stroke();
+    }
+    // roof plate
+    const plate = axis === 'x'
+      ? [[oBack, from - 6, zTop], [oBack, to + 6, zTop], [oLip, to + 6, zLip], [oLip, from - 6, zLip]]
+      : [[from - 6, oBack, zTop], [to + 6, oBack, zTop], [to + 6, oLip, zLip], [from - 6, oLip, zLip]];
+    wpolyZ(g, plate, '#1b222c');
+    // lit lip facing the pitch
+    quad(g, [at(oLip, from - 6, zLip), at(oLip, to + 6, zLip), at(oLip, to + 6, zLip - 0.7), at(oLip, from - 6, zLip - 0.7)], '#48535f');
+    g.strokeStyle = 'rgba(233,200,106,.34)';
+    g.beginPath();
+    const a1 = at(oLip, from - 6, zLip - 0.74);
+    const a2 = at(oLip, to + 6, zLip - 0.74);
+    g.moveTo(a1[0], a1[1]);
+    g.lineTo(a2[0], a2[1]);
+    g.stroke();
   }
 
   function boards(g, sides, off, t) {
@@ -345,8 +352,10 @@
 
     // stadium floor and the two far banks
     wpoly(g, [[-16, -16], [PW + 16, -16], [PW + 16, PH + 16], [-16, PH + 16]], '#0d1219', -0.3);
-    stand(g, 'y', -1, -34, PW + 34);   // far touchline bank, upper right
-    stand(g, 'x', -1, -34, PH + 34);   // far goal-line bank, upper left
+    // Old Trafford's ring: a deep main stand behind the far touchline, a slightly
+    // shallower end, and two lower banks on the near side.
+    stand(g, 'x', -1, -30, PH + 30, 7, true);
+    stand(g, 'y', -1, -30, PW + 30, 10, true);
     boards(g, ['north', 'west'], 1.7, 0.9);
     // distance haze so the far banks sit back
     const fog = g.createLinearGradient(0, 0, 0, py(PW / 2, 0));
@@ -368,14 +377,14 @@
     }
     // cool falloff towards the back of the ground
     const depth = g.createLinearGradient(0, 0, 0, py(PW / 2, PH / 2));
-    depth.addColorStop(0, 'rgba(6,10,18,.34)');
+    depth.addColorStop(0, 'rgba(6,10,18,.26)');
     depth.addColorStop(1, 'rgba(6,10,18,0)');
     g.fillStyle = depth;
     g.fillRect(0, 0, CW, py(PW / 2, PH / 2));
     boards(g, ['south', 'east'], 1.7, 0.95);
-    // a low front row closes the bowl at the bottom of the frame
-    stand(g, 'y', 1, -22, PW + 22, 2);
-    stand(g, 'x', 1, -22, PH + 22, 2);
+    // the near side of the bowl closes the frame at the bottom
+    stand(g, 'x', 1, -26, PH + 26, 4, true);
+    stand(g, 'y', 1, -26, PW + 26, 5, true);
     // the front rows sit in the camera's shadow
     quad(g, [
       [px(-22, PH + 0.5), py(-22, PH + 0.5)],
