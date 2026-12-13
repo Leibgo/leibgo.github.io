@@ -123,43 +123,64 @@
       g.globalAlpha = 1;
     }
     if (!roofed) return;
-    // roof plate: a thin band along the back of the stand, then the building
-    // shell behind it with its facade ribs. Seats stay visible underneath.
-    const oBack = base + dir * (0.4 + total * ROW_D + 0.6);
-    const oLip = base + dir * (0.4 + total * ROW_D * 0.9);
-    const zTop = 0.75 + total * ROW_H + 1.9;
-    const zLip = zTop - 0.3;
-    // outer wall
-    const wallOut = oBack + dir * 5;
-    const wall = axis === 'x'
-      ? [[oBack, from - 6, 0], [oBack, to + 6, 0], [wallOut, to + 6, zTop + 1.2], [wallOut, from - 6, zTop + 1.2]]
-      : [[from - 6, oBack, 0], [to + 6, oBack, 0], [to + 6, wallOut, zTop + 1.2], [from - 6, wallOut, zTop + 1.2]];
-    wpolyZ(g, wall, '#080b10');
-    // facade ribs
-    g.strokeStyle = 'rgba(96,112,134,.22)';
+    /* A full cantilever: the roof covers the whole terrace, so from above we read
+       the stand as a dark slab with one tall lit fascia facing the pitch. */
+    const oIn = base + dir * 2.6;
+    const oOut = base + dir * (0.4 + total * ROW_D + 3.4);
+    const zIn = 0.75 + total * ROW_H + 1.7;
+    const zOut = zIn + 1.5;
+    const spanA = from - 4;
+    const spanB = to + 4;
+    // roof top
+    const slab = axis === 'x'
+      ? [[oIn, spanA, zIn], [oIn, spanB, zIn], [oOut, spanB, zOut], [oOut, spanA, zOut]]
+      : [[spanA, oIn, zIn], [spanB, oIn, zIn], [spanB, oOut, zOut], [spanA, oOut, zOut]];
+    wpolyZ(g, slab, '#1c2533');
+    // panel seams running back from the fascia
+    g.strokeStyle = 'rgba(104,122,146,.22)';
     g.lineWidth = 1;
-    for (let a = from - 4; a < to + 4; a += 5.2) {
+    for (let a = spanA; a <= spanB; a += 4.6) {
       g.beginPath();
-      const p1 = axis === 'x' ? [px(oBack, a), py(oBack, a, 0)] : [px(a, oBack), py(a, oBack, 0)];
-      const p2 = axis === 'x' ? [px(wallOut, a), py(wallOut, a, zTop + 1.2)] : [px(a, wallOut), py(a, wallOut, zTop + 1.2)];
+      const p1 = axis === 'x' ? [px(oIn, a), py(oIn, a, zIn)] : [px(a, oIn), py(a, oIn, zIn)];
+      const p2 = axis === 'x' ? [px(oOut, a), py(oOut, a, zOut)] : [px(a, oOut), py(a, oOut, zOut)];
       g.moveTo(p1[0], p1[1]);
       g.lineTo(p2[0], p2[1]);
       g.stroke();
     }
-    // roof plate
-    const plate = axis === 'x'
-      ? [[oBack, from - 6, zTop], [oBack, to + 6, zTop], [oLip, to + 6, zLip], [oLip, from - 6, zLip]]
-      : [[from - 6, oBack, zTop], [to + 6, oBack, zTop], [to + 6, oLip, zLip], [from - 6, oLip, zLip]];
-    wpolyZ(g, plate, '#1b222c');
-    // lit lip facing the pitch
-    quad(g, [at(oLip, from - 6, zLip), at(oLip, to + 6, zLip), at(oLip, to + 6, zLip - 0.7), at(oLip, from - 6, zLip - 0.7)], '#48535f');
-    g.strokeStyle = 'rgba(233,200,106,.34)';
+    // outer rim highlight
+    g.strokeStyle = 'rgba(126,146,172,.5)';
     g.beginPath();
-    const a1 = at(oLip, from - 6, zLip - 0.74);
-    const a2 = at(oLip, to + 6, zLip - 0.74);
-    g.moveTo(a1[0], a1[1]);
-    g.lineTo(a2[0], a2[1]);
+    const r1 = axis === 'x' ? [px(oOut, spanA), py(oOut, spanA, zOut)] : [px(spanA, oOut), py(spanA, oOut, zOut)];
+    const r2 = axis === 'x' ? [px(oOut, spanB), py(oOut, spanB, zOut)] : [px(spanB, oOut), py(spanB, oOut, zOut)];
+    g.moveTo(r1[0], r1[1]);
+    g.lineTo(r2[0], r2[1]);
     g.stroke();
+    // light spilling from the fascia onto the roof
+    const spillBand = axis === 'x'
+      ? [[oIn, spanA, zIn + 0.05], [oIn, spanB, zIn + 0.05], [oIn + dir * 3.2, spanB, zIn + 0.42], [oIn + dir * 3.2, spanA, zIn + 0.42]]
+      : [[spanA, oIn, zIn + 0.05], [spanB, oIn, zIn + 0.05], [spanB, oIn + dir * 3.2, zIn + 0.42], [spanA, oIn + dir * 3.2, zIn + 0.42]];
+    wpolyZ(g, spillBand, 'rgba(233,200,106,.07)');
+    // the fascia: 2.6 m of lit steel over the front of the stand
+    const fz = zIn - 2.6;
+    quad(g, [at(oIn, spanA, zIn), at(oIn, spanB, zIn), at(oIn, spanB, fz), at(oIn, spanA, fz)], '#3d4855');
+    quad(g, [at(oIn, spanA, zIn), at(oIn, spanB, zIn), at(oIn, spanB, zIn - 0.5), at(oIn, spanA, zIn - 0.5)], '#6d7b8c');
+    // sponsor strip along the fascia
+    for (let a = spanA; a < spanB; a += 6.4) {
+      const x0 = Math.round(axis === 'x' ? px(oIn, a) : px(a, oIn));
+      const y0 = Math.round(axis === 'x' ? py(oIn, a, zIn - 1.6) : py(a, oIn, zIn - 1.6));
+      g.fillStyle = Math.round(a / 6.4) % 3 === 0 ? 'rgba(233,200,106,.5)' : 'rgba(120,140,164,.35)';
+      g.fillRect(x0, y0, 2, 1);
+    }
+    // warm light line where the fascia meets the roof
+    g.strokeStyle = 'rgba(233,200,106,.45)';
+    g.beginPath();
+    const l1 = at(oIn, spanA, zIn - 0.55);
+    const l2 = at(oIn, spanB, zIn - 0.55);
+    g.moveTo(l1[0], l1[1]);
+    g.lineTo(l2[0], l2[1]);
+    g.stroke();
+    // shadow the roof throws onto the run-off
+    g.fillStyle = 'rgba(0,0,0,.22)';
   }
 
   function boards(g, sides, off, t) {
