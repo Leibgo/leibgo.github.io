@@ -165,7 +165,9 @@ a.category:hover { color: var(--ink); text-decoration: underline; text-underline
 .prose a:hover { text-decoration-thickness: 2px; }
 .heading-anchor { margin-left: .35em; color: var(--muted); text-decoration: none !important; opacity: 0; transition: opacity .15s; }
 .prose h2:hover .heading-anchor, .prose h3:hover .heading-anchor, .heading-anchor:focus-visible { opacity: .6; }
-.prose blockquote { margin: 1.5em 0; padding: .1em 0 .1em 1.1em; border-left: 2px solid var(--line); color: var(--muted); }
+.prose blockquote { margin: 1.6em 0; padding: .9rem 1.1rem; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: .45rem; background: var(--panel); }
+.prose blockquote > :first-child { margin-top: 0; }
+.prose blockquote > :last-child { margin-bottom: 0; }
 .prose img { max-width: 100%; height: auto; }
 .prose figure { margin: 2em 0; }
 .prose figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: .5rem; }
@@ -175,7 +177,8 @@ a.category:hover { color: var(--ink); text-decoration: underline; text-underline
 .prose pre { overflow: auto; margin: 1.6em 0; padding: 1rem 1.15rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--soft); font-size: .88rem; line-height: 1.75; }
 .prose pre code { font-size: inherit; }
 .prose table { display: block; max-width: 100%; overflow: auto; margin: 1.6em 0; border-collapse: collapse; font-size: .92rem; }
-.prose th, .prose td { border: 1px solid var(--line); padding: .5rem .7rem; text-align: left; }
+.prose th, .prose td { border: 1px solid var(--line); padding: .5rem .7rem; text-align: left; vertical-align: top; }
+.prose th { white-space: nowrap; }
 .prose th { background: var(--soft); font-weight: 650; }
 .prose hr { margin: 2.6em 0; border: 0; border-top: 1px solid var(--line); }
 /* Clickable figures open in a full-screen viewer (assets/lightbox.js). */
