@@ -199,13 +199,35 @@
   }
 
   function drawPitch(g) {
-    // apron between the touchline and the boards
-    wpoly(g, [[-1.0, -1.0], [PW + 1.0, -1.0], [PW + 1.0, PH + 1.0], [-1.0, PH + 1.0]], '#1b4a2d');
-    for (let i = 0; i < 10; i += 1) {
-      const x0 = (i * PW) / 10;
-      const x1 = x0 + PW / 10;
-      wpoly(g, [[x0, 0], [x1, 0], [x1, PH], [x0, PH]], i % 2 ? C.pitch1 : C.pitch0);
+    // run-off strip, then the cut surface
+    wpoly(g, [[-1.1, -1.1], [PW + 1.1, -1.1], [PW + 1.1, PH + 1.1], [-1.1, PH + 1.1]], '#1b4a2d');
+    for (let i = 0; i < 12; i += 1) {
+      const x0 = (i * PW) / 12;
+      const x1 = x0 + PW / 12;
+      wpoly(g, [[x0, 0], [x1, 0], [x1, PH], [x0, PH]], i % 2 ? '#2c7d45' : '#2f8649');
     }
+    // a second, crossed set of bands: the checker every modern ground keeps
+    for (let i = 0; i < 6; i += 1) {
+      const y0 = (i * PH) / 6;
+      const y1 = y0 + PH / 6;
+      wpoly(g, [[0, y0], [PW, y0], [PW, y1], [0, y1]], i % 2 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.045)');
+    }
+    // cut grass: a deterministic sprinkle so the surface is not a flat fill
+    for (let i = 0; i < 900; i += 1) {
+      const x = rand() * PW;
+      const y = rand() * PH;
+      const gx = Math.round(px(x, y));
+      const gy = Math.round(py(x, y));
+      g.fillStyle = rand() < 0.5 ? 'rgba(0,0,0,.07)' : 'rgba(255,255,255,.05)';
+      g.fillRect(gx, gy, 1, 1);
+    }
+    // faint touchline shadow inside the paint
+    g.strokeStyle = 'rgba(0,0,0,.12)';
+    g.lineWidth = 2;
+    wline(g, [0.6, 0.6], [PW - 0.6, 0.6]);
+    wline(g, [0.6, PH - 0.6], [PW - 0.6, PH - 0.6]);
+    wline(g, [0.6, 0.6], [0.6, PH - 0.6]);
+    wline(g, [PW - 0.6, 0.6], [PW - 0.6, PH - 0.6]);
     g.strokeStyle = C.line;
     g.lineWidth = 1;
     wline(g, [0, 0], [PW, 0]);
@@ -223,6 +245,33 @@
       wline(g, [bx, 10.6], [bx + dir * 2.6, 10.6]);
       wline(g, [bx + dir * 2.6, 10.6], [bx + dir * 2.6, 15.4]);
       wline(g, [bx + dir * 2.6, 15.4], [bx, 15.4]);
+      // penalty spot and the D outside the box
+      const spot = bx + dir * 4.6;
+      g.fillRect(Math.round(px(spot, PH / 2)) - 1, Math.round(py(spot, PH / 2)) - 1, 2, 2);
+      g.beginPath();
+      for (let i = 0; i <= 24; i += 1) {
+        const a = (i / 24) * Math.PI * 2;
+        const x = spot + Math.cos(a) * 3.4;
+        const y = PH / 2 + Math.sin(a) * 3.4;
+        if (Math.abs(x - bx) < 5.9) continue;
+        const gx = px(x, y);
+        const gy = py(x, y);
+        if (i === 0) g.moveTo(gx, gy); else g.lineTo(gx, gy);
+      }
+      g.stroke();
+      // corner arcs
+      for (const cy of [0, PH]) {
+        g.beginPath();
+        for (let i = 0; i <= 8; i += 1) {
+          const a = (i / 8) * (Math.PI / 2);
+          const x = bx + dir * Math.cos(a) * 0.9;
+          const y = cy + (cy === 0 ? 1 : -1) * Math.sin(a) * 0.9;
+          const gx = px(x, y);
+          const gy = py(x, y);
+          if (i === 0) g.moveTo(gx, gy); else g.lineTo(gx, gy);
+        }
+        g.stroke();
+      }
     }
     drawGoal(g, 0, -1);
     drawGoal(g, PW, 1);
@@ -242,18 +291,32 @@
     const y1 = 15;
     const h = 2.2;
     const back = x + dir * 1.5;   // net hangs behind the goal line
-    g.strokeStyle = 'rgba(228,236,222,.3)';
+    g.strokeStyle = 'rgba(228,236,222,.26)';
     g.lineWidth = 1;
-    for (let i = 0; i <= 5; i += 1) {
-      const y = y0 + ((y1 - y0) * i) / 5;
-      wline(g, [back, y], [x, y], h * 0.2);
-      wline(g, [back, y], [x, y], h * 0.7);
+    for (let i = 0; i <= 9; i += 1) {
+      const y = y0 + ((y1 - y0) * i) / 9;
+      wline(g, [back, y], [x, y], h * 0.16);
+      wline(g, [back, y], [x, y], h * 0.62);
+      wline(g, [back, y], [x, y], h * 0.95);
     }
-    for (let i = 0; i <= 7; i += 1) {
-      const z = (h * i) / 7;
-      wline(g, [back, y0], [back, y1], z * 0.95);
-      wline(g, [x, y0], [x, y1], z * 0.55);
+    for (let i = 0; i <= 10; i += 1) {
+      const z = (h * i) / 10;
+      wline(g, [back, y0], [back, y1], z * 0.98);
+      wline(g, [x, y0], [x, y1], z * 0.6);
     }
+    // stanchions at the back of the net
+    g.strokeStyle = 'rgba(240,246,236,.5)';
+    wline(g, [back, y0], [back, y0], 0);
+    g.beginPath();
+    g.moveTo(px(back, y0), py(back, y0));
+    g.lineTo(px(back, y0), py(back, y0, h * 0.98));
+    g.moveTo(px(back, y1), py(back, y1));
+    g.lineTo(px(back, y1), py(back, y1, h * 0.98));
+    g.moveTo(px(back, y0), py(back, y0, h * 0.98));
+    g.lineTo(px(x, y0), py(x, y0, h));
+    g.moveTo(px(back, y1), py(back, y1, h * 0.98));
+    g.lineTo(px(x, y1), py(x, y1, h));
+    g.stroke();
     g.strokeStyle = 'rgba(250,252,244,.95)';
     g.lineWidth = 2;
     g.beginPath();
@@ -292,13 +355,23 @@
     g.fillStyle = fog;
     g.fillRect(0, 0, CW, py(PW / 2, 0));
     drawPitch(g);
-    // floodlight pool
-    const pool = g.createRadialGradient(CW / 2, py(PW / 2, PH / 2), 20, CW / 2, py(PW / 2, PH / 2), 250);
-    pool.addColorStop(0, 'rgba(255,246,214,.11)');
-    pool.addColorStop(0.55, 'rgba(255,246,214,.04)');
-    pool.addColorStop(1, 'rgba(255,246,214,0)');
-    g.fillStyle = pool;
-    g.fillRect(0, 0, CW, CH);
+    // four floodlight pools, one per corner of the ground
+    for (const [wx, wy] of [[-4, 4], [PW + 4, 4], [4, PH + 4], [PW - 4, PH + 4]]) {
+      const cx = px(wx, wy);
+      const cy = py(wx, wy);
+      const pool = g.createRadialGradient(cx, cy, 12, cx, cy, 210);
+      pool.addColorStop(0, 'rgba(255,247,219,.10)');
+      pool.addColorStop(0.5, 'rgba(255,247,219,.045)');
+      pool.addColorStop(1, 'rgba(255,247,219,0)');
+      g.fillStyle = pool;
+      g.fillRect(cx - 210, cy - 210, 420, 420);
+    }
+    // cool falloff towards the back of the ground
+    const depth = g.createLinearGradient(0, 0, 0, py(PW / 2, PH / 2));
+    depth.addColorStop(0, 'rgba(6,10,18,.34)');
+    depth.addColorStop(1, 'rgba(6,10,18,0)');
+    g.fillStyle = depth;
+    g.fillRect(0, 0, CW, py(PW / 2, PH / 2));
     boards(g, ['south', 'east'], 1.7, 0.95);
     // a low front row closes the bowl at the bottom of the frame
     stand(g, 'y', 1, -22, PW + 22, 2);
@@ -877,6 +950,92 @@
     }
   }
 
+  // ---------- stadium scoreboard ----------
+  const GLYPHS = {
+    0: ['111', '101', '101', '101', '111'],
+    1: ['010', '110', '010', '010', '111'],
+    2: ['111', '001', '111', '100', '111'],
+    3: ['111', '001', '111', '001', '111'],
+    4: ['101', '101', '111', '001', '001'],
+    5: ['111', '100', '111', '001', '111'],
+    6: ['111', '100', '111', '101', '111'],
+    7: ['111', '001', '010', '010', '010'],
+    8: ['111', '101', '111', '101', '111'],
+    9: ['111', '101', '111', '001', '111'],
+    ':': ['000', '010', '000', '010', '000'],
+    F: ['111', '100', '111', '100', '100'],
+    T: ['111', '010', '010', '010', '010'],
+    '-': ['000', '000', '111', '000', '000'],
+  };
+  function drawDigits(g, text, x, y, scale, color) {
+    g.fillStyle = color;
+    let cursor = x;
+    for (const ch of text) {
+      const glyph = GLYPHS[ch];
+      if (glyph) {
+        for (let r = 0; r < 5; r += 1) {
+          for (let c = 0; c < 3; c += 1) {
+            if (glyph[r][c] === '1') g.fillRect(cursor + c * scale, y + r * scale, scale, scale);
+          }
+        }
+      }
+      cursor += 4 * scale;
+    }
+  }
+
+  function drawScoreboard(g) {
+    const bw = 96;
+    const bh = 38;
+    const cx = Math.round(px(12, -9));
+    const cy = Math.round(py(12, -9, 2.8));
+    const x = cx - bw / 2;
+    const y = cy - bh / 2;
+    const final = state.phase === 'celebrate';
+    // screen spill
+    const spill = g.createRadialGradient(cx, y + bh / 2, 6, cx, y + bh / 2, bw * 0.95);
+    spill.addColorStop(0, 'rgba(150,190,230,.13)');
+    spill.addColorStop(1, 'rgba(150,190,230,0)');
+    g.fillStyle = spill;
+    g.fillRect(cx - bw, y - bh, bw * 2, bh * 3);
+    // suspension
+    g.fillStyle = '#0a0e14';
+    g.fillRect(x + 14, y + bh, 2, 20);
+    g.fillRect(x + bw - 16, y + bh, 2, 20);
+    // housing
+    g.fillStyle = '#060a0f';
+    g.fillRect(x - 4, y - 4, bw + 8, bh + 8);
+    g.fillStyle = final ? '#3a3418' : '#232c38';
+    g.fillRect(x - 3, y - 3, bw + 6, 2);
+    g.fillRect(x - 3, y + bh + 1, bw + 6, 2);
+    g.fillRect(x - 3, y - 3, 2, bh + 6);
+    g.fillRect(x + bw + 1, y - 3, 2, bh + 6);
+    // screen
+    g.fillStyle = '#0b1219';
+    g.fillRect(x, y, bw, bh);
+    g.fillStyle = final ? C.gold : 'rgba(201,164,92,.55)';
+    g.fillRect(x, y - 1, bw, 1);
+    g.fillStyle = 'rgba(120,160,200,.06)';
+    g.fillRect(x, y, bw, 1);
+    // team blocks
+    g.fillStyle = C.blue;
+    g.fillRect(x + 8, y + 8, 9, 9);
+    g.fillStyle = C.red;
+    g.fillRect(x + bw - 17, y + 8, 9, 9);
+    // score
+    const left = String(state.score.blue);
+    const right = String(state.score.red);
+    drawDigits(g, left, x + 32, y + 8, 3, '#f6f1de');
+    drawDigits(g, ':', x + 46, y + 8, 3, 'rgba(246,241,222,.45)');
+    drawDigits(g, right, x + 54, y + 8, 3, '#f6f1de');
+    // clock line
+    if (final) {
+      drawDigits(g, 'F-T', x + 40, y + 27, 1, C.gold);
+    } else {
+      const secs = Math.min(MATCH, Math.floor(state.t));
+      drawDigits(g, `0:${String(secs).padStart(2, '0')}`, x + 36, y + 27, 1, 'rgba(233,200,106,.9)');
+    }
+  }
+
   function drawConfetti(g) {
     for (const c of state.confetti) {
       g.save();
@@ -921,6 +1080,8 @@
       ctx.fillStyle = `rgba(255,246,220,${state.goalFlash * 0.15})`;
       ctx.fillRect(0, 0, CW, CH);
     }
+    // the jumbotron hangs over the ground, so it never gets occluded
+    drawScoreboard(ctx);
   }
 
   // ---------- HUD ----------
