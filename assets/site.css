@@ -48,6 +48,45 @@ button { font: inherit; }
 .site-nav a:hover, .site-nav a[aria-current='page'] { color: var(--ink); background: var(--soft); }
 .site-nav a[aria-current='page'] { text-decoration: underline; text-underline-offset: .3em; }
 .header-actions { display: flex; grid-column: 3; justify-self: end; gap: .45rem; }
+.site-brand { grid-column: 1; justify-self: start; display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); font-family: var(--display); font-size: 1.3rem; letter-spacing: .04em; }
+.site-brand:hover { color: var(--accent); }
+.brand-word { display: inline-flex; align-items: baseline; }
+.brand-char { display: inline-block; width: 1.05em; overflow: hidden; text-align: center; line-height: 1.35; }
+.brand-char[data-drop] { margin-left: .04em; }
+.brand-lead { transform-origin: left center; }
+@keyframes brand-fold { from { width: 1.05em; margin-left: .04em; opacity: 1; } to { width: 0; margin-left: 0; opacity: 0; } }
+/* Masthead wordmark keeps its first two characters; the rest retract right to left. */
+@supports (animation-timeline: scroll()) {
+  .brand-char[data-drop] { animation: brand-fold linear both; animation-timeline: scroll(root block); }
+  .brand-char[data-drop]:nth-child(4) { animation-range: 10px 100px; }
+  .brand-char[data-drop]:nth-child(3) { animation-range: 50px 150px; }
+}
+/* Homepage hero: the stadium photograph pushes in as the page leaves the top. */
+@keyframes hero-push { from { transform: scale(1.02) translateY(0); } to { transform: scale(1.1) translateY(-1.5%); } }
+@supports (animation-timeline: scroll()) {
+  .hero-photo img { animation: hero-push linear both; animation-timeline: scroll(root block); animation-range: 0 560px; }
+}
+/* The two key words of the thesis get underlined as the reader leaves the hero. */
+.hero-keyword { position: relative; }
+.hero-keyword::after { position: absolute; right: 0; bottom: -.1em; left: 0; height: 2px; content: ''; background: #efcf78; transform: scaleX(0); transform-origin: left center; }
+@keyframes keyword-ink { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@supports (animation-timeline: scroll()) {
+  .hero-keyword::after { animation: keyword-ink linear both; animation-timeline: scroll(root block); animation-range: 0 200px; }
+}
+/* Article: hairline progress rule under the masthead. */
+.read-progress { position: fixed; z-index: 9; inset: 0 0 auto; height: 2px; background: var(--accent); transform: scaleX(0); transform-origin: 0 50%; }
+@keyframes read-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@supports (animation-timeline: scroll()) {
+  .read-progress { animation: read-progress linear both; animation-timeline: scroll(root block); }
+}
+/* List entries settle into place as they enter the viewport. */
+@keyframes entry-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@supports (animation-timeline: view()) {
+  .entry { animation: entry-in linear both; animation-timeline: view(); animation-range: entry 0% entry 32%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-char[data-drop], .hero-photo img, .read-progress, .hero-keyword::after, .entry { animation: none; }
+}
 .icon-button { display: grid; place-items: center; width: 44px; height: 44px; background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
 .icon-button:hover { background: var(--soft); }
 .nav-toggle { display: none; }

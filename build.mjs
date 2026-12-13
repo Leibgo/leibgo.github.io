@@ -17,6 +17,11 @@ const topics = {
 const nav = [['首页', 'home'], ['生活记录', 'life'], ['技术笔记', 'tech'], ['归档', 'archive'], ['关于我', 'about']];
 const escape = text => String(text).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 const formatDate = date => `${date.slice(0, 4)} 年 ${Number(date.slice(5, 7))} 月 ${Number(date.slice(8, 10))} 日`;
+// Masthead wordmark: the first character survives, the rest fold away on scroll.
+// Keep the first two characters as the short mark, the rest retract on scroll.
+const brandChars = [...site.title].map((char, index) =>
+  `<span class="brand-char${index === 0 ? ' brand-lead' : ''}"${index < 2 ? '' : ' data-drop'}>${escape(char)}</span>`
+).join('');
 const readingMinutes = markdown => {
   const text = markdown
     .replace(/```[\s\S]*?```/g, ' ')
@@ -109,7 +114,7 @@ for (const filename of await readdir('content')) {
 }
 articles.sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
 
-function page({title, description = site.description, current, root, body, lightbox = false}) {
+function page({title, description = site.description, current, root, body, lightbox = false, progress = false}) {
   const documentTitle = title ? `${title} · ${site.title}` : site.title;
   return `<!doctype html>
 <html lang="zh-CN">
@@ -124,10 +129,12 @@ function page({title, description = site.description, current, root, body, light
   <script src="${root}assets/lightbox.js?v=${lightboxVersion}" defer></script>` : ''}${current === 'about' && site.timeline.length ? `
   <script src="${root}assets/timeline.js?v=${timelineVersion}" defer></script>` : ''}
 </head>
-<body>
+<body>${progress ? `
+  <div class="read-progress" aria-hidden="true"></div>` : ''}
   <a class="skip" href="#main">跳到正文</a>
   <header class="site-header">
     <div class="shell header-inner">
+      <a class="site-brand" href="${root}" aria-label="${escape(site.title)} 首页"><span class="brand-word" aria-hidden="true">${brandChars}</span></a>
       <nav class="site-nav" id="site-nav" aria-label="主导航">${nav.map(([label, path]) => {
         const href = path === 'home' ? root : `${root}${path}/`;
         const active = current === path ? ' aria-current="page"' : '';
@@ -238,7 +245,7 @@ for (const post of articles) {
     ? `<figure class="post-cover"><a class="zoom" href="../../assets/${escape(post.cover)}" aria-label="查看大图"><img src="../../assets/${escape(post.cover)}" alt="${escape(post.title)}"></a></figure>`
     : '';
   const body = `<article class="post"><a class="back" href="../../${post.category}/">← ${category}</a><header class="post-head"><p class="post-kicker">${kicker}</p><h1>${escape(post.title)}</h1><p class="post-deck">${escape(post.summary)}</p>${post.example ? '<p class="example">这是一篇用于展示网站的示例文章。</p>' : ''}</header>${cover}<div class="prose">${post.body}</div></article>`;
-  pages.set(`posts/${post.slug}/index.html`, page({title:post.title, description:post.summary, root:'../../', body, lightbox:true}));
+  pages.set(`posts/${post.slug}/index.html`, page({title:post.title, description:post.summary, root:'../../', body, lightbox:true, progress:true}));
 }
 
 // Regenerate article routes so removed posts disappear on the next deploy.
