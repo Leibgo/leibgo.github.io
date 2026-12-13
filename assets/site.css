@@ -93,7 +93,8 @@ button { font: inherit; }
 .icon-button { display: grid; place-items: center; width: 44px; height: 44px; background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
 .icon-button:hover { background: var(--soft); }
 .nav-toggle { display: none; }
-.hero { display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(0, 1fr); border: 1px solid var(--line); border-radius: 1rem; overflow: hidden; margin-block: 0 1.4rem; }
+.hero { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(0, 1fr); border: 1px solid var(--line); border-radius: 1rem; overflow: hidden; background: #151514; margin-block: 0 1.4rem; }
+.hero::before { position: absolute; z-index: -1; inset: 0; content: ''; background: linear-gradient(100deg, #151514 22%, #151514dc 38%, #15151494 56%, #1515143c 76%, #15151428 100%); pointer-events: none; }
 .hero-block { display: flow-root; margin-top: clamp(1.5rem, 4vw, 3.3rem); }
 /* On desktop the hero block (card + life axis) holds still while the thesis folds. */
 .hero-stage { display: flow-root; }
@@ -162,10 +163,9 @@ button { font: inherit; }
   .axis-past { animation: axis-fill linear both; animation-timeline: scroll(root block); animation-range: 40px 280px; }
 }
 @media (min-width: 900px) { .hero-axis { display: block; } }
-.hero-feature { position: relative; isolation: isolate; display: grid; align-items: end; min-height: 440px; padding: clamp(1.6rem, 4vw, 3.6rem); background: #151514; color: #fffdf3; }
+.hero-feature { position: relative; display: grid; align-items: end; min-height: 440px; padding: clamp(1.6rem, 4vw, 3.6rem); color: #fffdf3; }
 .hero-photo { position: absolute; z-index: -2; inset: 0; margin: 0; }
-.hero-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 30% center; }
-.hero-feature::after { position: absolute; z-index: -1; inset: 0; content: ''; background: linear-gradient(112deg, #151514 28%, #151514c7 28.5%, #15151400 52%); pointer-events: none; }
+.hero-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 46% center; filter: brightness(1.12) contrast(1.04) saturate(1.08); }
 .hero-copy { position: relative; }
 .hero h1, .page-heading h1, .section-head h2, .entry-title, .hero-index h2 { font-family: var(--display); }
 .hero h1 { margin: 0 0 1.1rem; font-size: clamp(1.5rem, 3.4vw, 3.1rem); line-height: 1.22; letter-spacing: -.025em; }
@@ -185,7 +185,18 @@ button { font: inherit; }
 .hero-links a:hover { background: #f2d58b; border-color: #f2d58b; color: #191815; }
 .hero-links a:focus-visible { outline-color: #f2d58b; }
 .primary { background: #fffdf3; color: #191815; }
-.hero-index { padding: clamp(1.35rem, 3vw, 2.3rem); background: var(--panel); }
+.hero-index { display: grid; align-content: center; align-self: stretch; margin: 1rem; padding: clamp(1.35rem, 3vw, 2.2rem); border: 1px solid rgb(255 255 255 / .16); border-radius: .85rem; background: rgb(255 253 243 / .09); box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), inset 0 0 60px rgb(255 253 243 / .05), 0 0 0 1px rgb(255 255 255 / .06), 0 34px 64px -34px rgb(0 0 0 / .75), 0 12px 28px -20px rgb(0 0 0 / .55); backdrop-filter: blur(26px) saturate(1.2); color: #fffdf3; }
+.hero-index h2 { color: #fffdf3; }
+.hero-index .index-list { border-left-color: rgb(255 255 255 / .16); }
+.hero-index .index-list li::before { border-color: rgb(255 255 255 / .45); background: transparent; }
+.hero-index .index-list li:first-child::before { background: #fffdf3; }
+.hero-index .index-link strong { color: #fffdf3; }
+.hero-index .index-link span { color: #d6d0c0; }
+.hero-index .index-link b { color: #efcf78; }
+.hero-index .index-link:hover, .hero-index .index-link:focus-visible { background: rgb(255 255 255 / .08); color: #fffdf3; }
+.hero-index .index-link:hover span { color: #ded9c9; }
+.hero-index .category.tech { background: #efcf78; color: #191815; }
+.hero-index .category.tech:hover { color: #191815; background: #f6df9b; }
 .hero-index h2 { margin: 0 0 1.15rem; font-size: 1.45rem; }
 .index-list { margin: 0; padding: 0 0 0 1rem; list-style: none; border-left: 1px solid var(--line); }
 .index-list li { position: relative; margin-bottom: .65rem; }

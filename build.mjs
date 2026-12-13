@@ -245,13 +245,13 @@ const axis = `<div class="hero-axis" role="img" style="--now: ${nowPct}%; --now-
     <div class="axis-rider">${bike}</div>
   </div>`;
 const home = `<section class="hero-stage"><div class="hero-block"><div class="hero" aria-label="网站简介与栏目" role="region">
+  <figure class="hero-photo"><img src="assets/stadium-panorama.jpg" width="2000" height="923" alt="" fetchpriority="high"></figure>
   <div class="hero-feature">
     <div class="hero-copy">
       <h1 class="hero-title"><span class="hero-sentence">${heroSentence(site.description)}</span></h1>
       <p class="hero-profile">Backend Engineer<br>Learning AI &amp; Agent<br>ShenHua &amp; Family</p>
       <div class="hero-links"><a class="primary" href="archive/">浏览文章 <span aria-hidden="true">↗</span></a><a class="hero-secondary" href="about/">关于我 <span aria-hidden="true">→</span></a></div>
     </div>
-    <figure class="hero-photo"><img src="assets/stadium-panorama.jpg" width="2000" height="923" alt="" fetchpriority="high"></figure>
   </div>
   <aside class="hero-index" aria-labelledby="index-title">
     <h2 id="index-title">栏目索引</h2>
