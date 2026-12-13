@@ -212,14 +212,28 @@ const timeline = site.timeline.length ? `<aside class="life-timeline" aria-label
 // Life timeline under the hero: linear years, 1997 -> 2060 so that "now" sits in the first half.
 const axisStart = 1997;
 const axisEnd = 2060;
-const axisEvents = [[2016, '大学'], [2020, '硕士'], [2023, '群核科技'], [2026, '现在']];
+const axisEvents = [
+  [1997, '出生', '宁波奉化'],
+  [2004, '小学', '锦溪小学'],
+  [2010, '中学', '锦屏中学'],
+  [2013, '高中', '奉化高级中学'],
+  [2016, '大学', '中国计量大学现代科技学院'],
+  [2020, '研究生', '杭州电子科技大学'],
+  [2023, '工作', '群核科技'],
+  [2026, '现在', ''],
+];
 const axisPct = year => ((year - axisStart) / (axisEnd - axisStart) * 100).toFixed(2);
+const nowPct = axisPct(2026);
+const nowRatio = ((2026 - axisStart) / (axisEnd - axisStart)).toFixed(4);
 const bike = `<svg class="axis-bike" viewBox="0 0 48 34" width="48" height="34" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="27" r="6"/><circle cx="38" cy="27" r="6"/><path d="M10 27 L24 27 M19 15 L24 27 M24 27 L32 15 M19 15 L32 15 M32 15 L38 27 M32 15 L35 11 M17.5 14 L21.5 14"/><circle cx="25.4" cy="4.6" r="2.3"/><path d="M24.9 6.8 C23.2 9.2 21.2 12 19.7 14 M23.8 8.4 L33.6 11.4 M19.7 14 L22.6 19.2 L23.6 24.4 M19.7 14 L20.6 19.6 L21.8 24.2"/></svg>`;
-const axis = `<div class="hero-axis" role="img" aria-label="人生时间轴：1997 年起，2016 年大学，2020 年硕士，2023 年群核科技，2026 年是现在，横轴延伸到 2060 年">
+const axisNodes = axisEvents.map(([year, label, detail], index) =>
+  `<div class="axis-node${label === '现在' ? ' is-now' : ''}${index === 0 ? ' is-first' : ''}" style="--at: ${axisPct(year)}%"${detail ? ` aria-label="${year} ${label} ${detail}"` : ''}>${detail ? `<span class="axis-tip">${detail}</span>` : ''}<i class="axis-dot"></i><span class="axis-label">${label}</span><b class="axis-year">${year}</b></div>`
+).join('');
+const axisSummary = axisEvents.map(([year, label, detail]) => `${year} 年${label}${detail ? ` ${detail}` : ''}`).join('，');
+const axis = `<div class="hero-axis" role="img" style="--now: ${nowPct}%; --now-ratio: ${nowRatio}" aria-label="人生时间轴：${axisSummary}；横轴向右延续">
     <div class="axis-track"><i class="axis-past"></i></div>
-    <div class="axis-mark axis-start"><b>${axisStart}</b></div>
-    ${axisEvents.map(([year, label]) => `<div class="axis-node${label === '现在' ? ' is-now' : ''}" style="--at: ${axisPct(year)}%"><span class="axis-label">${label}</span><i class="axis-dot"></i><b class="axis-year">${year}</b></div>`).join('')}
-    <div class="axis-mark axis-end"><b>${axisEnd}</b></div>
+    ${axisNodes}
+    <div class="axis-tail"><b>continue...</b></div>
     <div class="axis-rider">${bike}</div>
   </div>`;
 const home = `<section class="hero-stage"><div class="hero-block"><div class="hero" aria-label="网站简介与栏目" role="region">

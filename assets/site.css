@@ -105,24 +105,25 @@ button { font: inherit; }
 
 /* Life axis: 1997 -> 2060, "now" deliberately in the first half. */
 .hero-axis { position: relative; display: none; height: 7rem; }
-.axis-track { position: absolute; top: 4.25rem; right: 0; left: 0; height: 1px; background: var(--line); }
+.axis-track { position: absolute; top: 4.25rem; right: 0; left: 0; height: 1px; background: var(--line); -webkit-mask-image: linear-gradient(to right, #000 58%, rgb(0 0 0 / .12)); mask-image: linear-gradient(to right, #000 58%, rgb(0 0 0 / .12)); }
 .axis-past { position: absolute; inset: 0; background: var(--accent); transform: scaleX(0); transform-origin: left center; }
-.axis-mark { position: absolute; top: 4.25rem; }
-.axis-mark b { position: absolute; top: .65rem; color: var(--muted); font-size: .7rem; font-weight: 400; font-variant-numeric: tabular-nums; }
-.axis-start { left: 0; }
-.axis-start b { left: 0; }
-.axis-end { right: 0; }
-.axis-end b { right: 0; }
 .axis-node { position: absolute; top: 4.25rem; left: var(--at); }
 .axis-dot { position: absolute; top: -2.5px; left: -2.5px; width: 5px; height: 5px; border: 1px solid var(--ink); border-radius: 50%; background: var(--bg); }
-.axis-label { position: absolute; bottom: 2.5rem; left: 50%; color: var(--ink); font-size: .76rem; white-space: nowrap; transform: translateX(-50%); }
-.axis-year { position: absolute; top: .75rem; left: 50%; color: var(--muted); font-size: .7rem; font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; transform: translateX(-50%); }
+.axis-label { position: absolute; top: .6rem; left: 50%; color: var(--ink); font-size: .76rem; white-space: nowrap; transform: translateX(-50%); }
+.axis-year { position: absolute; top: 1.85rem; left: 50%; color: var(--muted); font-size: .7rem; font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; transform: translateX(-50%); }
+.axis-node.is-first .axis-label, .axis-node.is-first .axis-year { left: 0; transform: none; }
 .axis-node.is-now .axis-dot { border-color: var(--accent); background: var(--accent); }
 .axis-node.is-now .axis-label, .axis-node.is-now .axis-year { color: var(--accent); font-weight: 700; }
+.axis-tip { position: absolute; bottom: 2.5rem; left: 50%; padding: .26rem .5rem; border: 1px solid var(--line); border-radius: .3rem; background: var(--panel); color: var(--ink); font-size: .72rem; white-space: nowrap; box-shadow: 0 10px 24px -18px rgb(0 0 0 / 55%); opacity: 0; transform: translate(-50%, .25rem); transition: opacity .15s ease, transform .15s ease; pointer-events: none; }
+.axis-node:hover .axis-tip, .axis-node:focus-within .axis-tip { opacity: 1; transform: translate(-50%, 0); }
+.axis-node.is-first .axis-tip { left: 0; transform: translate(0, .25rem); }
+.axis-node.is-first:hover .axis-tip { transform: translate(0, 0); }
+.axis-tail { position: absolute; top: 4.25rem; right: 0; }
+.axis-tail b { position: absolute; top: 1.85rem; right: 0; color: var(--muted); font-size: .7rem; font-weight: 400; letter-spacing: .04em; }
 .axis-rider { position: absolute; top: 4.25rem; left: 0; color: var(--ink); transform: translateY(-100%); }
 .axis-bike { display: block; }
-@keyframes axis-ride { from { left: 0; } to { left: calc(100% - 48px); } }
-@keyframes axis-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes axis-ride { from { left: 0; } to { left: calc(var(--now) - 24px); } }
+@keyframes axis-fill { from { transform: scaleX(0); } to { transform: scaleX(var(--now-ratio)); } }
 @supports (animation-timeline: scroll()) {
   .axis-rider { animation: axis-ride linear both; animation-timeline: scroll(root block); animation-range: 40px 280px; }
   .axis-past { animation: axis-fill linear both; animation-timeline: scroll(root block); animation-range: 40px 280px; }
