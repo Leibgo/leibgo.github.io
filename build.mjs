@@ -253,29 +253,37 @@ const axis = `<div class="hero-axis" role="img" style="--now: ${nowPct}%; --now-
     <div class="axis-rider">${bike}</div>
   </div>`;
 
-const match = `<section class="match" aria-labelledby="match-title"><div class="section-head"><h2 id="match-title">比赛日</h2><p class="match-note">蓝队 vs 红队 · 五人制 · 三十秒一场</p></div>
-  <figure class="match-stage" data-pitch-stage>
-    <canvas data-pitch width="560" height="315" role="img" aria-label="像素风夜间足球场：蓝队与红队五人制比赛，第三十分钟蓝队以二比一获胜并捧起奖杯"></canvas>
-    <figcaption class="match-hud">
-      <p class="match-teams"><span class="team is-blue"><i aria-hidden="true"></i>蓝队</span><b data-score-blue>0</b><em>:</em><b data-score-red>0</b><span class="team is-red">红队<i aria-hidden="true"></i></span></p>
-      <p class="match-meta"><span data-pitch-clock>00:00</span><span class="match-state" data-pitch-state>LIVE</span></p>
-    </figcaption>
-  </figure>
-</section>`;
-
-const home = `<section class="hero-stage"><div class="hero-block"><div class="hero" aria-label="网站简介与栏目" role="region">
-  <figure class="hero-photo"><img src="assets/stadium-panorama.jpg" width="2000" height="923" alt="" fetchpriority="high"></figure>
-  <div class="hero-feature">
-    <div class="hero-copy">
-      <h1 class="hero-title"><span class="hero-sentence">${heroSentence(site.description)}</span></h1>
-      <p class="hero-profile">Backend Engineer<br>Learning AI &amp; Agent<br>ShenHua &amp; Family</p>
+const pitchSlide = `<div class="hero-slide hero-slide--pitch" role="group" aria-label="彩蛋：像素足球赛">
+    <div class="pitch-stack" data-pitch-stage>
+      <canvas class="pitch-bg" data-pitch-bg width="720" height="310" aria-hidden="true"></canvas>
+      <canvas class="pitch-actors" data-pitch width="720" height="310" role="img" aria-label="像素风夜间足球场：蓝队与红队五人制比赛，十五秒一场，蓝队二比一获胜后捧起奖杯"></canvas>
     </div>
+    <div class="pitch-hud">
+      <p class="pitch-score"><span class="team is-blue"><i aria-hidden="true"></i>蓝队</span><b data-score-blue>0</b><em>:</em><b data-score-red>0</b><span class="team is-red">红队<i aria-hidden="true"></i></span></p>
+      <p class="pitch-meta"><span data-pitch-clock>00:00</span><span class="pitch-state" data-pitch-state>LIVE</span></p>
+    </div>
+  </div>`;
+
+const home = `<section class="hero-stage"><div class="hero-block"><div class="hero" aria-label="网站简介与彩蛋球场" role="region">
+  <div class="hero-track">
+    <div class="hero-slide hero-slide--poster">
+      <figure class="hero-photo"><img src="assets/stadium-panorama.jpg" width="2000" height="923" alt="" fetchpriority="high"></figure>
+      <div class="hero-feature">
+        <div class="hero-copy">
+          <h1 class="hero-title"><span class="hero-sentence">${heroSentence(site.description)}</span></h1>
+          <p class="hero-profile">Backend Engineer<br>Learning AI &amp; Agent<br>ShenHua &amp; Family</p>
+        </div>
+      </div>
+      <p class="hero-hint"><span>继续下滑</span><span class="hero-hint-key">翻到球场</span><i aria-hidden="true">→</i></p>
+    </div>
+    ${pitchSlide}
   </div>
+  <div class="hero-dots" aria-hidden="true"><i></i><i></i></div>
 </div>
     ${axis}</div>
   <div class="hero-tail" aria-hidden="true"></div>
 </section>
-${match}<section class="recent" aria-labelledby="recent-title"><div class="section-head"><h2 id="recent-title">最近文章</h2><a href="archive/">查看归档 <span aria-hidden="true">↗</span></a></div>${articleList(articles.slice(0, 6), './')}</section>`;
+<section class="recent" aria-labelledby="recent-title"><div class="section-head"><h2 id="recent-title">最近文章</h2><a href="archive/">查看归档 <span aria-hidden="true">↗</span></a></div>${articleList(articles.slice(0, 6), './')}</section>`;
 
 const pages = new Map([['index.html', page({current:'home', root:'./', body:home, pitch:true})]]);
 for (const [key, {label, description}] of Object.entries(categories)) {

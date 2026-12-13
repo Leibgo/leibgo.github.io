@@ -97,10 +97,17 @@ button { font: inherit; }
 /* On desktop the hero block (card + life axis) holds still while the thesis folds. */
 .hero-stage { display: flow-root; }
 .hero-tail { height: 0; }
-@media (min-width: 900px) {
-  .hero-stage:has(.fold-ready) .hero-tail { height: 260px; }
-  .hero-stage:has(.fold-ready) .hero-block { position: sticky; top: 84px; }
+/* The stage pins long enough for the whole pan, at every width. */
+.hero-stage:has(.fold-ready) .hero-tail { height: calc(240px + 52vh); }
+.hero-stage:has(.fold-ready) .hero-block { position: sticky; top: 84px; }
+@supports (animation-timeline: scroll()) {
+  .hero-track { animation: hero-pan cubic-bezier(.25,.7,.2,1) both; animation-timeline: scroll(root block); animation-range: 180px calc(180px + 56vh); }
+  .pitch-bg { animation: pitch-push linear both; animation-timeline: scroll(root block); animation-range: 180px calc(180px + 56vh); }
+  .pitch-actors { animation: pitch-drift linear both; animation-timeline: scroll(root block); animation-range: 180px calc(180px + 56vh); }
 }
+@keyframes hero-pan { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes pitch-push { from { transform: scale(1.07); } to { transform: scale(1); } }
+@keyframes pitch-drift { from { transform: translateX(3.2%); } to { transform: translateX(0); } }
 
 /* Life axis: a frosted glass rail with spheres, a passing data stream and hover cards. */
 .hero-axis { position: relative; display: none; height: 8.75rem; }
@@ -166,7 +173,40 @@ button { font: inherit; }
   .axis-past { animation: axis-fill linear both; animation-timeline: scroll(root block); animation-range: 40px 280px; }
 }
 @media (min-width: 900px) { .hero-axis { display: block; } }
-.hero-feature { position: relative; display: grid; align-items: center; min-height: clamp(430px, 37vw, 500px); padding: clamp(1.9rem, 4.2vw, 3.9rem); color: #fffdf3; }
+/* The poster and the hidden pitch are two cards on one horizontal track. */
+.hero-track { display: flex; width: 200%; }
+.hero-slide { position: relative; flex: 0 0 50%; min-height: clamp(440px, 38vw, 520px); overflow: hidden; }
+.hero-slide--pitch { background: #05080c; }
+.hero-feature { position: relative; display: grid; align-items: center; min-height: clamp(440px, 38vw, 520px); padding: clamp(1.9rem, 4.2vw, 3.9rem); color: #fffdf3; }
+.pitch-stack { position: absolute; inset: 0; }
+.pitch-stack canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 54%; image-rendering: pixelated; }
+.pitch-bg { transform-origin: 50% 50%; }
+.pitch-hud { position: absolute; inset: .95rem 1.05rem auto; display: flex; align-items: flex-start; justify-content: space-between; gap: .8rem; margin: 0; pointer-events: none; }
+.pitch-score { display: flex; align-items: center; gap: .42rem; margin: 0; padding: .4rem .62rem; border: 1px solid rgb(255 253 243 / .16); border-radius: .5rem; background: rgb(6 8 12 / .6); backdrop-filter: blur(8px); color: #fffdf3; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; letter-spacing: .04em; }
+.pitch-score b { min-width: 1ch; color: #fffdf3; font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pitch-score em { color: rgb(255 253 243 / .45); font-style: normal; }
+.pitch-score .team { display: inline-flex; align-items: center; gap: .3rem; color: rgb(255 253 243 / .7); }
+.pitch-score .team i { width: 6px; height: 6px; border-radius: 50%; }
+.pitch-score .is-blue i { background: #4a7ce8; box-shadow: 0 0 8px 1px rgb(74 124 232 / .7); }
+.pitch-score .is-red i { background: #d8474b; box-shadow: 0 0 8px 1px rgb(216 71 75 / .7); }
+.pitch-score .is-red { flex-direction: row-reverse; }
+.pitch-meta { display: flex; align-items: center; gap: .5rem; margin: 0; padding: .4rem .62rem; border: 1px solid rgb(255 253 243 / .16); border-radius: .5rem; background: rgb(6 8 12 / .6); backdrop-filter: blur(8px); color: rgb(255 253 243 / .75); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
+.pitch-state { color: #e9c86a; }
+.pitch-state.is-final { color: #fffdf3; letter-spacing: .12em; }
+/* Discoverability: a hint that retires after the first nudge, plus two pips. */
+.hero-hint { position: absolute; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; gap: .45rem; margin: 0; padding: 1.1rem; color: rgb(255 253 243 / .78); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; }
+.hero-hint .hero-hint-key { color: #e9c86a; }
+.hero-hint i { font-style: normal; }
+.hero-dots { position: absolute; right: 1.1rem; bottom: 1.1rem; display: flex; gap: .35rem; }
+.hero-dots i { width: 16px; height: 3px; border-radius: 2px; background: rgb(255 253 243 / .6); }
+@supports (animation-timeline: scroll()) {
+  .hero-hint { animation: hint-retire linear both; animation-timeline: scroll(root block); animation-range: 180px 250px; }
+  .hero-dots i:first-child { animation: pip-off linear both; animation-timeline: scroll(root block); animation-range: calc(180px + 56vh * .38) calc(180px + 56vh * .62); }
+  .hero-dots i:last-child { animation: pip-on linear both; animation-timeline: scroll(root block); animation-range: calc(180px + 56vh * .38) calc(180px + 56vh * .62); }
+}
+@keyframes hint-retire { to { opacity: 0; } }
+@keyframes pip-off { to { opacity: .3; } }
+@keyframes pip-on { from { opacity: .3; } to { opacity: 1; } }
 /* Overscan the plate 14% to the right so the head-line column and the striker never share pixels. */
 .hero-photo { position: absolute; z-index: -2; inset: 0 -8% 0 0; margin: 0; }
 .hero-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 46% center; filter: brightness(1.2) contrast(1.06) saturate(1.14); }
@@ -185,28 +225,6 @@ button { font: inherit; }
 .hero-keyword { color: #f8e2a8; text-shadow: 0 1px 2px rgb(0 0 0 / .45), 0 0 26px rgb(236 199 108 / .38); }
 .hero-profile { margin: 0; font: italic 400 clamp(1.1rem, 1.75vw, 1.32rem)/1.62 Newsreader, Georgia, "Times New Roman", serif; -webkit-text-stroke: .28px currentColor; color: #fffdf3; }
 
-/* Match day: an isometric pixel match under the poster. */
-.match { margin-block: clamp(2.4rem, 5vw, 4rem); }
-.match-note { margin: 0; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; }
-.match-stage { position: relative; margin: 0; border: 1px solid var(--line); border-radius: 1rem; background: #080a10; overflow: hidden; }
-.match-stage canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
-.match-hud { position: absolute; inset: .95rem 1.05rem auto; display: flex; align-items: flex-start; justify-content: space-between; gap: .8rem; margin: 0; }
-.match-teams { display: flex; align-items: center; gap: .42rem; margin: 0; padding: .4rem .62rem; border: 1px solid rgb(255 253 243 / .16); border-radius: .5rem; background: rgb(8 10 14 / .58); backdrop-filter: blur(8px); color: #fffdf3; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; letter-spacing: .04em; }
-.match-teams b { min-width: 1ch; color: #fffdf3; font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.match-teams em { color: rgb(255 253 243 / .45); font-style: normal; }
-.match-teams .team { display: inline-flex; align-items: center; gap: .3rem; color: rgb(255 253 243 / .7); }
-.match-teams .team i { width: 6px; height: 6px; border-radius: 50%; }
-.match-teams .is-blue i { background: #4a7ce8; box-shadow: 0 0 8px 1px rgb(74 124 232 / .7); }
-.match-teams .is-red i { background: #d8474b; box-shadow: 0 0 8px 1px rgb(216 71 75 / .7); }
-.match-teams .is-red { flex-direction: row-reverse; }
-.match-meta { display: flex; align-items: center; gap: .5rem; margin: 0; padding: .4rem .62rem; border: 1px solid rgb(255 253 243 / .16); border-radius: .5rem; background: rgb(8 10 14 / .58); backdrop-filter: blur(8px); color: rgb(255 253 243 / .75); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
-.match-state { color: #e9c86a; }
-.match-state.is-final { color: #fffdf3; letter-spacing: .12em; }
-@media (max-width: 760px) {
-  .match-teams, .match-meta { font-size: .7rem; }
-  .match-teams b { font-size: .95rem; }
-  .match-note { display: none; }
-}
 .life-timeline {
   max-width: 25rem;
   margin: 1.5rem 0 0;
@@ -346,6 +364,16 @@ html.lightbox-open { overflow: hidden; }
   .hero { grid-template-columns: 1fr; margin-bottom: 2rem; }
   .hero h1 { max-width: none; font-size: clamp(1.5rem, 5.6vw, 2rem); }
   .hero-feature { min-height: clamp(330px, 74vw, 420px); padding: 1.5rem 1.3rem 1.65rem; }
+  .hero-slide { min-height: clamp(330px, 74vw, 420px); }
+  .pitch-hud { inset: .7rem .75rem auto; }
+  /* Phones stack the two cards instead of pinning a carousel. */
+  .hero { border: 0; border-radius: 0; background: transparent; overflow: visible; margin-block: 0 1.2rem; }
+  .hero-track { flex-direction: column; width: 100%; gap: .8rem; animation: none; }
+  .hero-slide { flex: none; width: 100%; border: 1px solid var(--line); border-radius: 1rem; }
+  .hero-stage:has(.fold-ready) .hero-tail { height: 0; }
+  .hero-stage:has(.fold-ready) .hero-block { position: static; }
+  .hero-hint, .hero-dots { display: none; }
+  .pitch-stack canvas { object-fit: cover; }
   .hero-photo { inset: 0; }
   .hero-photo img { object-position: 4% center; }
   .page-heading { padding-top: 2.3rem; }

@@ -1,11 +1,13 @@
-/* Isometric pixel football. A five-a-side match runs thirty seconds, always ends
-   2-1 to the blue team, then the captain lifts a trophy. The scene is drawn into
-   a 560x315 buffer and blown up with image-rendering: pixelated, so every edge
-   stays on the pixel grid. */
+/* Isometric pixel football. A five-a-side match runs fifteen seconds, always ends
+   2-1 to the blue team, then the captain lifts a trophy. The stadium is painted
+   once into a background canvas; the players, ball and confetti redraw on a second
+   canvas on top. Both are upscaled with image-rendering: pixelated. */
 (() => {
   const canvas = document.querySelector('canvas[data-pitch]');
-  if (!canvas) return;
+  const bgCanvas = document.querySelector('canvas[data-pitch-bg]');
+  if (!canvas || !bgCanvas) return;
   const ctx = canvas.getContext('2d');
+  const bgx = bgCanvas.getContext('2d');
   const CW = canvas.width;
   const CH = canvas.height;
   const hud = {
@@ -21,9 +23,9 @@
   const PH = 26;              // pitch width
   const KX = 0.866;
   const KY = 0.5;
-  const S = 6.6;              // pixels per metre
+  const S = 7.6;              // pixels per metre
   const CX = CW / 2 - ((PW - PH) / 2) * KX * S;
-  const CY = 76;
+  const CY = 44;
   const px = (x, y) => CX + (x - y) * KX * S;
   const py = (x, y, z = 0) => CY + (x + y) * KY * S - z * S;
 
@@ -71,10 +73,7 @@
   };
 
   // ---------- static scene ----------
-  const bg = document.createElement('canvas');
-  bg.width = CW;
-  bg.height = CH;
-  const bgx = bg.getContext('2d');
+
 
   const ROWS = 7;             // terrace rows
   const ROW_D = 1.95;         // metres per row
@@ -332,12 +331,12 @@
   })();
 
   // ---------- match ----------
-  const MATCH = 30;
-  const CELEBRATION = 8.5;
+  const MATCH = 10;
+  const CELEBRATION = 5;
   const GOALS = [
-    { t: 6.4, team: 'blue' },
-    { t: 14.8, team: 'red' },
-    { t: 23.6, team: 'blue' },
+    { t: 2.8, team: 'blue' },
+    { t: 5.8, team: 'red' },
+    { t: 8.6, team: 'blue' },
   ];
 
   const state = {
@@ -380,7 +379,7 @@
       y: f.y,
       hx: x,
       hy: f.y,
-      speed: f.role === 'gk' ? 4.4 : 5.4 + rand() * 0.6,
+      speed: f.role === 'gk' ? 4.8 : 6.1 + rand() * 0.7,
       anim: rand() * 6,
       pose: 'run',
       guilt: 0,
@@ -462,7 +461,7 @@
   function scoreGoal(team) {
     state.score[team] += 1;
     state.goalFlash = 1;
-    state.kickoffAt = state.t + 2.2;
+    state.kickoffAt = state.t + 1.1;
     state.kickoffTeam = team === 'blue' ? 'red' : 'blue';
     state.holder = null;
     for (const p of state.players) if (p.team === team) p.jump = 1;
@@ -903,7 +902,7 @@
   }
 
   function render() {
-    ctx.drawImage(bg, 0, 0);
+    ctx.clearRect(0, 0, CW, CH);
     const actors = [...state.players].sort((a, b) => (a.x + a.y) - (b.x + b.y));
     const ballDepth = state.ball.x + state.ball.y;
     let ballDrawn = false;
