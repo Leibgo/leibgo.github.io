@@ -19,7 +19,7 @@ summary: 一句话说明这篇文章写了什么。
 
 `category` 填 `life` 或 `tech`。需要暂时隐藏文章时，可以在文章信息里加 `draft: true`。如果仓库是公开的，推送后的 Markdown 源码也能被访问；私人草稿应留在本地。两篇初始文章用 `sample: true` 标为示例，替换后可以删除示例文件。
 
-站点名称、简介和关于页内容在 `site.json` 中。首页使用站主提供的[球场全景照片](assets/stadium-panorama.jpg)，原图带有 ECHOFOOTBALL 水印。
+站点名称、简介和关于页内容在 `site.json` 中。首页首屏使用站主提供的[球场全景照片](assets/stadium-panorama.jpg)，原图带有 ECHOFOOTBALL 水印；第二张轮播卡是一座用 Three.js 搭建的 3D 悬浮天空球场，球场、四座看台、观众和球员都在云端小岛上，场景的日间/夜间灯光跟随网页主题切换。Three.js（MIT）已随站点放在 `assets/three.module.min.js`，不依赖外部 CDN。
 
 ## 预览和发布
 

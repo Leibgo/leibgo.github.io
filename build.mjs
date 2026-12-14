@@ -151,7 +151,7 @@ function page({title, description = site.description, current, root, body, light
   <title>${escape(documentTitle)}</title>
   <link rel="stylesheet" href="${root}assets/site.css?v=${stylesheetVersion}">
   <script src="${root}assets/theme.js" defer></script>${pitch ? `
-  <script src="${root}assets/pitch.js?v=${pitchVersion}" defer></script>` : ''}${lightbox ? `
+  <script type="module" src="${root}assets/pitch.js?v=${pitchVersion}"></script>` : ''}${lightbox ? `
   <script src="${root}assets/lightbox.js?v=${lightboxVersion}" defer></script>` : ''}${current === 'about' && site.timeline.length ? `
   <script src="${root}assets/timeline.js?v=${timelineVersion}" defer></script>` : ''}
 </head>
@@ -281,10 +281,9 @@ const axis = `<div class="hero-axis" role="img" style="--now: ${nowPct}%; --now-
     <div class="axis-rider">${bike}</div>
   </div>`;
 
-const pitchSlide = `<div class="hero-slide hero-slide--pitch" role="group" aria-label="彩蛋：像素足球赛">
+const pitchSlide = `<div class="hero-slide hero-slide--pitch" role="group" aria-label="彩蛋：悬浮天空球场">
     <div class="pitch-stack" data-pitch-stage>
-      <canvas class="pitch-bg" data-pitch-bg width="720" height="310" aria-hidden="true"></canvas>
-      <canvas class="pitch-actors" data-pitch width="720" height="310" role="img" aria-label="像素风夜间足球场：蓝队与红队五人制比赛，十五秒一场，蓝队二比一获胜后捧起奖杯"></canvas>
+      <canvas class="pitch-canvas" data-pitch role="img" aria-label="悬浮在云端的立体天空球场：小岛上有绿茵场、四座看台和顶棚，蓝队与红队进行五人制比赛，开场后蓝队二比一获胜并捧起奖杯。日夜随网页主题切换"></canvas>
     </div>
     <p class="pitch-champion" data-pitch-champion aria-hidden="true"><span>SHENHUA</span> IS CHAMPION!</p>
     <div class="pitch-hud">
@@ -345,7 +344,7 @@ for (const post of articles) {
 // Regenerate article routes so removed posts disappear on the next deploy.
 await rm('docs/posts', {recursive: true, force: true});
 await mkdir('docs/assets', {recursive: true});
-for (const asset of ['site.css', 'theme.js', 'timeline.js', 'lightbox.js', 'pitch.js', 'stadium.jpg', 'stadium-cover.webp', 'stadium-panorama.jpg', 'newsreader-italic-latin.woff2', 'newsreader-OFL.txt']) await copyFile(`assets/${asset}`, `docs/assets/${asset}`);
+for (const asset of ['site.css', 'theme.js', 'timeline.js', 'lightbox.js', 'pitch.js', 'three.module.min.js', 'stadium.jpg', 'stadium-cover.webp', 'stadium-panorama.jpg', 'newsreader-italic-latin.woff2', 'newsreader-OFL.txt']) await copyFile(`assets/${asset}`, `docs/assets/${asset}`);
 const covers = new Set(articles.map(post => post.cover).filter(Boolean));
 for (const cover of covers) await copyFile(`assets/${cover}`, `docs/assets/${cover}`);
 await writeFile('docs/.nojekyll', '');
