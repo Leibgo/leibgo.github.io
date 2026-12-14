@@ -205,7 +205,7 @@
 <li><strong>费用统计</strong>：从 LLM 响应的 usage 字段累计 input/output token，按配置单价计算费用，单次 run 和累计都展示。</li>
 <li><strong>熔断</strong>：配置 <code>budget_limit</code>（费用上限）和 <code>max_requests_per_run</code>（请求次数上限），run 中实时累计，任一阈值触发即中断，不推进 cursor，下次运行时继续。</li>
 </ol>
-<p>这四项借鉴了 songe 的 nightly budget 思路：空闲巩固可以运行，但必须有预算约束。</p>
+<p>这四项借鉴了 songe 的 nightly budget 思路：空闲巩固可以运行，但必须有预算约束。它们已经在<a href="../dreaming-memory-safety/">下一篇</a>里实现，具体做法见那篇。</p>
 <h3 id="检索升级">检索升级<a class="heading-anchor" href="#检索升级" aria-label="本节链接">#</a></h3>
 <p>当前 Retriever 只做 importance + type 过滤取 top-k，没有语义检索。这是有意的 MVP 选择：不引入 embedding 依赖，保证完全离线可运行。</p>
 <p>后续可以增加三层：</p>

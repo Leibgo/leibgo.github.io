@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="给空闲跑的记忆整理任务装三道闸：批次边界中断、费用熔断和审计日志，停得下来、算得清、查得到">
+  <meta name="color-scheme" content="light dark">
+  <title>dsh-dreaming-memory：中断、审计与预算熔断(2) · SHENHUA</title>
+  <link rel="stylesheet" href="../../assets/site.css?v=89c7100e02cb">
+  <script src="../../assets/theme.js" defer></script>
+  <script src="../../assets/lightbox.js?v=419728a3721b" defer></script>
+</head>
+<body>
+  <div class="read-progress" aria-hidden="true"></div>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <div class="header-brand"><a class="site-brand" href="../../" aria-label="LEIBGO SHENHUA 首页"><span class="brand-word" aria-hidden="true"><span class="brand-char brand-lead">L</span><span class="brand-char" data-drop style="animation-range: 250px 330px">E</span><span class="brand-char" data-drop style="animation-range: 230px 310px">I</span><span class="brand-char">B</span><span class="brand-char" data-drop style="animation-range: 190px 270px">G</span><span class="brand-char" data-drop style="animation-range: 170px 250px">O</span><span class="brand-char brand-rule">|</span><span class="brand-char">S</span><span class="brand-char">H</span><span class="brand-char" data-drop style="animation-range: 90px 170px">E</span><span class="brand-char" data-drop style="animation-range: 70px 150px">N</span><span class="brand-char" data-drop style="animation-range: 50px 130px">H</span><span class="brand-char" data-drop style="animation-range: 30px 110px">U</span><span class="brand-char" data-drop style="animation-range: 10px 90px">A</span></span></a><p class="running-head" aria-hidden="true">dsh-dreaming-memory：中断、审计与预算熔断(2)</p></div>
+      <nav class="site-nav" id="site-nav" aria-label="主导航"><a href="../../">首页</a><a href="../../life/">生活记录</a><a href="../../tech/">技术笔记</a><a href="../../archive/">归档</a><a href="../../about/">关于我</a></nav>
+      <div class="header-actions">
+        <button id="theme-toggle" class="icon-button" type="button" hidden>☾</button>
+        <button id="nav-toggle" class="icon-button nav-toggle" type="button" aria-label="展开导航" aria-controls="site-nav" aria-expanded="false" hidden><span aria-hidden="true">☰</span></button>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/">← 技术笔记</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/agent/">Agent</a><span aria-hidden="true">·</span><time datetime="2026-12-14">2026 年 12 月 14 日</time><span aria-hidden="true">·</span><span>约 6 分钟</span></p><h1>dsh-dreaming-memory：中断、审计与预算熔断(2)</h1><p class="post-deck">给空闲跑的记忆整理任务装三道闸：批次边界中断、费用熔断和审计日志，停得下来、算得清、查得到</p></header><figure class="post-cover"><a class="zoom" href="../../assets/dreaming-memory-safety.png" aria-label="查看大图"><img src="../../assets/dreaming-memory-safety.png" alt="dsh-dreaming-memory：中断、审计与预算熔断(2)"></a></figure><div class="prose"><blockquote>
+<p><strong>摘要</strong>：上一篇把记忆整理的链路跑通了，这一篇补运行安全。pipeline 现在可以从 UI 中断、按费用和请求次数熔断、把每次 run 记进 <code>store/audit.jsonl</code>。三件检查都挂在批次边界，共用「不推进 cursor、下次续跑」的停止语义。</p>
+</blockquote>
+<h2 id="从能跑-到敢让它自己跑">从能跑，到敢让它自己跑<a class="heading-anchor" href="#从能跑-到敢让它自己跑" aria-label="本节链接">#</a></h2>
+<p><a href="../dreaming-memory/">上一篇</a> 结尾留了一个尴尬状态：pipeline 已经能读日志、抽取、写记忆，但一旦触发就会一直跑到结束，中间没有刹车。触发方式目前是插件面板上的按钮，以后要接空闲调度，这个问题只会更明显——用户不在电脑前，任务自己启动、自己调外部 API、自己改文件。</p>
+<p>不需要假设真的跑飞过。只要这三件事同时成立，它就必须能停、能算、能查：</p>
+<ul>
+<li><strong>能不能停</strong>：kill 进程不是答案。<code>index.json</code> 是截断后重写的，写到一半被打断就是半截 JSON；停在哪个 cursor、哪些批次算完成，也需要有明确的落点。</li>
+<li><strong>花多少</strong>：pipeline 调的是外部 LLM，按 token 计费。一次夜间 run 可能有几十次调用，成本不记在任何地方。</li>
+<li><strong>干了什么</strong>：事后想问「上次为什么跑了四十分钟」，只剩终端日志，重启就没了。</li>
+</ul>
+<p>三个问题看起来分散，答案却收敛到同一个位置：批次边界。</p>
+<h2 id="停在批次边界">停在批次边界<a class="heading-anchor" href="#停在批次边界" aria-label="本节链接">#</a></h2>
+<p>pipeline 的时间单位是 batch：读一批消息、抽一批记忆、写一次 <code>index.json</code>、推一次 cursor。这四步之间没有可恢复的中间态，所以检查只能放在它们之间。</p>
+<pre><code class="language-python"># core/pipeline.py，每批写完之后
+self._record_batch_usage()
+
+if batch_memories:
+    self._write_batch(batch_memories, result)
+
+# 批次边界检查
+if self.interrupt and self.interrupt.check():
+    raise _AbortRun(f&quot;interrupted: {self.interrupt.reason()}&quot;)
+
+if self.budget:
+    tripped, trip_reason = self.budget.check()
+    if tripped:
+        raise _AbortRun(trip_reason)
+
+self._advance_cursor(session, batch_msgs)
+</code></pre>
+<p>检查放在写之后、推 cursor 之前，语义是 at-least-once：这一批的记忆已经进 <code>index.json</code>，但 cursor 不动，下次 run 会把同一批消息重读一遍。多花一次 LLM 调用的钱，换「不漏一批」。</p>
+<p>重读不会写重复记忆。<code>id = hash(type:content)</code>，同样的内容抽出来还是同一个 id，writer 按 id 覆盖更新，去重器把 <code>source_refs</code> 合并。代价是一次多余的抽取，收益是中断点永远落在可解释的状态上。</p>
+<p><code>_AbortRun</code> 和 LLM 报错分开处理。LLM 重试耗尽属于失败，要记 <code>errors</code>；中断和熔断属于「按计划停下」，只记 <code>aborted_reason</code>。这个区分直接决定了审计日志里能不能分清「出事了」和「我叫它停的」。</p>
+<h2 id="停止按钮-信号文件加宽限期">停止按钮：信号文件加宽限期<a class="heading-anchor" href="#停止按钮-信号文件加宽限期" aria-label="本节链接">#</a></h2>
+<p>停止操作分三层，按顺序执行：</p>
+<ol>
+<li>往 <code>store/.interrupt</code> 写一个文件，内容带 Node 进程的 pid。</li>
+<li>给 Python 子进程发 SIGTERM。</li>
+<li>十秒内没退出，补一刀 SIGKILL。</li>
+</ol>
+<p>用文件而不是别的通道，因为 Node 和 Python 之间只共享 store 目录。子进程句柄在 Node 手里，插件重启或面板刷新后就没了，文件还在。它也足够直白：<code>ls store/</code> 能看到，删掉就恢复，出问题好排查。</p>
+<p>SIGTERM 这一层需要解释。Python 默认收到 SIGTERM 直接终止，不执行 <code>finally</code>。如果那一刻正好在 <code>json.dump(index.json)</code>，文件就被截断。所以入口脚本先接管信号：</p>
+<pre><code class="language-python">def _on_sigterm(signum, frame):
+    log.warning(&quot;received SIGTERM, finish current batch then stop at next boundary&quot;)
+
+signal.signal(signal.SIGTERM, _on_sigterm)
+</code></pre>
+<p>handler 只打日志，不退出。当前批次继续跑完，pipeline 在下一个边界看到 <code>.interrupt</code>，自己停下来。十秒是宽限期的上限，卡在慢 LLM 调用里到不了边界时，SIGKILL 兜底。</p>
+<p>第一版实现里这两步是反的：写完信号立刻 SIGTERM，信号还没来得及被检查，进程已经被砍了。那个版本等于把「批次边界停止」写在了注释里。现在的顺序把「先礼后兵」真正执行出来。</p>
+<p>中断文件在两个地方清理：Node 启动子进程之前删一次，pipeline 的 <code>run()</code> 开头再删一次。任何一侧崩溃留下的残留文件，都会让下一次 run 一启动就退出。</p>
+<h2 id="费用-把-usage-从响应里带回来">费用：把 usage 从响应里带回来<a class="heading-anchor" href="#费用-把-usage-从响应里带回来" aria-label="本节链接">#</a></h2>
+<p>之前 LLM 客户端的 <code>complete()</code> 返回字符串，token 用量在 HTTP 响应里，被直接丢掉。要算钱，就得把 usage 和文本一起带回来：</p>
+<pre><code class="language-python">@dataclass
+class LLMResponse:
+    text: str
+    usage: dict = field(default_factory=dict)
+
+    def __str__(self) -&gt; str:
+        return self.text
+</code></pre>
+<p><code>__str__</code> 让旧的调用点不用改：extractor 里 <code>raw = resp.text if isinstance(resp, LLMResponse) else str(resp)</code>，兼容两种返回。没有直接返回 <code>(text, usage)</code> 元组，原因是解包失败很安静，<code>raw</code> 会变成整个元组再被 <code>str()</code> 成一段没用的文本，报错点会漂到 JSON 解析那里。</p>
+<p>Extractor 每批累加 <code>prompt_tokens</code>、<code>completion_tokens</code> 和调用次数。pipeline 每次把累计值减去上一次记录的值，得到增量，喂给 <code>BudgetTracker</code>：</p>
+<pre><code class="language-python">cur = self.extractor.usage_accum
+delta = {k: cur[k] - self._last_usage[k] for k in cur}
+delta_calls = self.extractor.call_count - self._last_call_count
+for _ in range(delta_calls):
+    self.budget.record(
+        prompt_tokens=delta[&quot;prompt_tokens&quot;] // delta_calls,
+        completion_tokens=delta[&quot;completion_tokens&quot;] // delta_calls,
+    )
+</code></pre>
+<p>为什么要绕这一圈，而不是让 extractor 直接调 <code>budget.record()</code>？因为 budget 是可选组件，extractor 不该知道它的存在。pipeline 负责在两个独立组件之间同步账本，这样单独用 extractor 或单独用 budget 都能跑。</p>
+<p>费用按配置单价算：</p>
+<pre><code class="language-yaml">budget:
+  budget_limit: 1.0            # 单次 run 费用上限，空=不限
+  max_requests_per_run: 100    # 单次 run 请求次数上限，空=不限
+  input_price_per_1m: 0.14
+  output_price_per_1m: 0.28
+</code></pre>
+<p>单价没写死任何一家模型的价格，两个 <code>*_price_per_1m</code> 需要手动填。填 0 时费用恒为 0，<code>budget_limit</code> 这道闸就等于没装。这是个真实的坑：默认配置里单价是 0，想靠费用闸门兜底的人会发现它从不触发。所以真正默认生效的是 <code>max_requests_per_run</code>，按次数拦，不依赖价格表。</p>
+<p>熔断检查在批次边界，意味着上限是软额度：单个批次可能把花费推过线，最多超一批。要硬保证，得在每次请求前用 tokenizer 预估下一批的输入长度，或者把检查下沉到客户端里。对空闲任务来说，多一批的误差可以接受，代码复杂度不值得。</p>
+<h2 id="审计日志-一行一次-run">审计日志：一行一次 run<a class="heading-anchor" href="#审计日志-一行一次-run" aria-label="本节链接">#</a></h2>
+<p>每次 run 结束往 <code>store/audit.jsonl</code> 追加一行：</p>
+<pre><code class="language-json">{&quot;run_id&quot;:&quot;20261214T021501-7f3a9c21&quot;,&quot;started_at&quot;:&quot;2026-12-14T02:15:01+00:00&quot;,
+ &quot;duration_seconds&quot;:42.1,&quot;sessions_read&quot;:3,&quot;messages_read&quot;:120,&quot;batches_processed&quot;:8,
+ &quot;llm_calls&quot;:8,&quot;prompt_tokens&quot;:51200,&quot;completion_tokens&quot;:6100,&quot;total_tokens&quot;:57300,
+ &quot;cost&quot;:0.0123,&quot;items_extracted&quot;:24,&quot;accepted&quot;:18,&quot;conflicts&quot;:1,
+ &quot;success&quot;:false,&quot;aborted_reason&quot;:&quot;budget_limit exceeded: cost $1.0021 &gt;= limit $1.0000&quot;,
+ &quot;errors&quot;:[]}
+</code></pre>
+<p>选 jsonl 是因为追加写最省事：一行一条，<code>tail</code>、<code>grep</code>、流式读都可以；某一行写坏了只影响那一行，查询时 <code>json.loads</code> 失败就跳过，不会让整个文件报废。</p>
+<p><code>success</code> 的定义是「没有 errors 且没有被中断」。被用户按停的 run 不记成失败，<code>aborted_reason</code> 单独存，UI 的筛选按成功、失败、中断三档分开。当前还有一个不一致：中断的 run 退出码是 1，累计统计里的 <code>failed_count</code> 会把它算进去，要精确区分得再看 <code>aborted_reason</code>。这是下一版要收的尾。</p>
+<p>面板读日志不复用 Python 的 <code>AuditLogger.query()</code>，直接在 JS 里读文件、解析、过滤。插件可能没建 <code>.venv</code>，为了看一眼历史去拉一个 Python 进程不划算。代价是查询逻辑有两份实现，改字段时要同步两处。</p>
+<h2 id="面板上的三个入口">面板上的三个入口<a class="heading-anchor" href="#面板上的三个入口" aria-label="本节链接">#</a></h2>
+<p>「运行安全」标签页放四个输入框：费用上限、请求次数上限、输入单价、输出单价。留空表示不限，保存时同步写进 <code>config.yaml</code>。</p>
+<p>停止按钮有四个状态：空闲时禁用，run 中可点，点击后变成「停止中…」，进程退出后恢复。停止接口要等子进程真正退出才返回，所以「停止中」会持续到批次跑完或宽限期结束，不是点完就立刻消失。</p>
+<p>「审计日志」和「费用统计」两个标签页从同一份 <code>audit.jsonl</code> 取数。审计页按状态和时间过滤，费用页累计最近 N 次 run 的 token、调用次数、总费用和平均费用。</p>
+<p>并发保护：一个 run 在跑时，第二次触发直接返回错误。两个 pipeline 同时写 <code>index.json</code> 会互相覆盖，比等待更糟。</p>
+<h2 id="测试锁住了什么">测试锁住了什么<a class="heading-anchor" href="#测试锁住了什么" aria-label="本节链接">#</a></h2>
+<p><code>tests/test_safety.py</code> 有 16 个用例，整个仓库 88 个全部通过。几个关键的：</p>
+<ul>
+<li>中断信号文件写入后，pipeline 在批次边界停下，已写入的记忆保留。</li>
+<li>费用上限和请求次数上限分别能触发熔断，阈值以下不触发。</li>
+<li>熔断发生在 run 中途时，<code>RunResult.aborted_reason</code> 有值，<code>success</code> 为 false。</li>
+<li>审计日志能写入、能按状态查询、能算累计统计；中断的 run 带 <code>aborted_reason</code>。</li>
+<li>没配 budget 时，token 仍然被统计，只是费用为 0。</li>
+<li><code>build_pipeline</code> 会把三个安全组件都装进 pipeline。</li>
+</ul>
+<h2 id="还没解决">还没解决<a class="heading-anchor" href="#还没解决" aria-label="本节链接">#</a></h2>
+<ul>
+<li><strong>预算是单次 run 的</strong>，不是滚动窗口。空闲调度反复触发，每次都有新额度，一天跑十次就花十份。合理的做法是启动前查最近 24 小时的审计记录，累计超限就不启动。</li>
+<li><strong>崩溃会丢审计行</strong>：记录在 run 结束时才落盘，进程被 SIGKILL 或 Python 异常退出，这一行就没了。改成 run 开始时先写一行 <code>started</code>，结束时补一行 <code>finished</code>，读取时按 <code>run_id</code> 合并，能补上这个缺口。</li>
+<li><strong>中断只在持有子进程句柄时可靠</strong>。插件重启后句柄丢了，停止接口只能写信号文件，没法等进程退出。信号文件仍然有效，只是 UI 拿不到完成态。</li>
+<li><strong>中断计入失败统计</strong>，前面提过，统计口径需要拆开。</li>
+</ul>
+<p>运行安全决定了一个后台任务能不能被信任。能停、能算、能查之后，才谈得上把它交给空闲调度。</p>
+<h2 id="参考资料">参考资料<a class="heading-anchor" href="#参考资料" aria-label="本节链接">#</a></h2>
+<ul>
+<li><a href="https://github.com/Leibgo/dsh-dreaming-memory">dsh-dreaming-memory 仓库</a></li>
+<li><a href="../dreaming-memory/">上一篇：dsh-dreaming-memory 给 Agent 装上离线长期记忆</a></li>
+<li><a href="https://github.com/sous-labs/songe">songe · A training engine for your local model</a></li>
+</ul>
+</div></article></main>
+  <footer class="shell site-footer"><a href="../../">SHENHUA</a><a href="../../about/">关于我 ↗</a></footer>
+</body>
+</html>

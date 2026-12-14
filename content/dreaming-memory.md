@@ -157,7 +157,7 @@ Extractor 的输出必须符合 `schemas/memory.schema.json`：type 只能是六
 3. **费用统计**：从 LLM 响应的 usage 字段累计 input/output token，按配置单价计算费用，单次 run 和累计都展示。
 4. **熔断**：配置 `budget_limit`（费用上限）和 `max_requests_per_run`（请求次数上限），run 中实时累计，任一阈值触发即中断，不推进 cursor，下次运行时继续。
 
-这四项借鉴了 songe 的 nightly budget 思路：空闲巩固可以运行，但必须有预算约束。
+这四项借鉴了 songe 的 nightly budget 思路：空闲巩固可以运行，但必须有预算约束。它们已经在[下一篇](../dreaming-memory-safety/)里实现，具体做法见那篇。
 
 ### 检索升级
 
