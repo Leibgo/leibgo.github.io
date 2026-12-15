@@ -27,7 +27,7 @@
 <p><strong>摘要</strong>：给 dreaming-memory 的 Agent 离线记忆整理流水线增加批次边界中断、Token 预算熔断、jsonl 审计日志，支持安全后台自动跑；</p>
 </blockquote>
 <p><a href="../dreaming-memory/">上一篇</a> 我们打通了Agent离线记忆整理的完整执行链路。但当时的流水线有个硬伤：一旦启动就会一口气跑完，中途没有可靠的停止手段。后续这套任务要交给系统空闲调度自动运行——用户不在、后台悄悄跑、不断调用外部LLM接口、还会直接修改本地记忆文件。放任这样裸跑风险很高。</p>
-<p>想要放心把任务交给后台自动执行，必须解决三件事：<strong>任务能不能安全停下、开销能不能可控、做过什么能不能事后追溯</strong>。而这三个能力，我们全部挂载在<strong>批次处理边界</strong>上实现，统一采用“不移动游标，下次任务接着继续跑”的恢复逻辑。</p>
+<p>想要放心把任务交给后台自动执行，必须解决三件事：<strong>任务能不能安全停下、开销能不能可控、做过什么能不能事后追溯</strong>。而这三个能力，我们全部挂载在<strong>批次处理边界</strong>上实现，并遵循同一条恢复原则：<strong>已经提交的批次不回退，停止只影响还没开始的批次</strong>。</p>
 <h2 id="从-能跑通-到-可以放心后台自动跑">从“能跑通”到“可以放心后台自动跑”<a class="heading-anchor" href="#从-能跑通-到-可以放心后台自动跑" aria-label="本节链接">#</a></h2>
 <p>旧流水线可以读取会话日志、抽取记忆、写入本地索引，但没有刹车机制。直接杀掉进程并不是稳妥方案：记忆索引<code>index.json</code>是覆盖重写，如果写入中途强制杀死进程，会产生损坏的半截JSON文件；同时处理到哪一批、哪些数据已经处理完成，也没有明确的记录点。</p>
 <p>后台自动运行会面临三个现实问题：</p>
@@ -38,13 +38,16 @@
 </ol>
 <p>这三个诉求，最终收敛到同一个位置：<strong>每一批次处理完成的边界点</strong>。</p>
 <h2 id="在批次边界实现安全中断">在批次边界实现安全中断<a class="heading-anchor" href="#在批次边界实现安全中断" aria-label="本节链接">#</a></h2>
-<p>流水线的最小处理单元是批次：读取一批聊天消息、抽取记忆、写入<code>index.json</code>、向前推进读取游标cursor。这四步中间不存在安全可恢复的中间状态，因此所有安全校验，只能放在每一批次处理完毕之后。</p>
+<p>流水线的最小处理单元是批次：读取一批聊天消息、抽取记忆、写入<code>index.json</code>、向前推进读取游标cursor。这四步中间不存在安全可恢复的中间状态，所以安全校验只能放在每一批次处理完毕之后。剩下的就是一个纯粹的先后顺序问题：<strong>游标到底在校验之前推进，还是之后？</strong></p>
 <p>核心执行逻辑简化如下：</p>
 <pre><code class="language-python"># core/pipeline.py，每一批处理完成后
 self._record_batch_usage()
 
 if batch_memories:
     self._write_batch(batch_memories, result)
+
+# 这一批已经完整处理并写入，先推进 cursor
+self._advance_cursor(session, batch_msgs)
 
 # --------批次边界安全校验--------
 if self.interrupt and self.interrupt.check():
@@ -54,16 +57,15 @@ if self.budget:
     tripped, trip_reason = self.budget.check()
     if tripped:
         raise _AbortRun(trip_reason)
-
-self._advance_cursor(session, batch_msgs)
 </code></pre>
-<p>校验放在<strong>写入记忆之后、更新游标之前</strong>，采用至少一次(at‑least‑once)语义：当前批次记忆已经落地写入文件，但游标不向前移动。下次任务启动，会重新读取这一批消息再次处理。</p>
-<p>这里会多消耗一次LLM调用，但保证不会漏掉任何一批数据。重复处理不会产生重复记忆：记忆ID由<code>类型:内容</code>做哈希生成，相同内容得到相同ID；写入逻辑按ID做覆盖更新，只会合并来源引用，不会重复新增记忆。</p>
-<p>代码里区分两类异常：</p>
+<p>最早我们是把校验放在<strong>写入记忆之后、更新游标之前</strong>，走至少一次(at‑least‑once)语义：记忆已经落地写入文件，但游标不向前移动，下次任务启动会重新读取这一批消息再处理一遍。好处是不会漏掉任何一批数据，坏处是每次停止都要白跑一批——包括那批明明已经认认真真写完的。</p>
+<p>所以最终把顺序调了过来：<strong>先提交、再校验</strong>。写入记忆和推进游标一起构成这一批的提交点，中断检查和预算熔断都发生在提交之后。停止信号因此只作用于还没开始的批次，已提交的批次既不重跑也不回退。这样做也有代价：触发熔断的那一批本身是跑完才被发现的，所以预算可能多超出一批的用量；换来的是重启后不会重复付费。</p>
+<p>代码里区分两类结局：</p>
 <ul>
-<li>LLM接口重试耗尽属于业务失败，写入错误日志<code>errors</code>；</li>
-<li>用户手动中断、费用触达上限属于<strong>计划内停止</strong>，只记录<code>aborted_reason</code>，不算程序故障。</li>
+<li>LLM接口重试耗尽属于业务失败：游标停在上一批，下次重跑会重新读取这一批消息，并写入错误日志<code>errors</code>；</li>
+<li>用户手动中断、费用触达上限属于<strong>计划内停止</strong>：批次已经提交，只记录<code>aborted_reason</code>，不算程序故障。</li>
 </ul>
+<p>真正的至少一次语义因此只保留在异常路径上，计划内停止走的是“提交即完成”。重跑之所以安全，靠的是写入侧的幂等：记忆ID由<code>类型:内容</code>做sha256哈希生成，相同内容永远得到相同ID；写入逻辑按ID做覆盖更新，只会合并来源引用，不会重复新增记忆。</p>
 <p>这样审计日志就可以清晰区分：是程序跑崩了，还是人为/预算触发主动停止。</p>
 <h2 id="停止按钮-信号文件-信号优雅终止-超时兜底">停止按钮：信号文件 + 信号优雅终止 + 超时兜底<a class="heading-anchor" href="#停止按钮-信号文件-信号优雅终止-超时兜底" aria-label="本节链接">#</a></h2>
 <p>整套停止逻辑分三层，按顺序执行：</p>
@@ -81,7 +83,6 @@ self._advance_cursor(session, batch_msgs)
 signal.signal(signal.SIGTERM, _on_sigterm)
 </code></pre>
 <p>10秒是最大等待时间。万一LLM接口调用长时间卡住，永远走不到批次边界，就靠<code>SIGKILL</code>兜底杀掉进程。</p>
-<p>早期版本逻辑写反了：先发信号再写中断文件，信号处理器还没来得及检查标记，进程就直接终止，“批次边界停止”完全沦为注释。调整顺序后才真正做到先礼后兵。</p>
 <p>中断残留文件会被两处清理：Node启动子进程前删除一次；Python流水线run函数启动开头再删一次。防止上一次崩溃遗留信号，导致下一次任务刚启动就直接退出。</p>
 <h2 id="费用熔断-把token消耗从llm响应里捞出来统计">费用熔断：把Token消耗从LLM响应里捞出来统计<a class="heading-anchor" href="#费用熔断-把token消耗从llm响应里捞出来统计" aria-label="本节链接">#</a></h2>
 <p>原先LLM客户端<code>complete()</code>只返回文本字符串，HTTP响应里的token用量直接被丢弃，完全无法统计开销。</p>
@@ -126,13 +127,12 @@ class LLMResponse:
 <li>用户手动停止、预算熔断，<code>success=false</code>，具体原因存放在<code>aborted_reason</code>，<code>errors</code>数组为空；</li>
 <li>UI层面按「成功 / 失败 / 被中断」三档做筛选展示。</li>
 </ul>
-<p>目前还有一处小瑕疵：被中断的进程退出码返回1，统计计数会把中断算进失败数量；想要精确区分，业务代码需要额外读取<code>aborted_reason</code>字段，这是后续迭代要修复的点。</p>
-<p>前端面板读取审计日志，直接在JS读取解析文件，不调用Python的查询接口。避免为了查看历史记录，还需要保证Python虚拟环境完整可用。代价是查询逻辑在JS和Python两份代码都要维护，后续修改字段时两处都需要同步更新。</p>
-<h2 id="ui面板能力与并发保护">UI面板能力与并发保护<a class="heading-anchor" href="#ui面板能力与并发保护" aria-label="本节链接">#</a></h2>
-<p>安全配置页提供四项输入：单次运行费用上限、最大请求次数、输入token单价、输出token单价，留空代表无限制，配置直接写入<code>config.yaml</code>。</p>
-<p>停止按钮多状态交互：空闲状态禁用；任务运行中可以点击；点击后切换为「停止中…」；接口会等待子进程真正结束再返回状态，所以不会点击瞬间就复原按钮，要等到批次跑完或者超时兜底完成。</p>
-<p>审计日志页支持时间、运行状态过滤；费用统计页面基于同一份audit.jsonl，统计多轮任务累计token、调用次数、总开销与平均开销。</p>
 <p>后台任务想要可靠，离不开三件基础能力：<strong>停得掉、算得清、查得到</strong>。补齐这些安全机制之后，记忆整理任务才可以真正交给系统空闲调度自动运行。</p>
+<h2 id="参考资料">参考资料<a class="heading-anchor" href="#参考资料" aria-label="本节链接">#</a></h2>
+<ul>
+<li><a href="../dreaming-memory/">上一篇：dsh-dreaming-memory 给 Agent 装上离线长期记忆</a></li>
+<li><a href="https://github.com/sous-labs/songe">songe · A training engine for your local model</a></li>
+</ul>
 <hr>
 </div></article></main>
   <footer class="shell site-footer"><a href="../../">SHENHUA</a><a href="../../about/">关于我 ↗</a></footer>
