@@ -4,6 +4,8 @@ import {marked} from 'marked';
 import katex from 'katex';
 
 const stylesheetVersion = createHash('sha256').update(await readFile('assets/site.css')).digest('hex').slice(0, 12);
+const sceneHtml = await readFile('dreaming-memory-3d.html');
+const sceneVersion = createHash('sha256').update(sceneHtml).digest('hex').slice(0, 12);
 const katexCss = await readFile('node_modules/katex/dist/katex.min.css');
 const katexVersion = createHash('sha256').update(katexCss).digest('hex').slice(0, 12);
 const timelineVersion = createHash('sha256').update(await readFile('assets/timeline.js')).digest('hex').slice(0, 12);
@@ -394,7 +396,7 @@ for (const [key, {label, description}] of Object.entries(categories)) {
 for (const [key, topic] of Object.entries(topics)) {
   const heading = `<header class="page-heading" id="topic-reads"><a class="back" href="../">← 技术笔记</a><h1>${escape(topic.headline || topic.label)}</h1><p>${escape(topic.description)}</p></header><section aria-label="文章列表">${articleList(articles.filter(post => post.topic === key), '../../')}</section>`;
   const scene = topic.scene
-    ? `<section class="topic-stage" aria-label="${escape(topic.headline || topic.label)} 三维架构"><iframe src="../../assets/${topic.scene}?embed=1" title="${escape(topic.headline || topic.label)}，可拖动旋转，向下滚动阅读文章" loading="eager"></iframe><a class="topic-cue" href="#topic-reads">向下滑动，阅读文章 <span aria-hidden="true">↓</span></a></section><div class="topic-copy">${heading}</div>`
+    ? `<section class="topic-stage" aria-label="${escape(topic.headline || topic.label)} 三维架构"><iframe src="../../assets/${topic.scene}?embed=1&v=${sceneVersion}" title="${escape(topic.headline || topic.label)}，可拖动旋转，向下滚动阅读文章" loading="eager"></iframe><a class="topic-cue" href="#topic-reads">向下滑动，阅读文章 <span aria-hidden="true">↓</span></a></section><div class="topic-copy">${heading}</div>`
     : heading;
   pages.set(`tech/${key}/index.html`, page({title: topic.headline || topic.label, description: topic.description, root: '../../', body: scene, bleed: Boolean(topic.scene)}));
 }
@@ -423,7 +425,7 @@ for (const asset of ['site.css', 'theme.js', 'timeline.js', 'lightbox.js', 'pitc
 await mkdir('docs/assets/katex/fonts', {recursive: true});
 await writeFile('docs/assets/katex/katex.min.css', katexCss);
 await cp('node_modules/katex/dist/fonts', 'docs/assets/katex/fonts', {recursive: true});
-await copyFile('dreaming-memory-3d.html', 'docs/assets/dreaming-memory-3d.html');
+await writeFile('docs/assets/dreaming-memory-3d.html', sceneHtml);
 const covers = new Set(articles.map(post => post.cover).filter(Boolean));
 // 文内插图：从 markdown 渲染后的 HTML 里抽 ../../assets/xxx
 for (const post of articles) {

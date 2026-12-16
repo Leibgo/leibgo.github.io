@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Dreaming Memory · 三维架构</title>
+<script>if(new URLSearchParams(location.search).has('embed'))document.documentElement.dataset.embed='1'</script>
 <style>:root{
  --paper:#fff;--paper2:#f4f7fc;--base:#f5f8fc;--hover:#edf2fa;--ink:#101e38;--text:#33445f;--muted:#536782;--line:#dce4ef;--edge:#cfd9e7;
  --accent:#1658de;--bright:#2464ef;--a10:#eaf2ff;--a20:#c6d9ff;--tooltip:#10264d;--stealth:#fafcfe;
@@ -42,6 +43,8 @@ h1{font-weight:700;letter-spacing:.025em;font-size:19px}
 #theme b span{width:13px;height:13px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #061e4b30;transition:transform .2s}
 #theme[aria-checked=true] b{background:var(--bright)}#theme[aria-checked=true] b span{transform:translateX(15px)}
 #theme[aria-checked=false] i:first-child,#theme[aria-checked=true] i:last-child{color:var(--accent)}
+/* 嵌入站点时首屏就隐藏，避免等脚本执行或命中旧缓存时再闪一下 */
+html[data-embed="1"] #theme{display:none!important}
 #help svg{height:19px;width:19px}
 #body{display:flex;min-height:0;position:relative;z-index:1}
 #stage{position:relative;min-width:0;flex:1;overflow:hidden;background:var(--base);isolation:isolate}
@@ -1284,9 +1287,11 @@ function topology(){
  }
  function drawWire(a,b,k){
   const h=now().hits.find(h=>h.a===a&&h.b===b),feedback=a==='person';
+  // 仅两根跨层竖线与回馈同色：adapter→redactor、store→retr；store→evaluator 仍走主数据流橙色
+  const crossLayer= (a==='adapter'&&b==='redactor')||(a==='store'&&b==='retr');
   const linked=model.panel&&(model.id===a||model.id===b);
   const emphasis=model.turn>1?!!h:linked||hover===a||hover===b;
-  const c=feedback?ink.feedback:ink.wire;
+  const c=feedback||crossLayer?ink.feedback:ink.wire;
   const id=a+'-'+b;
   if(!wires.has(id))wires.set(id,wire(a,b));
   const pts=wires.get(id).map(proj),l=pts.length;
@@ -1298,7 +1303,8 @@ function topology(){
   line(pts,ink.shadow,thick+3.2*sz,faded?.044:dark?.52:.09);
   line(pts,ink.bg,thick+2.3*sz,faded?.21:.87);
   line(pts,color,thick,faded?.5:1);
-  if(!faded&&!feedback)line(pts,dark?'#ffe7af':'#ffeed5',thick*.32,.72);
+  if(!faded&&!(feedback||crossLayer))line(pts,dark?'#ffe7af':'#ffeed5',thick*.32,.72);
+  else if(!faded&&(feedback||crossLayer))line(pts,dark?'#cfe6ff':'#d7e8ff',thick*.32,.72);
   ctx.setLineDash([]);
   const fraction=feedback?.42:a==='adapter'?.54:a==='store'&&b==='retr'?.60:a==='scorer'?(tall?.44:.49):a==='evaluator'?.35:.57;
   const idx=Math.min(l-2,Math.floor(l*fraction));
@@ -1731,9 +1737,9 @@ $('#scrub').max=traces.length;
 $('#nodeList em').textContent=defs.length;
 sync();saveTheme();world.resize();
 if(embedded){
- // 嵌入站点时复用宿主页顶部的主题按钮，隐藏场景内重复开关。
+ // 嵌入站点时复用宿主页顶部的主题按钮，去掉场景内重复开关。
  const themeBtn=$('#theme');
- if(themeBtn)themeBtn.hidden=true;
+ if(themeBtn)themeBtn.remove();
  const syncHostTheme=()=>{
   try{
    const host=window.parent?.document?.documentElement;
