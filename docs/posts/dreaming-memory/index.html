@@ -6,7 +6,8 @@
   <meta name="description" content="借鉴 songe 的空闲巩固思路，不改模型权重，把对话整理成可读可回滚的结构化记忆">
   <meta name="color-scheme" content="light dark">
   <title>dsh-dreaming-memory：给 Agent 装上离线长期记忆的 Harness 插件(1) · SHENHUA</title>
-  <link rel="stylesheet" href="../../assets/site.css?v=35cf313d9e26">
+  <link rel="stylesheet" href="../../assets/site.css?v=49d9c6c272ba">
+  <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
   <script src="../../assets/theme.js" defer></script>
   <script src="../../assets/lightbox.js?v=419728a3721b" defer></script>
 </head>
@@ -23,7 +24,7 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/">← 技术笔记</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/agent/">Agent</a><span aria-hidden="true">·</span><time datetime="2026-12-13">2026 年 12 月 13 日</time><span aria-hidden="true">·</span><span>约 9 分钟</span></p><h1>dsh-dreaming-memory：给 Agent 装上离线长期记忆的 Harness 插件(1)</h1><p class="post-deck">借鉴 songe 的空闲巩固思路，不改模型权重，把对话整理成可读可回滚的结构化记忆</p></header><figure class="post-cover"><a class="zoom" href="../../assets/dreaming-memory-architecture.png" aria-label="查看大图"><img src="../../assets/dreaming-memory-architecture.png" alt="dsh-dreaming-memory：给 Agent 装上离线长期记忆的 Harness 插件(1)"></a></figure><div class="prose"><blockquote>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/">← 技术笔记</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/dsh/">DSH</a><span aria-hidden="true">·</span><time datetime="2026-12-13">2026 年 12 月 13 日</time><span aria-hidden="true">·</span><span>约 8 分钟</span></p><h1>dsh-dreaming-memory：给 Agent 装上离线长期记忆的 Harness 插件(1)</h1><p class="post-deck">借鉴 songe 的空闲巩固思路，不改模型权重，把对话整理成可读可回滚的结构化记忆</p></header><figure class="post-cover"><a class="zoom" href="../../assets/dreaming-memory-architecture.png" aria-label="查看大图"><img src="../../assets/dreaming-memory-architecture.png" alt="dsh-dreaming-memory：给 Agent 装上离线长期记忆的 Harness 插件(1)"></a></figure><div class="prose"><blockquote>
 <p><strong>摘要</strong>：本地离线运行的记忆整理插件，不改模型权重。在电脑空闲时读取 DSH 聊天记录，脱敏抽取后写成 <code>index.json</code>（真相源）和 <code>memory.md</code>（可读视图），下次对话时按需注入。核心链路已完成（M1–M4），空闲调度与适配器协议尚未完成（M5–M6）。</p>
 </blockquote>
 <h2 id="概述">概述<a class="heading-anchor" href="#概述" aria-label="本节链接">#</a></h2>
@@ -207,14 +208,8 @@
 </ol>
 <p>这四项借鉴了 songe 的 nightly budget 思路：空闲巩固可以运行，但必须有预算约束。它们已经在<a href="../dreaming-memory-safety/">下一篇</a>里实现，具体做法见那篇。</p>
 <h3 id="检索升级">检索升级<a class="heading-anchor" href="#检索升级" aria-label="本节链接">#</a></h3>
-<p>当前 Retriever 只做 importance + type 过滤取 top-k，没有语义检索。这是有意的 MVP 选择：不引入 embedding 依赖，保证完全离线可运行。</p>
-<p>后续可以增加三层：</p>
-<ul>
-<li><strong>BM25 关键词检索</strong>：基于词项统计，不需要嵌入模型，擅长精确命中实体、编号、术语，作为可解释的检索起点。</li>
-<li><strong>向量召回</strong>：把 content 转稠密向量，用余弦相似度查找近邻。需要额外依赖，但能命中语义相关、用词不同的记忆。</li>
-<li><strong>混合检索 + 重排</strong>：先按查询类型路由，再混合 BM25 和向量召回，最后重排。Generative Agents 的经典评分是&quot;重要性 × 时间近因 × 相关性&quot;。</li>
-</ul>
-<p>新增检索通道时，需要注意上一篇提到的 Anthropic《Introducing Contextual Retrieval》：chunk 容易丢失原文档的定位信息，检索结果需要带上来源上下文，而不是只提供一句孤立的 content。</p>
+<p>当时 Retriever 只做 importance + type 过滤取 top-k，没有语义检索。这是有意的 MVP 选择：不引入 embedding 依赖，保证完全离线可运行。</p>
+<p>这一层已经在<a href="../dreaming-memory-hybrid-recall/">第三篇</a>落地：本地 BGE 向量召回 + BM25 + importance/近因重排；<code>index.json</code> 仍是真相源，向量索引可重建。关掉 Embedding 时行为与 M4 一致。</p>
 <h3 id="巩固质量">巩固质量<a class="heading-anchor" href="#巩固质量" aria-label="本节链接">#</a></h3>
 <p>当前的离线巩固只包含抽取、去重和冲突标记。songe 中&quot;把零散记忆合成更通用规则&quot;这一步尚未实现：合并多条 fact 成一条规则、把多次 user_preference 收敛成偏好画像。</p>
 <p>另一项 songe 已实现、本项目尚未实现的能力是：用下游任务表现校准巩固质量。songe 用你自己的对话做校验，新版本只有在更多 moments 上表现更好时才会启用。记忆系统可以采用同样的做法：抽取后执行一轮评测对话，比较&quot;有这条记忆 vs 没这条记忆&quot;的回答质量，表现没有提升的降权或标记为 expired。</p>

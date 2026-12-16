@@ -6,7 +6,8 @@
   <meta name="description" content="给空闲跑的记忆整理任务装三道闸：批次边界中断、费用熔断和审计日志，停得下来、算得清、查得到">
   <meta name="color-scheme" content="light dark">
   <title>dsh-dreaming-memory：给后台记忆整理加上中断、费用熔断与审计日志(2) · SHENHUA</title>
-  <link rel="stylesheet" href="../../assets/site.css?v=35cf313d9e26">
+  <link rel="stylesheet" href="../../assets/site.css?v=49d9c6c272ba">
+  <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
   <script src="../../assets/theme.js" defer></script>
   <script src="../../assets/lightbox.js?v=419728a3721b" defer></script>
 </head>
@@ -23,10 +24,10 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/">← 技术笔记</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/agent/">Agent</a><span aria-hidden="true">·</span><time datetime="2026-12-14">2026 年 12 月 14 日</time><span aria-hidden="true">·</span><span>约 6 分钟</span></p><h1>dsh-dreaming-memory：给后台记忆整理加上中断、费用熔断与审计日志(2)</h1><p class="post-deck">给空闲跑的记忆整理任务装三道闸：批次边界中断、费用熔断和审计日志，停得下来、算得清、查得到</p></header><figure class="post-cover"><a class="zoom" href="../../assets/dreaming-memory-safety.png" aria-label="查看大图"><img src="../../assets/dreaming-memory-safety.png" alt="dsh-dreaming-memory：给后台记忆整理加上中断、费用熔断与审计日志(2)"></a></figure><div class="prose"><blockquote>
-<p><strong>摘要</strong>：给 dreaming-memory 的 Agent 离线记忆整理流水线增加批次边界中断、Token 预算熔断、jsonl 审计日志，支持安全后台自动跑；</p>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/">← 技术笔记</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/dsh/">DSH</a><span aria-hidden="true">·</span><time datetime="2026-12-14">2026 年 12 月 14 日</time><span aria-hidden="true">·</span><span>约 6 分钟</span></p><h1>dsh-dreaming-memory：给后台记忆整理加上中断、费用熔断与审计日志(2)</h1><p class="post-deck">给空闲跑的记忆整理任务装三道闸：批次边界中断、费用熔断和审计日志，停得下来、算得清、查得到</p></header><figure class="post-cover"><a class="zoom" href="../../assets/dreaming-memory-safety.png" aria-label="查看大图"><img src="../../assets/dreaming-memory-safety.png" alt="dsh-dreaming-memory：给后台记忆整理加上中断、费用熔断与审计日志(2)"></a></figure><div class="prose"><blockquote>
+<p><strong>摘要</strong>：给 dreaming-memory 的 Agent 离线记忆整理流水线增加批次边界中断、Token 预算熔断、jsonl 审计日志，支持安全后台自动跑。</p>
 </blockquote>
-<p><a href="../dreaming-memory/">上一篇</a> 我们打通了Agent离线记忆整理的完整执行链路。但当时的流水线有个硬伤：一旦启动就会一口气跑完，中途没有可靠的停止手段。后续这套任务要交给系统空闲调度自动运行——用户不在、后台悄悄跑、不断调用外部LLM接口、还会直接修改本地记忆文件。放任这样裸跑风险很高。</p>
+<p><a href="../dreaming-memory/">上一篇</a> 我们打通了 Agent 离线记忆整理的完整执行链路。但当时的流水线有个硬伤：一旦启动就会一口气跑完，中途没有可靠的停止手段。后续这套任务要交给系统空闲调度自动运行——用户不在、后台悄悄跑、不断调用外部LLM接口、还会直接修改本地记忆文件。放任这样裸跑风险很高。</p>
 <p>想要放心把任务交给后台自动执行，必须解决三件事：<strong>任务能不能安全停下、开销能不能可控、做过什么能不能事后追溯</strong>。而这三个能力，我们全部挂载在<strong>批次处理边界</strong>上实现，并遵循同一条恢复原则：<strong>已经提交的批次不回退，停止只影响还没开始的批次</strong>。</p>
 <h2 id="从-能跑通-到-可以放心后台自动跑">从“能跑通”到“可以放心后台自动跑”<a class="heading-anchor" href="#从-能跑通-到-可以放心后台自动跑" aria-label="本节链接">#</a></h2>
 <p>旧流水线可以读取会话日志、抽取记忆、写入本地索引，但没有刹车机制。直接杀掉进程并不是稳妥方案：记忆索引<code>index.json</code>是覆盖重写，如果写入中途强制杀死进程，会产生损坏的半截JSON文件；同时处理到哪一批、哪些数据已经处理完成，也没有明确的记录点。</p>
@@ -131,6 +132,7 @@ class LLMResponse:
 <h2 id="参考资料">参考资料<a class="heading-anchor" href="#参考资料" aria-label="本节链接">#</a></h2>
 <ul>
 <li><a href="../dreaming-memory/">上一篇：dsh-dreaming-memory 给 Agent 装上离线长期记忆</a></li>
+<li><a href="../dreaming-memory-hybrid-recall/">下一篇：用本地 Embedding 把记忆召回升级到混合检索</a></li>
 <li><a href="https://github.com/sous-labs/songe">songe · A training engine for your local model</a></li>
 </ul>
 <hr>

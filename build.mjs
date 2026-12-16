@@ -13,7 +13,19 @@ const categories = {
   tech: {label: '技术笔记', description: '开发实践、问题排查和技术总结。'},
 };
 const topics = {
-  agent: {label: 'Agent', description: '关于 Agent 的架构与实践。'},
+  agent: {
+    label: 'Agent 架构',
+    headline: 'Agent 架构',
+    description: '记忆、工具、评测与持续运行：把 Agent 做成可落地的系统。',
+    blurb: '记忆分层、工具栈、评测与 always-on 实践。',
+  },
+  dsh: {
+    label: 'DSH',
+    headline: 'DSH · Dreaming Memory',
+    description: '给 DeepSeek Harness 装上离线长期记忆。先看三维架构，再读插件实现和后台安全闸门。',
+    blurb: '记忆系统的三维架构，以及离线整理、中断和熔断。',
+    scene: 'dreaming-memory-3d.html',
+  },
 };
 const nav = [['首页', 'home'], ['生活记录', 'life'], ['技术笔记', 'tech'], ['归档', 'archive'], ['关于我', 'about']];
 const escape = text => String(text).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
@@ -139,7 +151,7 @@ for (const filename of await readdir('content')) {
 }
 articles.sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
 
-function page({title, description = site.description, current, root, body, lightbox = false, progress = false, runningHead = '', pitch = false}) {
+function page({title, description = site.description, current, root, body, lightbox = false, progress = false, runningHead = '', pitch = false, bleed = false}) {
   const documentTitle = title ? `${title} · ${site.title}` : site.title;
   return `<!doctype html>
 <html lang="zh-CN">
@@ -150,6 +162,7 @@ function page({title, description = site.description, current, root, body, light
   <meta name="color-scheme" content="light dark">
   <title>${escape(documentTitle)}</title>
   <link rel="stylesheet" href="${root}assets/site.css?v=${stylesheetVersion}">
+  <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
   <script src="${root}assets/theme.js" defer></script>${pitch ? `
   <script type="module" src="${root}assets/pitch.js?v=${pitchVersion}"></script>` : ''}${lightbox ? `
   <script src="${root}assets/lightbox.js?v=${lightboxVersion}" defer></script>` : ''}${current === 'about' && site.timeline.length ? `
@@ -172,7 +185,7 @@ function page({title, description = site.description, current, root, body, light
       </div>
     </div>
   </header>
-  <main id="main" class="shell${current === 'home' ? ' home-main' : ''}">${body}</main>
+  <main id="main" class="${bleed ? 'topic-main' : 'shell'}${current === 'home' ? ' home-main' : ''}">${body}</main>
   <footer class="shell site-footer${current === 'home' ? ' home-footer' : ''}"><a href="${root}">${escape(site.title)}</a><a href="${root}about/">关于我 ↗</a></footer>
 </body>
 </html>\n`;
@@ -180,6 +193,21 @@ function page({title, description = site.description, current, root, body, light
 
 function topicLink(key, root) {
   return `<a class="category tech" href="${root}tech/${key}/">${topics[key].label}</a>`;
+}
+
+function topicCount(key) {
+  return articles.filter(post => post.topic === key).length;
+}
+
+function topicEntries(root) {
+  return Object.entries(topics).map(([key, topic]) => {
+    const count = topicCount(key);
+    return `<article class="entry">
+    <div class="entry-meta"><span class="category tech">专题</span><span>${count} 篇</span></div>
+    <h3 class="entry-title"><a href="${root}tech/${key}/">${escape(topic.headline || topic.label)} <span aria-hidden="true">↗</span></a></h3>
+    <p>${escape(topic.blurb || topic.description)}</p>
+  </article>`;
+  }).join('');
 }
 
 function articleList(posts, root) {
@@ -309,19 +337,24 @@ const home = `<section class="hero-stage"><div class="hero-block"><div class="he
     ${axis}</div>
   <div class="hero-tail" aria-hidden="true"></div>
 </section>
-<section class="recent" aria-labelledby="recent-title"><div class="section-head"><h2 id="recent-title">最近文章</h2><a href="archive/">查看归档 <span aria-hidden="true">↗</span></a></div>${articleList(articles.slice(0, 6), './')}</section>`;
+<section class="recent" aria-labelledby="topics-title"><div class="section-head"><h2 id="topics-title">专题</h2><a href="tech/">技术笔记 <span aria-hidden="true">↗</span></a></div><div class="article-list">${topicEntries('./')}</div></section>`;
 
 const pages = new Map([['index.html', page({current:'home', root:'./', body:home, pitch:true})]]);
 for (const [key, {label, description}] of Object.entries(categories)) {
   const topicNav = key === 'tech'
     ? `<nav class="topic-nav" aria-label="技术笔记分类">${Object.keys(topics).map(topic => topicLink(topic, '../')).join('')}</nav>`
     : '';
-  const body = `<header class="page-heading"><h1>${label}</h1><p>${description}</p></header>${topicNav}<section aria-label="文章列表">${articleList(articles.filter(post => post.category === key), '../')}</section>`;
+  const body = key === 'tech'
+    ? `<header class="page-heading"><h1>${label}</h1><p>${description}</p></header>${topicNav}<section aria-label="专题列表"><div class="article-list">${topicEntries('../')}</div></section>`
+    : `<header class="page-heading"><h1>${label}</h1><p>${description}</p></header><section aria-label="文章列表">${articleList(articles.filter(post => post.category === key), '../')}</section>`;
   pages.set(`${key}/index.html`, page({title:label, description, current:key, root:'../', body}));
 }
-for (const [key, {label, description}] of Object.entries(topics)) {
-  const body = `<header class="page-heading"><a class="back" href="../">← 技术笔记</a><h1>${label}</h1><p>${description}</p></header><section aria-label="文章列表">${articleList(articles.filter(post => post.topic === key), '../../')}</section>`;
-  pages.set(`tech/${key}/index.html`, page({title:label, description, root:'../../', body}));
+for (const [key, topic] of Object.entries(topics)) {
+  const heading = `<header class="page-heading" id="topic-reads"><a class="back" href="../">← 技术笔记</a><h1>${escape(topic.headline || topic.label)}</h1><p>${escape(topic.description)}</p></header><section aria-label="文章列表">${articleList(articles.filter(post => post.topic === key), '../../')}</section>`;
+  const scene = topic.scene
+    ? `<section class="topic-stage" aria-label="${escape(topic.headline || topic.label)} 三维架构"><iframe src="../../assets/${topic.scene}?embed=1" title="${escape(topic.headline || topic.label)}，可拖动旋转，向下滚动阅读文章" loading="eager"></iframe><a class="topic-cue" href="#topic-reads">向下滑动，阅读文章 <span aria-hidden="true">↓</span></a></section><div class="topic-copy">${heading}</div>`
+    : heading;
+  pages.set(`tech/${key}/index.html`, page({title: topic.headline || topic.label, description: topic.description, root: '../../', body: scene, bleed: Boolean(topic.scene)}));
 }
 const years = [...new Set(articles.map(post => post.date.slice(0, 4)))];
 const archiveSections = years.map(year => `<section class="archive-year"><h2>${year}</h2>${articleList(articles.filter(post => post.date.startsWith(year)), '../')}</section>`).join('');
@@ -345,7 +378,14 @@ for (const post of articles) {
 await rm('docs/posts', {recursive: true, force: true});
 await mkdir('docs/assets', {recursive: true});
 for (const asset of ['site.css', 'theme.js', 'timeline.js', 'lightbox.js', 'pitch.js', 'three.module.min.js', 'stadium.jpg', 'stadium-cover.webp', 'stadium-panorama.jpg', 'newsreader-italic-latin.woff2', 'newsreader-OFL.txt']) await copyFile(`assets/${asset}`, `docs/assets/${asset}`);
+await copyFile('dreaming-memory-3d.html', 'docs/assets/dreaming-memory-3d.html');
 const covers = new Set(articles.map(post => post.cover).filter(Boolean));
+// 文内插图：从 markdown 渲染后的 HTML 里抽 ../../assets/xxx
+for (const post of articles) {
+  const re = /(?:src|href)="(?:\.\.\/)+assets\/([a-z0-9._-]+\.(?:png|jpe?g|webp|gif))"/gi;
+  let m;
+  while ((m = re.exec(post.body || '')) !== null) covers.add(m[1]);
+}
 for (const cover of covers) await copyFile(`assets/${cover}`, `docs/assets/${cover}`);
 await writeFile('docs/.nojekyll', '');
 for (const [path, html] of pages) {

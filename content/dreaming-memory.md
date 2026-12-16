@@ -2,7 +2,7 @@
 title: dsh-dreaming-memory：给 Agent 装上离线长期记忆的 Harness 插件(1)
 date: 2026-12-13
 category: tech
-topic: agent
+topic: dsh
 summary: 借鉴 songe 的空闲巩固思路，不改模型权重，把对话整理成可读可回滚的结构化记忆
 cover: dreaming-memory-architecture.png
 ---
@@ -161,15 +161,9 @@ Extractor 的输出必须符合 `schemas/memory.schema.json`：type 只能是六
 
 ### 检索升级
 
-当前 Retriever 只做 importance + type 过滤取 top-k，没有语义检索。这是有意的 MVP 选择：不引入 embedding 依赖，保证完全离线可运行。
+当时 Retriever 只做 importance + type 过滤取 top-k，没有语义检索。这是有意的 MVP 选择：不引入 embedding 依赖，保证完全离线可运行。
 
-后续可以增加三层：
-
-- **BM25 关键词检索**：基于词项统计，不需要嵌入模型，擅长精确命中实体、编号、术语，作为可解释的检索起点。
-- **向量召回**：把 content 转稠密向量，用余弦相似度查找近邻。需要额外依赖，但能命中语义相关、用词不同的记忆。
-- **混合检索 + 重排**：先按查询类型路由，再混合 BM25 和向量召回，最后重排。Generative Agents 的经典评分是"重要性 × 时间近因 × 相关性"。
-
-新增检索通道时，需要注意上一篇提到的 Anthropic《Introducing Contextual Retrieval》：chunk 容易丢失原文档的定位信息，检索结果需要带上来源上下文，而不是只提供一句孤立的 content。
+这一层已经在[第三篇](../dreaming-memory-hybrid-recall/)落地：本地 BGE 向量召回 + BM25 + importance/近因重排；`index.json` 仍是真相源，向量索引可重建。关掉 Embedding 时行为与 M4 一致。
 
 ### 巩固质量
 

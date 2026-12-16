@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="给 DeepSeek Harness 装上离线长期记忆。先看三维架构，再读插件实现和后台安全闸门。">
+  <meta name="color-scheme" content="light dark">
+  <title>DSH · Dreaming Memory · SHENHUA</title>
+  <link rel="stylesheet" href="../../assets/site.css?v=49d9c6c272ba">
+  <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
+  <script src="../../assets/theme.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <div class="header-brand"><a class="site-brand" href="../../" aria-label="LEIBGO SHENHUA 首页"><span class="brand-word" aria-hidden="true"><span class="brand-char brand-lead">L</span><span class="brand-char" data-drop style="animation-range: 250px 330px">E</span><span class="brand-char" data-drop style="animation-range: 230px 310px">I</span><span class="brand-char">B</span><span class="brand-char" data-drop style="animation-range: 190px 270px">G</span><span class="brand-char" data-drop style="animation-range: 170px 250px">O</span><span class="brand-char brand-rule">|</span><span class="brand-char">S</span><span class="brand-char">H</span><span class="brand-char" data-drop style="animation-range: 90px 170px">E</span><span class="brand-char" data-drop style="animation-range: 70px 150px">N</span><span class="brand-char" data-drop style="animation-range: 50px 130px">H</span><span class="brand-char" data-drop style="animation-range: 30px 110px">U</span><span class="brand-char" data-drop style="animation-range: 10px 90px">A</span></span></a></div>
+      <nav class="site-nav" id="site-nav" aria-label="主导航"><a href="../../">首页</a><a href="../../life/">生活记录</a><a href="../../tech/">技术笔记</a><a href="../../archive/">归档</a><a href="../../about/">关于我</a></nav>
+      <div class="header-actions">
+        <button id="theme-toggle" class="icon-button" type="button" hidden>☾</button>
+        <button id="nav-toggle" class="icon-button nav-toggle" type="button" aria-label="展开导航" aria-controls="site-nav" aria-expanded="false" hidden><span aria-hidden="true">☰</span></button>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="topic-main"><section class="topic-stage" aria-label="DSH · Dreaming Memory 三维架构"><iframe src="../../assets/dreaming-memory-3d.html?embed=1" title="DSH · Dreaming Memory，可拖动旋转，向下滚动阅读文章" loading="eager"></iframe><a class="topic-cue" href="#topic-reads">向下滑动，阅读文章 <span aria-hidden="true">↓</span></a></section><div class="topic-copy"><header class="page-heading" id="topic-reads"><a class="back" href="../">← 技术笔记</a><h1>DSH · Dreaming Memory</h1><p>给 DeepSeek Harness 装上离线长期记忆。先看三维架构，再读插件实现和后台安全闸门。</p></header><section aria-label="文章列表"><div class="article-list"><article class="entry">
+    <div class="entry-meta"><span class="category tech">技术笔记</span><a class="category tech" href="../../tech/dsh/">DSH</a><time datetime="2026-12-16">2026.12.16</time></div>
+    <h3 class="entry-title"><a href="../../posts/dreaming-memory-hybrid-recall/">dsh-dreaming-memory：用本地 Embedding 把记忆召回从 importance top-k 升级到混合检索(3) <span aria-hidden="true">↗</span></a></h3>
+    <p>引入本地 BGE Embedding 与 BM25，按语义相关度、关键词、重要性、近因重排后注入上下文；index.json 仍是真相源</p>
+  </article><article class="entry">
+    <div class="entry-meta"><span class="category tech">技术笔记</span><a class="category tech" href="../../tech/dsh/">DSH</a><time datetime="2026-12-14">2026.12.14</time></div>
+    <h3 class="entry-title"><a href="../../posts/dreaming-memory-safety/">dsh-dreaming-memory：给后台记忆整理加上中断、费用熔断与审计日志(2) <span aria-hidden="true">↗</span></a></h3>
+    <p>给空闲跑的记忆整理任务装三道闸：批次边界中断、费用熔断和审计日志，停得下来、算得清、查得到</p>
+  </article><article class="entry">
+    <div class="entry-meta"><span class="category tech">技术笔记</span><a class="category tech" href="../../tech/dsh/">DSH</a><time datetime="2026-12-13">2026.12.13</time></div>
+    <h3 class="entry-title"><a href="../../posts/dreaming-memory/">dsh-dreaming-memory：给 Agent 装上离线长期记忆的 Harness 插件(1) <span aria-hidden="true">↗</span></a></h3>
+    <p>借鉴 songe 的空闲巩固思路，不改模型权重，把对话整理成可读可回滚的结构化记忆</p>
+  </article></div></section></div></main>
+  <footer class="shell site-footer"><a href="../../">SHENHUA</a><a href="../../about/">关于我 ↗</a></footer>
+</body>
+</html>

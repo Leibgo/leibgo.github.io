@@ -2,14 +2,14 @@
 title: dsh-dreaming-memory：给后台记忆整理加上中断、费用熔断与审计日志(2)
 date: 2026-12-14
 category: tech
-topic: agent
+topic: dsh
 summary: 给空闲跑的记忆整理任务装三道闸：批次边界中断、费用熔断和审计日志，停得下来、算得清、查得到
 cover: dreaming-memory-safety.png
 ---
 
-> **摘要**：给 dreaming-memory 的 Agent 离线记忆整理流水线增加批次边界中断、Token 预算熔断、jsonl 审计日志，支持安全后台自动跑；
+> **摘要**：给 dreaming-memory 的 Agent 离线记忆整理流水线增加批次边界中断、Token 预算熔断、jsonl 审计日志，支持安全后台自动跑。
 
-[上一篇](../dreaming-memory/) 我们打通了Agent离线记忆整理的完整执行链路。但当时的流水线有个硬伤：一旦启动就会一口气跑完，中途没有可靠的停止手段。后续这套任务要交给系统空闲调度自动运行——用户不在、后台悄悄跑、不断调用外部LLM接口、还会直接修改本地记忆文件。放任这样裸跑风险很高。
+[上一篇](../dreaming-memory/) 我们打通了 Agent 离线记忆整理的完整执行链路。但当时的流水线有个硬伤：一旦启动就会一口气跑完，中途没有可靠的停止手段。后续这套任务要交给系统空闲调度自动运行——用户不在、后台悄悄跑、不断调用外部LLM接口、还会直接修改本地记忆文件。放任这样裸跑风险很高。
 
 想要放心把任务交给后台自动执行，必须解决三件事：**任务能不能安全停下、开销能不能可控、做过什么能不能事后追溯**。而这三个能力，我们全部挂载在**批次处理边界**上实现，并遵循同一条恢复原则：**已经提交的批次不回退，停止只影响还没开始的批次**。
 
@@ -151,6 +151,7 @@ budget:
 ## 参考资料
 
 - [上一篇：dsh-dreaming-memory 给 Agent 装上离线长期记忆](../dreaming-memory/)
+- [下一篇：用本地 Embedding 把记忆召回升级到混合检索](../dreaming-memory-hybrid-recall/)
 - [songe · A training engine for your local model](https://github.com/sous-labs/songe)
 
 ***

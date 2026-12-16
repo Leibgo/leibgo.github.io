@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>dsh-dreaming-memory · 索引同步</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Inter', -apple-system, sans-serif; background: #f7f7f5; color: #1a1a1a; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 28px 24px 40px; }
+  h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+  .subtitle { font-size: 13px; color: #888; margin-top: 4px; margin-bottom: 16px; }
+  .diagram-card {
+    background: #fff; border-radius: 16px; border: 1px solid #eaeaea;
+    padding: 20px 12px 12px; box-shadow: 0 1px 6px rgba(0,0,0,0.04);
+  }
+  svg { display: block; width: 100%; height: auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>dsh-dreaming-memory · 派生索引同步</h1>
+  <div class="subtitle">index.json 是真相源；embeddings.npz / bm25.json / memory.md 均可重建</div>
+  <div class="diagram-card">
+    <svg viewBox="0 0 1080 520" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="m-main" markerWidth="10" markerHeight="8" refX="8" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
+          <path d="M0,0 L8,3.5 L0,7" fill="#e8753a"/>
+        </marker>
+        <marker id="m-blue" markerWidth="10" markerHeight="8" refX="8" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
+          <path d="M0,0 L8,3.5 L0,7" fill="#4a7ab8"/>
+        </marker>
+        <filter id="card-shadow" x="-10%" y="-10%" width="120%" height="135%">
+          <feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-color="#000" flood-opacity="0.07"/>
+        </filter>
+      </defs>
+      <rect width="1080" height="520" fill="#ffffff"/>
+
+      <rect x="40" y="40" width="300" height="400" rx="12" fill="#faf8f2" stroke="#ece8de"/>
+      <text x="58" y="68" font-family="Inter,sans-serif" font-size="12" font-weight="700" fill="#888">WRITE PATH</text>
+      <text x="58" y="84" font-family="Inter,sans-serif" font-size="10.5" fill="#aaa">巩固写入</text>
+
+      <rect x="370" y="40" width="300" height="400" rx="12" fill="#f8f8f6" stroke="#ebebeb"/>
+      <text x="388" y="68" font-family="Inter,sans-serif" font-size="12" font-weight="700" fill="#888">SOURCE OF TRUTH</text>
+      <text x="388" y="84" font-family="Inter,sans-serif" font-size="10.5" fill="#aaa">唯一真相源</text>
+
+      <rect x="700" y="40" width="340" height="400" rx="12" fill="#f4f7fa" stroke="#e0e8f0"/>
+      <text x="718" y="68" font-family="Inter,sans-serif" font-size="12" font-weight="700" fill="#888">DERIVED INDEXES</text>
+      <text x="718" y="84" font-family="Inter,sans-serif" font-size="10.5" fill="#aaa">派生索引 · 可重建</text>
+
+      <rect x="70" y="130" width="240" height="70" rx="10" fill="#fff" stroke="#e0e0e0" filter="url(#card-shadow)"/>
+      <text x="190" y="160" text-anchor="middle" font-family="Inter,sans-serif" font-size="14" font-weight="600" fill="#222">Memory Writer</text>
+      <text x="190" y="180" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" fill="#999">写完一批 / 一轮 run 结束</text>
+
+      <rect x="70" y="250" width="240" height="70" rx="10" fill="#fff" stroke="#e0e0e0" filter="url(#card-shadow)"/>
+      <text x="190" y="280" text-anchor="middle" font-family="Inter,sans-serif" font-size="14" font-weight="600" fill="#222">IndexSync</text>
+      <text x="190" y="300" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" fill="#999">失败只打日志 · 不阻断巩固</text>
+
+      <rect x="70" y="360" width="240" height="50" rx="10" fill="#fff" stroke="#dadada" stroke-dasharray="3,2" filter="url(#card-shadow)"/>
+      <text x="190" y="390" text-anchor="middle" font-family="Inter,sans-serif" font-size="13" font-weight="600" fill="#222">rebuild-index</text>
+
+      <rect x="400" y="180" width="240" height="110" rx="10" fill="#fff" stroke="#4a7ab8" stroke-width="1.8" filter="url(#card-shadow)"/>
+      <text x="520" y="220" text-anchor="middle" font-family="Inter,sans-serif" font-size="16" font-weight="700" fill="#222">index.json</text>
+      <text x="520" y="244" text-anchor="middle" font-family="Inter,sans-serif" font-size="12" fill="#4a7ab8">唯一真相源</text>
+      <text x="520" y="266" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" fill="#999">git · 可读 · 可回滚</text>
+
+      <rect x="730" y="120" width="280" height="72" rx="10" fill="#fff" stroke="#e0e0e0" filter="url(#card-shadow)"/>
+      <text x="870" y="148" text-anchor="middle" font-family="Inter,sans-serif" font-size="14" font-weight="600" fill="#222">memory.md</text>
+      <text x="870" y="168" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" fill="#999">render_markdown 派生视图</text>
+
+      <rect x="730" y="220" width="280" height="72" rx="10" fill="#fff" stroke="#e0e0e0" filter="url(#card-shadow)"/>
+      <text x="870" y="248" text-anchor="middle" font-family="Inter,sans-serif" font-size="14" font-weight="600" fill="#222">embeddings.npz</text>
+      <text x="870" y="268" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" fill="#999">增量 embed · content hash 变更才重算</text>
+
+      <rect x="730" y="320" width="280" height="72" rx="10" fill="#fff" stroke="#e0e0e0" filter="url(#card-shadow)"/>
+      <text x="870" y="348" text-anchor="middle" font-family="Inter,sans-serif" font-size="14" font-weight="600" fill="#222">bm25.json</text>
+      <text x="870" y="368" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" fill="#999">active 记忆词项统计全量重建</text>
+
+      <path d="M190 200 L190 250" stroke="#e8753a" stroke-width="2.5" fill="none" marker-end="url(#m-main)"/>
+      <path d="M310 165 L400 220" stroke="#e8753a" stroke-width="2.5" fill="none" marker-end="url(#m-main)"/>
+      <path d="M310 285 L400 240" stroke="#e8753a" stroke-width="2.5" fill="none" marker-end="url(#m-main)"/>
+      <path d="M640 235 L730 156" stroke="#4a7ab8" stroke-width="2" fill="none" marker-end="url(#m-blue)"/>
+      <path d="M640 235 L730 256" stroke="#4a7ab8" stroke-width="2" fill="none" marker-end="url(#m-blue)"/>
+      <path d="M640 235 L730 356" stroke="#4a7ab8" stroke-width="2" fill="none" marker-end="url(#m-blue)"/>
+      <path d="M190 410 L400 290" stroke="#555" stroke-width="1.5" fill="none" stroke-dasharray="5,3" marker-end="url(#m-main)"/>
+
+      <text x="540" y="480" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" fill="#4a7ab8" font-style="italic">删掉派生索引可重建；删掉 index.json 才是丢记忆</text>
+    </svg>
+  </div>
+</div>
+</body>
+</html>

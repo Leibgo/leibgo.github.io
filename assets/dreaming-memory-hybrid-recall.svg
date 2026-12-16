@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560">
+  <defs>
+    <marker id="m-main" markerWidth="10" markerHeight="8" refX="8" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,3.5 L0,7" fill="#e8753a"/>
+    </marker>
+    <filter id="card-shadow" x="-8%" y="-8%" width="116%" height="130%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.4" flood-color="#000" flood-opacity="0.07"/>
+    </filter>
+  </defs>
+  <rect width="1200" height="560" fill="#ffffff"/>
+
+  <rect x="24" y="20" width="276" height="500" rx="12" fill="#faf8f2" stroke="#ece8de"/>
+  <text x="42" y="46" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="12" font-weight="700" fill="#888" letter-spacing="0.4">01  QUERY &amp; FILTER</text>
+  <text x="42" y="62" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="11" fill="#aaa">查询与过滤</text>
+
+  <rect x="316" y="20" width="536" height="500" rx="12" fill="#f8f8f6" stroke="#ebebeb"/>
+  <text x="334" y="46" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="12" font-weight="700" fill="#888" letter-spacing="0.4">02  DUAL RETRIEVAL</text>
+  <text x="334" y="62" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="11" fill="#aaa">双通道召回</text>
+
+  <rect x="868" y="20" width="308" height="500" rx="12" fill="#f4f7fa" stroke="#e0e8f0"/>
+  <text x="886" y="46" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="12" font-weight="700" fill="#888" letter-spacing="0.4">03  RERANK &amp; INJECT</text>
+  <text x="886" y="62" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="11" fill="#aaa">重排与注入</text>
+
+  <!-- left -->
+  <rect x="52" y="96" width="220" height="68" rx="10" fill="#fff" stroke="#e0e0e0" filter="url(#card-shadow)"/>
+  <text x="162" y="124" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="14" font-weight="600" fill="#222">Query</text>
+  <text x="162" y="144" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="11" fill="#999">当前对话 / 检索主题</text>
+
+  <rect x="52" y="200" width="220" height="76" rx="10" fill="#fff" stroke="#c4c4c4" stroke-width="1.2" filter="url(#card-shadow)"/>
+  <text x="162" y="228" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="14" font-weight="600" fill="#222">index.json</text>
+  <text x="162" y="248" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="11" fill="#999">真相源 · active / type</text>
+  <text x="162" y="264" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="11" fill="#999">min_importance 过滤</text>
+
+  <rect x="52" y="320" width="220" height="68" rx="10" fill="#fff" stroke="#e0e0e0" filter="url(#card-shadow)"/>
+  <text x="162" y="348" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="14" font-weight="600" fill="#222">候选池</text>
+  <text x="162" y="368" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="11" fill="#999">过滤后的 Memory 列表</text>
+
+  <!-- mid row 1 -->
+  <rect x="340" y="96" width="196" height="68" rx="10" fill="#fff" stroke="#e0e0e0" filter="url(#card-shadow)"/>
+  <text x="438" y="122" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="13" font-weight="600" fill="#222">EmbeddingClient</text>
+  <text x="438" y="142" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="10.5" fill="#999">BGE · /v1/embeddings</text>
+
+  <rect x="564" y="96" width="196" height="68" rx="10" fill="#fff" stroke="#e0e0e0" filter="url(#card-shadow)"/>
+  <text x="662" y="122" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="13" font-weight="600" fill="#222">VectorIndex</text>
+  <text x="662" y="142" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="10.5" fill="#999">embeddings.npz · 余弦 top-N</text>
+
+  <!-- mid row 2 -->
+  <rect x="340" y="320" width="196" height="68" rx="10" fill="#fff" stroke="#e0e0e0" filter="url(#card-shadow)"/>
+  <text x="438" y="346" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="13" font-weight="600" fill="#222">BM25Index</text>
+  <text x="438" y="366" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="10.5" fill="#999">bm25.json · 词项统计</text>
+
+  <rect x="564" y="320" width="196" height="68" rx="10" fill="#fff" stroke="#e0e0e0" filter="url(#card-shadow)"/>
+  <text x="662" y="346" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="13" font-weight="600" fill="#222">BM25 Search</text>
+  <text x="662" y="366" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="10.5" fill="#999">Okapi 打分 · top-N</text>
+
+  <!-- merge, aligned with prompt row -->
+  <rect x="420" y="428" width="280" height="64" rx="10" fill="#fff" stroke="#e8753a" stroke-width="1.6" filter="url(#card-shadow)"/>
+  <text x="560" y="454" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="14" font-weight="600" fill="#222">Candidate Merge</text>
+  <text x="560" y="474" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="11" fill="#999">双通道合并 · 去重</text>
+
+  <!-- right stack -->
+  <rect x="892" y="88" width="260" height="84" rx="10" fill="#fff" stroke="#e8753a" stroke-width="1.6" filter="url(#card-shadow)"/>
+  <text x="1022" y="114" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="14" font-weight="600" fill="#222">Rerank</text>
+  <text x="1022" y="134" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="11" fill="#666">semantic 0.45 · bm25 0.25</text>
+  <text x="1022" y="152" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="11" fill="#666">importance 0.20 · recency 0.10</text>
+
+  <rect x="892" y="236" width="260" height="68" rx="10" fill="#fff" stroke="#e0e0e0" filter="url(#card-shadow)"/>
+  <text x="1022" y="264" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="14" font-weight="600" fill="#222">Injector</text>
+  <text x="1022" y="284" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="11" fill="#999"># Relevant Memory · score</text>
+
+  <rect x="892" y="428" width="260" height="64" rx="10" fill="#fff" stroke="#c4c4c4" stroke-width="1.2" filter="url(#card-shadow)"/>
+  <circle cx="924" cy="460" r="12" fill="#eef3f8" stroke="#4a7ab8" stroke-width="1.4"/>
+  <text x="924" y="464" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="12" fill="#4a7ab8">↻</text>
+  <text x="1006" y="454" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="13" font-weight="600" fill="#222">Prompt Context</text>
+  <text x="1006" y="474" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="10.5" fill="#999">注入下一轮对话</text>
+
+  <!-- arrows: orthogonal only -->
+  <path d="M162 164 L162 200" stroke="#e8753a" stroke-width="2.4" fill="none" marker-end="url(#m-main)"/>
+  <path d="M162 276 L162 320" stroke="#e8753a" stroke-width="2.4" fill="none" marker-end="url(#m-main)"/>
+  <text x="172" y="304" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="10" fill="#aaa">过滤</text>
+
+  <path d="M272 130 L340 130" stroke="#e8753a" stroke-width="2.4" fill="none" marker-end="url(#m-main)"/>
+  <text x="286" y="122" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="10" fill="#aaa">embed query</text>
+  <path d="M536 130 L564 130" stroke="#e8753a" stroke-width="2.4" fill="none" marker-end="url(#m-main)"/>
+
+  <path d="M272 354 L340 354" stroke="#e8753a" stroke-width="2.4" fill="none" marker-end="url(#m-main)"/>
+  <text x="286" y="346" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="10" fill="#aaa">allowed ids</text>
+  <path d="M536 354 L564 354" stroke="#e8753a" stroke-width="2.4" fill="none" marker-end="url(#m-main)"/>
+
+  <!-- 候选池 → VectorIndex：先到列间，再上，再右 -->
+  <path d="M272 340 L304 340 L304 130" stroke="#e8753a" stroke-width="2" fill="none"/>
+  <text x="236" y="332" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="9.5" fill="#aaa"></text>
+
+  <!-- VectorIndex → Merge：右侧竖槽再下再左 -->
+  <path d="M760 130 L818 130 L818 460 L700 460" stroke="#e8753a" stroke-width="2.4" fill="none" marker-end="url(#m-main)"/>
+  <!-- BM25 Search → Merge -->
+  <path d="M662 388 L662 428" stroke="#e8753a" stroke-width="2.4" fill="none" marker-end="url(#m-main)"/>
+
+  <!-- Merge → Rerank：先到列间竖槽，再上，再右 -->
+  <path d="M700 460 L848 460 L848 130 L892 130" stroke="#e8753a" stroke-width="2.4" fill="none" marker-end="url(#m-main)"/>
+
+  <path d="M1022 172 L1022 236" stroke="#e8753a" stroke-width="2.4" fill="none" marker-end="url(#m-main)"/>
+  <path d="M1022 304 L1022 428" stroke="#e8753a" stroke-width="2.4" fill="none" marker-end="url(#m-main)"/>
+
+  <text x="600" y="538" text-anchor="middle" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="11" fill="#4a7ab8">无 query / Embedding 不可用 → 回退 importance top-k</text>
+</svg>

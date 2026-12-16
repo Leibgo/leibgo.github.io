@@ -6,7 +6,8 @@
   <meta name="description" content="评测 Agent 不能只看最终答案对不对，还要看过程干不干净、出事能不能恢复">
   <meta name="color-scheme" content="light dark">
   <title>Agent 评测框架 · SHENHUA</title>
-  <link rel="stylesheet" href="../../assets/site.css?v=35cf313d9e26">
+  <link rel="stylesheet" href="../../assets/site.css?v=49d9c6c272ba">
+  <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
   <script src="../../assets/theme.js" defer></script>
   <script src="../../assets/lightbox.js?v=419728a3721b" defer></script>
 </head>
@@ -23,7 +24,7 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/">← 技术笔记</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/agent/">Agent</a><span aria-hidden="true">·</span><time datetime="2026-12-05">2026 年 12 月 5 日</time><span aria-hidden="true">·</span><span>约 6 分钟</span></p><h1>Agent 评测框架</h1><p class="post-deck">评测 Agent 不能只看最终答案对不对，还要看过程干不干净、出事能不能恢复</p></header><figure class="post-cover"><a class="zoom" href="../../assets/agent-evaluation.png" aria-label="查看大图"><img src="../../assets/agent-evaluation.png" alt="Agent 评测框架"></a></figure><div class="prose"><h2 id="1-概述">1. 概述<a class="heading-anchor" href="#1-概述" aria-label="本节链接">#</a></h2>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/">← 技术笔记</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/agent/">Agent 架构</a><span aria-hidden="true">·</span><time datetime="2026-12-05">2026 年 12 月 5 日</time><span aria-hidden="true">·</span><span>约 6 分钟</span></p><h1>Agent 评测框架</h1><p class="post-deck">评测 Agent 不能只看最终答案对不对，还要看过程干不干净、出事能不能恢复</p></header><figure class="post-cover"><a class="zoom" href="../../assets/agent-evaluation.png" aria-label="查看大图"><img src="../../assets/agent-evaluation.png" alt="Agent 评测框架"></a></figure><div class="prose"><h2 id="1-概述">1. 概述<a class="heading-anchor" href="#1-概述" aria-label="本节链接">#</a></h2>
 <p>Agent 的评测对象不同于传统模型输出。Agent 会在多轮交互中调用工具、修改环境状态，并根据中间结果调整策略。因此，仅检查最终答案是否正确不足以判断其生产可用性。一个 Agent 可能给出正确的最终结论，但在执行过程中调用了错误工具、修改了无关状态、泄露了敏感信息，或在中断后无法恢复。</p>
 <p>生产级 Agent 评测应同时覆盖三个方面：最终结果是否达成、执行轨迹是否可接受、运行时表现与安全边界是否满足要求。评测流程应形成闭环，使失败案例能够回流到测试集与能力更新中。</p>
 <h2 id="2-评测框架-三层分类">2. 评测框架：三层分类<a class="heading-anchor" href="#2-评测框架-三层分类" aria-label="本节链接">#</a></h2>
