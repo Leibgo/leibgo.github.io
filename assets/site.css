@@ -291,20 +291,20 @@ a.category:hover { color: var(--ink); text-decoration: underline; text-underline
 .post { max-width: 1000px; margin: auto; padding-top: 2.2rem; }
 .post .back { display: inline-block; font-size: .85rem; }
 .post-head { margin-top: 2.1rem; padding-bottom: 1.6rem; border-bottom: 1px solid var(--line); }
-.post-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 1.05rem; color: var(--muted); font-size: .79rem; }
+.post-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 1.05rem; color: var(--muted); font: 400 .79rem/1.5 "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace; letter-spacing: .01em; }
 .post-kicker time { font-variant-numeric: tabular-nums; }
-.post-kicker .category { font-size: .79rem; }
-.post-head h1 { margin: 0; font-family: var(--display); font-size: clamp(1.6rem, 3vw, 2.2rem); line-height: 1.38; letter-spacing: -.012em; }
-.post-deck { margin: 1rem 0 0; color: var(--muted); font-size: 1.02rem; line-height: 1.75; }
+.post-kicker .category { font-family: inherit; font-size: .79rem; }
+.post-head h1 { margin: 0; font-family: Inter, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; font-size: clamp(1.6rem, 3vw, 2.2rem); font-weight: 600; line-height: 1.38; letter-spacing: -.0475em; }
+.post-deck { margin: 1rem 0 0; color: var(--muted); font-size: 1.02rem; line-height: 1.75; letter-spacing: normal; }
 .post-head .example { margin: .9rem 0 0; color: var(--muted); font-size: .85rem; }
 .post-cover { margin: 2rem 0 2.4rem; }
 .post-cover img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: .6rem; }
 
-.prose { font-size: 1rem; line-height: 1.85; overflow-wrap: anywhere; }
+.prose { font-size: 1rem; font-weight: 400; line-height: 1.85; letter-spacing: normal; overflow-wrap: anywhere; }
 .prose > :first-child { margin-top: 0; }
 .prose p { margin: 0 0 1.1em; }
-.prose h2 { margin: 2.5em 0 .8em; font-size: 1.4rem; line-height: 1.45; letter-spacing: -.005em; }
-.prose h3 { margin: 2em 0 .65em; font-size: 1.1rem; line-height: 1.5; }
+.prose h2 { margin: 2.5em 0 .8em; font-size: 1.4rem; font-weight: 600; line-height: 1.45; letter-spacing: -.04em; }
+.prose h3 { margin: 2em 0 .65em; font-size: 1.1rem; font-weight: 600; line-height: 1.5; letter-spacing: -.04em; }
 .prose ul, .prose ol { margin: 0 0 1.1em; padding-left: 1.35em; }
 .prose li { margin: .35em 0; }
 .prose li::marker { color: var(--muted); }
@@ -320,13 +320,14 @@ a.category:hover { color: var(--ink); text-decoration: underline; text-underline
 .prose figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: .5rem; }
 .prose figcaption { margin-top: .7rem; color: var(--muted); font-size: .82rem; line-height: 1.6; }
 .prose code { font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace; }
-.prose :not(pre) > code { padding: .12em .38em; border-radius: .28rem; background: var(--soft); font-size: .88em; }
+.prose strong, .prose b { font-weight: 500; }
+.prose :not(pre) > code { padding: .12em .38em; border-radius: .28rem; background: var(--soft); font-size: .88em; font-weight: 500; }
 .prose pre { overflow: auto; margin: 1.6em 0; padding: 1rem 1.15rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--soft); font-size: .88rem; line-height: 1.75; }
 .prose pre code { font-size: inherit; }
 .prose table { display: block; max-width: 100%; overflow: auto; margin: 1.6em 0; border-collapse: collapse; font-size: .92rem; }
 .prose th, .prose td { border: 1px solid var(--line); padding: .5rem .7rem; text-align: left; vertical-align: top; }
 .prose th { white-space: nowrap; }
-.prose th { background: var(--soft); font-weight: 650; }
+.prose th { background: var(--soft); font-weight: 500; }
 .prose hr { margin: 2.6em 0; border: 0; border-top: 1px solid var(--line); }
 /* Clickable figures open in a full-screen viewer (assets/lightbox.js). */
 .zoom { display: block; cursor: zoom-in; }
