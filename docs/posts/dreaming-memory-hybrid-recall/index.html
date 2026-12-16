@@ -6,7 +6,8 @@
   <meta name="description" content="引入本地 BGE Embedding 与 BM25，按语义相关度、关键词、重要性、近因重排后注入上下文；index.json 仍是真相源">
   <meta name="color-scheme" content="light dark">
   <title>dsh-dreaming-memory：用本地 Embedding 把记忆召回从 importance top-k 升级到混合检索(3) · SHENHUA</title>
-  <link rel="stylesheet" href="../../assets/site.css?v=49d9c6c272ba">
+  <link rel="stylesheet" href="../../assets/site.css?v=a9e19331587d">
+  <link rel="stylesheet" href="../../assets/katex/katex.min.css?v=f787891b550d">
   <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
   <script src="../../assets/theme.js" defer></script>
   <script src="../../assets/lightbox.js?v=419728a3721b" defer></script>
@@ -25,102 +26,97 @@
     </div>
   </header>
   <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/">← 技术笔记</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/dsh/">DSH</a><span aria-hidden="true">·</span><time datetime="2026-12-16">2026 年 12 月 16 日</time><span aria-hidden="true">·</span><span>约 5 分钟</span></p><h1>dsh-dreaming-memory：用本地 Embedding 把记忆召回从 importance top-k 升级到混合检索(3)</h1><p class="post-deck">引入本地 BGE Embedding 与 BM25，按语义相关度、关键词、重要性、近因重排后注入上下文；index.json 仍是真相源</p></header><figure class="post-cover"><a class="zoom" href="../../assets/dreaming-memory-hybrid-recall.png" aria-label="查看大图"><img src="../../assets/dreaming-memory-hybrid-recall.png" alt="dsh-dreaming-memory：用本地 Embedding 把记忆召回从 importance top-k 升级到混合检索(3)"></a></figure><div class="prose"><blockquote>
-<p><strong>摘要</strong>：前两篇打通了离线巩固与运行安全。本篇补上检索侧：用本地 OpenAI 兼容的 BGE Embedding 做向量召回，叠加 BM25，再与 importance、时间近因混合重排。向量索引是派生数据，关掉 Embedding 仍可回退到原来的 importance top-k。</p>
+<p><strong>摘要</strong>：前两篇完成了离线巩固与运行安全。本篇补齐检索侧：以本地 OpenAI 兼容的 BGE Embedding 做向量召回，叠加 BM25，再与 importance、时间近因混合重排。向量索引为派生数据；关闭 Embedding 时回退到 importance top-k。</p>
 </blockquote>
-<p><a href="../dreaming-memory/">第一篇</a> 把「空闲巩固 → 结构化记忆 → 按需注入」跑通了；<a href="../dreaming-memory-safety/">第二篇</a> 给巩固流水线加了中断、熔断和审计。当时检索故意停在很薄的一层：按 <code>status</code> / <code>type</code> / <code>importance</code> 过滤后取 top-k。这能保证完全离线、不引入 embedding 依赖，但也留下一个明显缺口——<strong>进上下文的不一定是当前问题最相关的记忆</strong>。</p>
-<p>本篇记录我们怎么把这一层换成混合检索。</p>
+<p><a href="../dreaming-memory/">第一篇</a> 打通了「空闲巩固 → 结构化记忆 → 按需注入」；<a href="../dreaming-memory-safety/">第二篇</a> 为巩固流水线补上中断、熔断与审计。当时的检索层刻意保持很薄：按 <code>status</code> / <code>type</code> / <code>importance</code> 过滤后取 top-k，以保证可完全离线、不引入 embedding 依赖。代价是注入结果未必对应当前问题。</p>
+<p>本篇说明如何将该层替换为混合检索。</p>
 <figure><a class="zoom" href="../../assets/dreaming-memory-hybrid-recall.png" aria-label="查看大图"><img src="../../assets/dreaming-memory-hybrid-recall.png" alt="混合召回流程：过滤 → 向量/BM25 → 重排 → 注入"></a><figcaption>图 1 · 混合召回流程：过滤 → 向量/BM25 → 重排 → 注入</figcaption></figure>
-<h2 id="背景-importance-top-k-卡在哪里">背景：importance top-k 卡在哪里<a class="heading-anchor" href="#背景-importance-top-k-卡在哪里" aria-label="本节链接">#</a></h2>
-<p>MVP 的 <code>retrieve</code> 逻辑很短：只保留 <code>active</code>，可选按 type 过滤，再按 importance 降序截断。Injector 把结果格式化成 <code># Relevant Memory</code> 段塞进 prompt。</p>
-<p>它解决的是「不全量注入」。没解决的是「和当前对话相关」。两条典型失败：</p>
+<h2 id="importance-top-k-的局限">importance top-k 的局限<a class="heading-anchor" href="#importance-top-k-的局限" aria-label="本节链接">#</a></h2>
+<p>MVP 的 <code>retrieve</code> 只保留 <code>active</code> 条目，可选按 type 过滤，再按 importance 降序截断；Injector 将其格式化为 <code># Relevant Memory</code> 写入 prompt。</p>
+<p>该策略控制了注入规模，但未按当前对话选题。两类典型偏差：</p>
 <ol>
-<li><strong>高分但跑题</strong>：某条 <code>user_preference</code> importance 很高，却和这次问题无关，仍然占掉 top-k 名额。</li>
-<li><strong>相关但排不上</strong>：用户换了一种说法问起约定，内容语义对得上，importance 一般，就被挤掉。</li>
+<li><strong>高 importance、低相关</strong>：例如某条 <code>user_preference</code> 分数很高，却与当前问题无关，仍占用 top-k 名额。</li>
+<li><strong>高相关、低排序</strong>：用户换表述问起既有约定，语义可命中，但 importance 一般，进不了 top-k。</li>
 </ol>
-<p>第一篇「后续工作」里写过检索升级的三层：BM25、向量召回、混合重排。这次把这三层一次落地，并把本地 Embedding 定成可选能力——不装、不开、挂了，巩固链路照常跑，召回退回旧行为。</p>
-<h2 id="这次做了什么">这次做了什么<a class="heading-anchor" href="#这次做了什么" aria-label="本节链接">#</a></h2>
-<p>目标可以压成一句话：<strong>query 进来时，按相关度挑记忆；没有 query 或 Embedding 不可用时，行为与 M4 一致。</strong></p>
-<p>具体改动：</p>
+<p>第一篇「后续工作」已列出检索升级的三层：BM25、向量召回、混合重排。本版将三层一并落地，并把本地 Embedding 设为可选：未安装、未启用或服务不可用时，巩固链路照常运行，召回回退到升级前行为。</p>
+<h2 id="改动范围">改动范围<a class="heading-anchor" href="#改动范围" aria-label="本节链接">#</a></h2>
+<p>设计目标可以概括为：存在 query 时按相关度选取记忆；无 query 或 Embedding 不可用时，行为与 M4 一致。</p>
+<p>主要组成：</p>
 <ol>
-<li><strong>Embedding 客户端</strong>：走 OpenAI 兼容的 <code>POST /v1/embeddings</code>，对接本机 BGE（默认 <code>BAAI/bge-small-zh-v1.5</code>）。Query 侧按 BGE-zh 惯例加检索指令前缀，document 侧不加。</li>
-<li><strong>派生索引</strong>：<code>store/embeddings.npz</code> 存向量；<code>store/bm25.json</code> 存词项统计。两者都从 <code>index.json</code> 派生，和 <code>memory.md</code> 同级。</li>
+<li><strong>Embedding 客户端</strong>：调用 OpenAI 兼容的 <code>POST /v1/embeddings</code>，对接本机 BGE（默认 <code>BAAI/bge-small-zh-v1.5</code>）。Query 侧按 BGE-zh 惯例添加检索指令前缀，document 侧不加。</li>
+<li><strong>派生索引</strong>：<code>store/embeddings.npz</code> 存放向量，<code>store/bm25.json</code> 存放词项统计；二者均由 <code>index.json</code> 派生，与 <code>memory.md</code> 同级。</li>
 <li><strong>混合召回</strong>：过滤 → 向量 top-N + BM25 top-N → 合并 → 加权重排 → 注入。</li>
-<li><strong>同步时机</strong>：pipeline 写完 / 渲染完后增量同步索引；也提供全量 <code>rebuild-index</code>。同步失败只打日志，不阻断巩固。</li>
+<li><strong>索引同步</strong>：pipeline 写入并渲染完成后增量同步；另提供全量 <code>rebuild-index</code>。同步失败仅记录日志，不阻断巩固。</li>
 </ol>
-<p>巩固侧去重仍用 Jaccard，本篇只动召回，两者解耦。</p>
-<h2 id="解决了什么问题">解决了什么问题<a class="heading-anchor" href="#解决了什么问题" aria-label="本节链接">#</a></h2>
+<p>巩固侧去重仍使用 Jaccard；本篇仅改动召回路径，二者保持解耦。</p>
+<h2 id="设计约束">设计约束<a class="heading-anchor" href="#设计约束" aria-label="本节链接">#</a></h2>
 <table>
 <thead>
 <tr>
-<th>问题</th>
-<th>做法</th>
+<th>约束</th>
+<th>对应做法</th>
 </tr>
 </thead>
 <tbody><tr>
-<td>只按重要性排序，和当前问题脱节</td>
+<td>排序不能只依赖重要性</td>
 <td>query embedding + 余弦近邻</td>
 </tr>
 <tr>
-<td>专有名词、编号、术语用词一变就丢</td>
-<td>BM25 精确通道</td>
+<td>专有名词、编号、术语需可精确命中</td>
+<td>BM25 通道</td>
 </tr>
 <tr>
-<td>语义近但过时的旧记忆压过新约定</td>
+<td>语义相近但过时的条目不应压过新约定</td>
 <td>近因衰减进入重排</td>
 </tr>
 <tr>
-<td>引入向量后担心真相源分裂</td>
-<td><code>index.json</code> 唯一真相源；向量/BM25 可重建</td>
+<td>引入向量后真相源不得分裂</td>
+<td><code>index.json</code> 为唯一真相源；向量/BM25 可重建</td>
 </tr>
 <tr>
-<td>Embedding 成为硬依赖</td>
-<td><code>mode=off</code> / 通道失败 → importance 回退</td>
+<td>Embedding 不得成为硬依赖</td>
+<td><code>mode=off</code> 或通道失败时回退 importance</td>
 </tr>
 </tbody></table>
-<p>一句话：巩固侧继续「写得克制、可审计」；召回侧补上「按当前问题挑」。</p>
-<h2 id="流程">流程<a class="heading-anchor" href="#流程" aria-label="本节链接">#</a></h2>
-<p>召回路径如图所示：query 同时走向量与 BM25；<code>index.json</code> 先做 status / type / importance 过滤；两路候选合并后加权重排，再交给 Injector。</p>
-<p>写入侧仍是原来的巩固 pipeline。多出来的一步是 run 结束后的索引同步：</p>
+<p>巩固侧继续强调写得克制、可审计；召回侧按当前问题选取条目。</p>
+<h2 id="召回与索引同步">召回与索引同步<a class="heading-anchor" href="#召回与索引同步" aria-label="本节链接">#</a></h2>
+<p>召回路径：query 并行进入向量与 BM25；<code>index.json</code> 先按 status / type / importance 过滤；两路候选合并后加权重排，再交给 Injector。</p>
+<p>写入侧仍是原有巩固 pipeline。run 结束后增加索引同步：</p>
 <figure><a class="zoom" href="../../assets/dreaming-memory-index-sync.png" aria-label="查看大图"><img src="../../assets/dreaming-memory-index-sync.png" alt="index.json 真相源与派生索引同步"></a><figcaption>图 2 · index.json 真相源与派生索引同步</figcaption></figure>
-<p>配置上 Embedding 有三种模式：<code>off</code>（关闭语义通道）、<code>local</code>（本机 BGE 服务）、<code>remote</code>（任意 OpenAI 兼容端点）。<code>enabled</code> 由 mode 推导：<code>off</code> 即关闭。</p>
-<h2 id="算法">算法<a class="heading-anchor" href="#算法" aria-label="本节链接">#</a></h2>
-<h3 id="1-向量召回-bge-余弦相似度">1. 向量召回：BGE + 余弦相似度<a class="heading-anchor" href="#1-向量召回-bge-余弦相似度" aria-label="本节链接">#</a></h3>
-<p>BGE（BAAI General Embedding）把短文本映射到固定维稠密向量。本机用 <code>bge-small-zh-v1.5</code>，对 Mac 一类机器更友好。服务暴露标准 embeddings 接口；客户端对 query 加前缀：</p>
+<p>Embedding 配置支持三种模式：<code>off</code>（关闭语义通道）、<code>local</code>（本机 BGE 服务）、<code>remote</code>（任意 OpenAI 兼容端点）。<code>enabled</code> 由 mode 推导，<code>off</code> 即关闭。</p>
+<h2 id="算法说明">算法说明<a class="heading-anchor" href="#算法说明" aria-label="本节链接">#</a></h2>
+<h3 id="向量召回-bge-与余弦相似度">向量召回：BGE 与余弦相似度<a class="heading-anchor" href="#向量召回-bge-与余弦相似度" aria-label="本节链接">#</a></h3>
+<p>BGE（BAAI General Embedding）将短文本映射为固定维稠密向量。本机默认使用 <code>bge-small-zh-v1.5</code>，资源占用更适合轻量设备。服务暴露标准 embeddings 接口；客户端对 query 添加前缀：</p>
 <pre><code class="language-text">为这个句子生成表示以用于检索：{query}
 </code></pre>
-<p>document（记忆 <code>content</code>）不加前缀。入库前对向量做 L2 归一化，检索时用点积，等价于余弦相似度，取 <code>vector_top_n</code>（默认 20）。</p>
-<h3 id="2-bm25-词项统计通道">2. BM25：词项统计通道<a class="heading-anchor" href="#2-bm25-词项统计通道" aria-label="本节链接">#</a></h3>
-<p>BM25 是经典的概率检索打分。我们对中英文做简易分词（英文/数字整词，中文按字），在 active 记忆上维护 df / tf / 平均文档长度，查询时按 Okapi BM25 打分，取 <code>bm25_top_n</code>。</p>
-<p>它不需要神经网络，擅长命中 <code>PROJ-8842</code>、<code>API_KEY_ROTATE_POLICY_V3</code> 这类实体与编号——向量模型有时反而会「平滑掉」精确匹配。</p>
-<h3 id="3-混合重排">3. 混合重排<a class="heading-anchor" href="#3-混合重排" aria-label="本节链接">#</a></h3>
-<p>两路召回合并去重后，用可配置权重打最终分：</p>
+<p>记忆 <code>content</code> 作为 document 不加前缀。入库前对向量做 L2 归一化，检索时用点积（等价于余弦相似度），取 <code>vector_top_n</code>（默认 20）。</p>
+<h3 id="bm25-词项统计通道">BM25：词项统计通道<a class="heading-anchor" href="#bm25-词项统计通道" aria-label="本节链接">#</a></h3>
+<p>BM25 是经典的概率检索打分。实现上对中英文做简易分词（英文/数字整词，中文按字），在 active 记忆上维护 df / tf / 平均文档长度，查询时按 Okapi BM25 打分，取 <code>bm25_top_n</code>。</p>
+<p>该通道不依赖神经网络，适合命中 <code>PROJ-8842</code>、<code>API_KEY_ROTATE_POLICY_V3</code> 等实体与编号；稠密向量有时会弱化这类精确匹配。</p>
+<h3 id="混合重排">混合重排<a class="heading-anchor" href="#混合重排" aria-label="本节链接">#</a></h3>
+<p>两路召回合并去重后，按可配置权重计算最终分：</p>
 <figure><a class="zoom" href="../../assets/dreaming-memory-rerank.png" aria-label="查看大图"><img src="../../assets/dreaming-memory-rerank.png" alt="混合重排：语义 · BM25 · importance · 近因"></a><figcaption>图 3 · 混合重排：语义 · BM25 · importance · 近因</figcaption></figure>
-<p>[
-score = w_{sem}\hat{s}<em>{sem} + w</em>{bm25}\hat{s}<em>{bm25} + w</em>{imp}\cdot importance + w_{rec}\cdot recency
-]</p>
+<span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>s</mi><mi>c</mi><mi>o</mi><mi>r</mi><mi>e</mi><mo>=</mo><msub><mi>w</mi><mrow><mi>s</mi><mi>e</mi><mi>m</mi></mrow></msub><msub><mover accent="true"><mi>s</mi><mo>^</mo></mover><mrow><mi>s</mi><mi>e</mi><mi>m</mi></mrow></msub><mo>+</mo><msub><mi>w</mi><mrow><mi>b</mi><mi>m</mi><mn>25</mn></mrow></msub><msub><mover accent="true"><mi>s</mi><mo>^</mo></mover><mrow><mi>b</mi><mi>m</mi><mn>25</mn></mrow></msub><mo>+</mo><msub><mi>w</mi><mrow><mi>i</mi><mi>m</mi><mi>p</mi></mrow></msub><mo>⋅</mo><mi>i</mi><mi>m</mi><mi>p</mi><mi>o</mi><mi>r</mi><mi>t</mi><mi>a</mi><mi>n</mi><mi>c</mi><mi>e</mi><mo>+</mo><msub><mi>w</mi><mrow><mi>r</mi><mi>e</mi><mi>c</mi></mrow></msub><mo>⋅</mo><mi>r</mi><mi>e</mi><mi>c</mi><mi>e</mi><mi>n</mi><mi>c</mi><mi>y</mi></mrow><annotation encoding="application/x-tex">score = w_{sem}\hat{s}_{sem} + w_{bm25}\hat{s}_{bm25} + w_{imp}\cdot importance + w_{rec}\cdot recency</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">score</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.02691em;">w</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0269em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">se</span><span class="mord mathnormal mtight">m</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">s</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1944em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">se</span><span class="mord mathnormal mtight">m</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.02691em;">w</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0269em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">bm</span><span class="mord mtight">25</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">s</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1944em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">bm</span><span class="mord mtight">25</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.7306em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.02691em;">w</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0269em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">im</span><span class="mord mathnormal mtight">p</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.854em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">im</span><span class="mord mathnormal">p</span><span class="mord mathnormal" style="margin-right:0.02778em;">or</span><span class="mord mathnormal">t</span><span class="mord mathnormal">an</span><span class="mord mathnormal">ce</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.5945em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.02691em;">w</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0269em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">rec</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">rece</span><span class="mord mathnormal">n</span><span class="mord mathnormal" style="margin-right:0.03588em;">cy</span></span></span></span></span>
 <ul>
-<li>(\hat{s}<em>{sem})、(\hat{s}</em>{bm25}) 各自在本轮候选里 min-max 到 ([0,1])，避免量纲打架。</li>
-<li>某一通道缺失（比如 Embedding 挂了、只有 BM25）时，该通道权重置 0，其余权重重新归一。</li>
-<li><code>recency</code>：按 <code>updated_at</code> 做指数衰减，半衰期默认 30 天：</li>
+<li><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover accent="true"><mi>s</mi><mo>^</mo></mover><mrow><mi>s</mi><mi>e</mi><mi>m</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\hat{s}_{sem}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">s</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1944em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">se</span><span class="mord mathnormal mtight">m</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>、<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover accent="true"><mi>s</mi><mo>^</mo></mover><mrow><mi>b</mi><mi>m</mi><mn>25</mn></mrow></msub></mrow><annotation encoding="application/x-tex">\hat{s}_{bm25}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">s</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1944em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">bm</span><span class="mord mtight">25</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 在本轮候选内各自 min-max 到 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">[</mo><mn>0</mn><mo separator="true">,</mo><mn>1</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[0,1]</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1</span><span class="mclose">]</span></span></span></span>，统一量纲。</li>
+<li>某一通道缺失时，该通道权重置 0，其余权重重新归一。</li>
+<li><code>recency</code> 按 <code>updated_at</code> 做指数衰减，半衰期默认 30 天：</li>
 </ul>
-<p>[
-recency = \exp!\left(-\frac{\ln 2 \cdot age_days}{half_life_days}\right)
-]</p>
-<p>默认权重大致是语义 0.45、BM25 0.25、importance 0.20、近因 0.10。这是 Generative Agents 里「相关性 × 重要性 × 近因」思路的可配置版本：把相关性拆成语义与关键词两路。</p>
-<p>两路都空时，直接退回 importance 排序——和升级前行为对齐，方便回归测试。</p>
-<h3 id="4-注入时带什么">4. 注入时带什么<a class="heading-anchor" href="#4-注入时带什么" aria-label="本节链接">#</a></h3>
-<p>Injector 仍然只注入 top-k，不会全库塞进 prompt。每条带上 <code>type</code>、<code>importance</code>，以及重排后的 <code>score</code>。记忆本身是短 content，不是长文档切块，所以没有再做 Contextual Retrieval 式的 chunk 扩写；type 与来源字段用来保留一点定位信息。</p>
-<h2 id="和-向量库当记忆系统-的边界">和「向量库当记忆系统」的边界<a class="heading-anchor" href="#和-向量库当记忆系统-的边界" aria-label="本节链接">#</a></h2>
-<p>第一篇特意写过：不要把向量数据库当成记忆系统。这次引入 Embedding，边界仍然清楚：</p>
+<span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>r</mi><mi>e</mi><mi>c</mi><mi>e</mi><mi>n</mi><mi>c</mi><mi>y</mi><mo>=</mo><mi>exp</mi><mo>⁡</mo><mtext> ⁣</mtext><mrow><mo fence="true">(</mo><mo>−</mo><mfrac><mrow><mi>ln</mi><mo>⁡</mo><mn>2</mn><mo>⋅</mo><mi>a</mi><mi>g</mi><mi>e</mi><mi mathvariant="normal">_</mi><mi>d</mi><mi>a</mi><mi>y</mi><mi>s</mi></mrow><mrow><mi>h</mi><mi>a</mi><mi>l</mi><mi>f</mi><mi mathvariant="normal">_</mi><mi>l</mi><mi>i</mi><mi>f</mi><mi>e</mi><mi mathvariant="normal">_</mi><mi>d</mi><mi>a</mi><mi>y</mi><mi>s</mi></mrow></mfrac><mo fence="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">recency = \exp\!\left(-\frac{\ln 2 \cdot age\_days}{half\_life\_days}\right)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">rece</span><span class="mord mathnormal">n</span><span class="mord mathnormal" style="margin-right:0.03588em;">cy</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:2.446em;vertical-align:-0.996em;"></span><span class="mop">exp</span><span class="mspace" style="margin-right:-0.1667em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size3">(</span></span><span class="mord">−</span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3944em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">ha</span><span class="mord mathnormal" style="margin-right:0.01968em;">l</span><span class="mord mathnormal" style="margin-right:0.10764em;">f</span><span class="mord" style="margin-right:0.02778em;">_</span><span class="mord mathnormal" style="margin-right:0.01968em;">l</span><span class="mord mathnormal">i</span><span class="mord mathnormal" style="margin-right:0.10764em;">f</span><span class="mord mathnormal">e</span><span class="mord" style="margin-right:0.02778em;">_</span><span class="mord mathnormal">d</span><span class="mord mathnormal">a</span><span class="mord mathnormal">ys</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.7em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mop">ln</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal">a</span><span class="mord mathnormal" style="margin-right:0.03588em;">g</span><span class="mord mathnormal">e</span><span class="mord" style="margin-right:0.02778em;">_</span><span class="mord mathnormal">d</span><span class="mord mathnormal">a</span><span class="mord mathnormal">ys</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.996em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size3">)</span></span></span></span></span></span></span>
+<p>默认权重约为语义 0.45、BM25 0.25、importance 0.20、近因 0.10，对应 Generative Agents 中「相关性 × 重要性 × 近因」的可配置拆分：相关性再分为语义与关键词两路。</p>
+<p>两路皆空时，回退到 importance 排序，与升级前行为对齐，便于回归测试。</p>
+<h3 id="注入内容">注入内容<a class="heading-anchor" href="#注入内容" aria-label="本节链接">#</a></h3>
+<p>Injector 仍只注入 top-k，不把全库写入 prompt。每条携带 <code>type</code>、<code>importance</code> 与重排后的 <code>score</code>。记忆本身是短 content，而非长文档切块，因此未再做 Contextual Retrieval 式的 chunk 扩写；type 与来源字段用于保留定位信息。</p>
+<h2 id="与向量库记忆方案的边界">与向量库记忆方案的边界<a class="heading-anchor" href="#与向量库记忆方案的边界" aria-label="本节链接">#</a></h2>
+<p>第一篇已指出：不宜把向量数据库当作记忆系统本身。引入 Embedding 后，边界仍然明确：</p>
 <ul>
-<li><strong>真相源</strong>是结构化、可 git 的 <code>index.json</code>，不是向量文件。</li>
-<li>向量索引坏了可以删掉重建；删掉 <code>index.json</code> 才是丢记忆。</li>
-<li>Embedding 可选。巩固、脱敏、冲突、审计都不依赖它。</li>
-<li>召回结果进入 prompt 前已经过 type / status / importance 过滤，不是裸 ANN。</li>
+<li><strong>真相源</strong>是结构化、可用 git 管理的 <code>index.json</code>，不是向量文件。</li>
+<li>向量索引损坏后可删除重建；删除 <code>index.json</code> 才会丢失记忆。</li>
+<li>Embedding 可选；巩固、脱敏、冲突处理与审计均不依赖它。</li>
+<li>召回结果进入 prompt 前已经过 type / status / importance 过滤，并非裸 ANN 结果。</li>
 </ul>
-<p>向量在这里只是检索通道，不是记忆本体。</p>
-<h2 id="小结">小结<a class="heading-anchor" href="#小结" aria-label="本节链接">#</a></h2>
-<p>升级前后的召回可以对照成：</p>
+<p>向量在此只承担检索通道，不承担记忆本体。</p>
+<h2 id="前后对照">前后对照<a class="heading-anchor" href="#前后对照" aria-label="本节链接">#</a></h2>
 <table>
 <thead>
 <tr>
@@ -150,7 +146,7 @@ recency = \exp!\left(-\frac{\ln 2 \cdot age_days}{half_life_days}\right)
 <td>另加可重建的 embeddings.npz / bm25.json</td>
 </tr>
 </tbody></table>
-<p>巩固侧（怎么写记忆）前两篇已经写完；本篇补的是召回侧（怎么按当前问题取记忆）。两边合在一起，才比较接近第一篇说的那句话：记忆系统的质量，取决于写得是否克制、原文是否可查、错误能否软修正、<strong>检索能否命中</strong>。</p>
+<p>前两篇写清了巩固侧如何写入记忆；本篇补齐召回侧如何按当前问题选取记忆。写得克制、原文可查、错误可软修正，再加上检索可命中，才构成完整的长期记忆闭环。</p>
 <h2 id="参考资料">参考资料<a class="heading-anchor" href="#参考资料" aria-label="本节链接">#</a></h2>
 <ul>
 <li><a href="../dreaming-memory/">dsh-dreaming-memory：给 Agent 装上离线长期记忆的 Harness 插件(1)</a></li>

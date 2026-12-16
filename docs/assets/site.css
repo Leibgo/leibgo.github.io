@@ -340,6 +340,8 @@ a.category:hover { color: var(--ink); text-decoration: underline; text-underline
 .prose :not(pre) > code { padding: .12em .38em; border-radius: .28rem; background: var(--soft); font-size: .88em; font-weight: 500; }
 .prose pre { overflow: auto; margin: 1.6em 0; padding: 1rem 1.15rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--soft); font-size: .88rem; line-height: 1.75; }
 .prose pre code { font-size: inherit; }
+.prose .katex-display { margin: 1.4em 0; overflow-x: auto; overflow-y: hidden; }
+.prose .katex { font-size: 1.05em; }
 .prose table { display: block; max-width: 100%; overflow: auto; margin: 1.6em 0; border-collapse: collapse; font-size: .92rem; }
 .prose th, .prose td { border: 1px solid var(--line); padding: .5rem .7rem; text-align: left; vertical-align: top; }
 .prose th { white-space: nowrap; }

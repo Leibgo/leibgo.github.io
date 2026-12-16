@@ -1,8 +1,11 @@
-import {mkdir, readdir, readFile, writeFile, copyFile, rm} from 'node:fs/promises';
+import {mkdir, readdir, readFile, writeFile, copyFile, cp, rm} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {marked} from 'marked';
+import katex from 'katex';
 
 const stylesheetVersion = createHash('sha256').update(await readFile('assets/site.css')).digest('hex').slice(0, 12);
+const katexCss = await readFile('node_modules/katex/dist/katex.min.css');
+const katexVersion = createHash('sha256').update(katexCss).digest('hex').slice(0, 12);
 const timelineVersion = createHash('sha256').update(await readFile('assets/timeline.js')).digest('hex').slice(0, 12);
 const lightboxVersion = createHash('sha256').update(await readFile('assets/lightbox.js')).digest('hex').slice(0, 12);
 const pitchVersion = createHash('sha256').update(await readFile('assets/pitch.js')).digest('hex').slice(0, 12);
@@ -72,6 +75,36 @@ const readingMinutes = markdown => {
 const slugify = text => text.trim().toLowerCase()
   .replace(/[^\p{L}\p{N}]+/gu, '-')
   .replace(/^-+|-+$/g, '') || 'section';
+
+// Render \(...\) / \[...\] with KaTeX before marked; Markdown would otherwise
+// strip the backslashes and leave bare brackets.
+function parseMarkdown(source) {
+  const codes = [];
+  let markdown = source
+    .replace(/```[\s\S]*?```/g, block => {
+      codes.push(block);
+      return `\n\n%%CODE${codes.length - 1}%%\n\n`;
+    })
+    .replace(/`[^`\n]+`/g, inline => {
+      codes.push(inline);
+      return `%%CODE${codes.length - 1}%%`;
+    });
+
+  const maths = [];
+  const stashMath = (tex, displayMode) => {
+    const html = katex.renderToString(tex.trim(), {displayMode, throwOnError: false});
+    maths.push(html);
+    return displayMode ? `\n\n%%MATH${maths.length - 1}%%\n\n` : `%%MATH${maths.length - 1}%%`;
+  };
+  markdown = markdown
+    .replace(/\\\[([\s\S]+?)\\\]/g, (_, tex) => stashMath(tex, true))
+    .replace(/\\\(([\s\S]+?)\\\)/g, (_, tex) => stashMath(tex, false))
+    .replace(/%%CODE(\d+)%%/g, (_, index) => codes[Number(index)]);
+
+  return marked.parse(markdown)
+    .replace(/<p>%%MATH(\d+)%%<\/p>/g, (_, index) => maths[Number(index)])
+    .replace(/%%MATH(\d+)%%/g, (_, index) => maths[Number(index)]);
+}
 
 // Give body headings stable anchors and turn standalone images into captioned figures.
 function enhanceBody(html, title) {
@@ -147,11 +180,19 @@ for (const filename of await readdir('content')) {
   if (meta.cover && !/^[a-z0-9-]+\.(?:png|jpe?g|webp|gif)$/i.test(meta.cover)) {
     throw Error(`${filename} 的封面文件名无效`);
   }
-  articles.push({...meta, slug: filename.slice(0, -3), body: enhanceBody(marked.parse(match[2]), meta.title), minutes: readingMinutes(match[2]), example: meta.sample === 'true'});
+  const bodyHtml = enhanceBody(parseMarkdown(match[2]), meta.title);
+  articles.push({
+    ...meta,
+    slug: filename.slice(0, -3),
+    body: bodyHtml,
+    minutes: readingMinutes(match[2]),
+    example: meta.sample === 'true',
+    math: bodyHtml.includes('class="katex'),
+  });
 }
 articles.sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
 
-function page({title, description = site.description, current, root, body, lightbox = false, progress = false, runningHead = '', pitch = false, bleed = false}) {
+function page({title, description = site.description, current, root, body, lightbox = false, progress = false, runningHead = '', pitch = false, bleed = false, math = false}) {
   const documentTitle = title ? `${title} · ${site.title}` : site.title;
   return `<!doctype html>
 <html lang="zh-CN">
@@ -161,7 +202,8 @@ function page({title, description = site.description, current, root, body, light
   <meta name="description" content="${escape(description)}">
   <meta name="color-scheme" content="light dark">
   <title>${escape(documentTitle)}</title>
-  <link rel="stylesheet" href="${root}assets/site.css?v=${stylesheetVersion}">
+  <link rel="stylesheet" href="${root}assets/site.css?v=${stylesheetVersion}">${math ? `
+  <link rel="stylesheet" href="${root}assets/katex/katex.min.css?v=${katexVersion}">` : ''}
   <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
   <script src="${root}assets/theme.js" defer></script>${pitch ? `
   <script type="module" src="${root}assets/pitch.js?v=${pitchVersion}"></script>` : ''}${lightbox ? `
@@ -371,13 +413,16 @@ for (const post of articles) {
     ? `<figure class="post-cover"><a class="zoom" href="../../assets/${escape(post.cover)}" aria-label="查看大图"><img src="../../assets/${escape(post.cover)}" alt="${escape(post.title)}"></a></figure>`
     : '';
   const body = `<article class="post"><a class="back" href="../../${post.category}/">← ${category}</a><header class="post-head"><p class="post-kicker">${kicker}</p><h1>${escape(post.title)}</h1><p class="post-deck">${escape(post.summary)}</p>${post.example ? '<p class="example">这是一篇用于展示网站的示例文章。</p>' : ''}</header>${cover}<div class="prose">${post.body}</div></article>`;
-  pages.set(`posts/${post.slug}/index.html`, page({title:post.title, description:post.summary, root:'../../', body, lightbox:true, progress:true, runningHead:post.title}));
+  pages.set(`posts/${post.slug}/index.html`, page({title:post.title, description:post.summary, root:'../../', body, lightbox:true, progress:true, runningHead:post.title, math:post.math}));
 }
 
 // Regenerate article routes so removed posts disappear on the next deploy.
 await rm('docs/posts', {recursive: true, force: true});
 await mkdir('docs/assets', {recursive: true});
 for (const asset of ['site.css', 'theme.js', 'timeline.js', 'lightbox.js', 'pitch.js', 'three.module.min.js', 'stadium.jpg', 'stadium-cover.webp', 'stadium-panorama.jpg', 'newsreader-italic-latin.woff2', 'newsreader-OFL.txt']) await copyFile(`assets/${asset}`, `docs/assets/${asset}`);
+await mkdir('docs/assets/katex/fonts', {recursive: true});
+await writeFile('docs/assets/katex/katex.min.css', katexCss);
+await cp('node_modules/katex/dist/fonts', 'docs/assets/katex/fonts', {recursive: true});
 await copyFile('dreaming-memory-3d.html', 'docs/assets/dreaming-memory-3d.html');
 const covers = new Set(articles.map(post => post.cover).filter(Boolean));
 // 文内插图：从 markdown 渲染后的 HTML 里抽 ../../assets/xxx
