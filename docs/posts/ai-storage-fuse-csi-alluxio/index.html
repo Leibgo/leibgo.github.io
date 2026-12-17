@@ -75,7 +75,8 @@
 <li><strong>后台预热任务链路</strong>：任务提交端 → 写入 etcd 任务队列 → Coordinator 争抢消费、调度 Worker → Worker 执行加载/释放，状态回写 etcd。</li>
 </ul>
 <h2 id="四-底层存储栈-juicefs-tikv-seaweedfs">四、底层存储栈：JuiceFS + TiKV + SeaweedFS<a class="heading-anchor" href="#四-底层存储栈-juicefs-tikv-seaweedfs" aria-label="本节链接">#</a></h2>
-<p>在这个组合里，JuiceFS 是独立的分布式文件系统，采用元数据与数据分离：</p>
+<p>在这个组合里，JuiceFS 是独立的分布式文件系统，采用元数据与数据分离。</p>
+<figure><a class="zoom" href="../../assets/juicefs-tikv-seaweedfs.png" aria-label="查看大图"><img src="../../assets/juicefs-tikv-seaweedfs.png" alt="底层存储栈：JuiceFS + TiKV + SeaweedFS"></a><figcaption>图 3 · 底层存储栈：JuiceFS + TiKV + SeaweedFS</figcaption></figure>
 <ul>
 <li><strong>TiKV</strong>：JuiceFS 的元数据引擎，保存目录、inode、权限、块映射，支持海量文件、横向扩展；</li>
 <li><strong>SeaweedFS</strong>：承担两层角色：一方面作为 Alluxio 的 UFS，另一方面作为 JuiceFS 的底层大容量对象存储，存放 JuiceFS 切分后的文件数据块；</li>

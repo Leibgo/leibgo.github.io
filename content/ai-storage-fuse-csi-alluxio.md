@@ -75,7 +75,9 @@ Worker 是 Alluxio 的核心：保存缓存数据、分布式元数据，接收�
 
 ## 四、底层存储栈：JuiceFS + TiKV + SeaweedFS
 
-在这个组合里，JuiceFS 是独立的分布式文件系统，采用元数据与数据分离：
+在这个组合里，JuiceFS 是独立的分布式文件系统，采用元数据与数据分离。
+
+![底层存储栈：JuiceFS + TiKV + SeaweedFS](../../assets/juicefs-tikv-seaweedfs.png)
 
 - **TiKV**：JuiceFS 的元数据引擎，保存目录、inode、权限、块映射，支持海量文件、横向扩展；
 - **SeaweedFS**：承担两层角色：一方面作为 Alluxio 的 UFS，另一方面作为 JuiceFS 的底层大容量对象存储，存放 JuiceFS 切分后的文件数据块；
