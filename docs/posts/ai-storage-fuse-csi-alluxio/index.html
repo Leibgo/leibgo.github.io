@@ -24,7 +24,7 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/">← 技术笔记</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><span aria-hidden="true">·</span><time datetime="2026-12-17">2026 年 12 月 17 日</time><span aria-hidden="true">·</span><span>约 4 分钟</span></p><h1>云原生 AI 存储链路解析：FUSE、CSI、Alluxio DORA 与底层存储分层</h1><p class="post-deck">顺着「从应用读文件，到底层持久存储」的路径，厘清 FUSE、CSI、Alluxio DORA 与 JuiceFS / SeaweedFS / TiKV 的边界与 IO 链路</p></header><div class="prose"><h2 id="前言">前言<a class="heading-anchor" href="#前言" aria-label="本节链接">#</a></h2>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/ai-storage/">← AI 存储</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><span aria-hidden="true">·</span><time datetime="2026-12-17">2026 年 12 月 17 日</time><span aria-hidden="true">·</span><span>约 4 分钟</span></p><h1>云原生 AI 存储链路解析：FUSE、CSI、Alluxio DORA 与底层存储分层</h1><p class="post-deck">顺着「从应用读文件，到底层持久存储」的路径，厘清 FUSE、CSI、Alluxio DORA 与 JuiceFS / SeaweedFS / TiKV 的边界与 IO 链路</p></header><div class="prose"><h2 id="前言">前言<a class="heading-anchor" href="#前言" aria-label="本节链接">#</a></h2>
 <p>在大模型训练、AI 数据预处理场景中，常见一套组合：Alluxio + JuiceFS + SeaweedFS + TiKV，同时跑在 Kubernetes 上。很多人容易混淆：FUSE、CSI、Coordinator、etcd、Worker 各自在哪一层、哪些组件走 IO 链路、哪些只负责调度编排。本文顺着「从应用读文件，到底层持久存储」的路径，把边界、流程、误区梳理清楚。</p>
 <h2 id="一-fuse-posix-到用户态的翻译桥">一、FUSE：POSIX 到用户态的翻译桥<a class="heading-anchor" href="#一-fuse-posix-到用户态的翻译桥" aria-label="本节链接">#</a></h2>
 <p>FUSE（Filesystem in Userspace）是 Linux 内核能力，核心是允许在用户态进程实现文件系统逻辑，不用修改内核驱动。</p>
@@ -35,17 +35,19 @@
 <li>用户态守护进程（daemon）主动 <code>read</code> 拉取请求，翻译成后端协议；</li>
 <li>拿到结果后写回 <code>/dev/fuse</code>，内核再把数据返回给应用。</li>
 </ol>
+<figure><a class="zoom" href="../../assets/fuse-posix-flow.png" aria-label="查看大图"><img src="../../assets/fuse-posix-flow.png" alt="FUSE 读写往返：用户态与内核态"></a><figcaption>图 1 · FUSE 读写往返：用户态与内核态</figcaption></figure>
 <p>以 <code>alluxio-fuse</code> 为例：它本身是一个用户态进程；在 K8s 环境中，这个进程可以被封装在独立 Pod、Sidecar 容器内，Pod 只是部署载体，不是 FUSE 原理本身。</p>
 <h2 id="二-csi-k8s-的存储标准化编排协议">二、CSI：K8s 的存储标准化编排协议<a class="heading-anchor" href="#二-csi-k8s-的存储标准化编排协议" aria-label="本节链接">#</a></h2>
 <p>CSI（Container Storage Interface）是 Kubernetes 的标准存储插件协议，类比 CNI 管网络、CRI 管容器运行，CSI 专门负责「卷生命周期」：PVC 申请、卷分配、节点挂载、卸载清理。</p>
-<p>它分为两大部分：</p>
+<p>它分为两部分：</p>
 <ul>
-<li><strong>CSI Controller（控制面）</strong>：全局少量副本，监听 PVC、快照等资源，负责 PV 分配、参数校验；不参与业务 IO 数据流。</li>
-<li><strong>CSI NodePlugin（节点插件，DaemonSet）</strong>：每个节点一份，和 kubelet 交互，执行 <code>NodePublishVolume</code>、<code>NodeUnpublishVolume</code>；在 Alluxio 场景中，由它触发启动/回收 <code>alluxio-fuse</code>，并且通过挂载传播把挂载点暴露给业务 Pod。</li>
+<li>CSI Controller 负责集群层面存储资源生命周期管理，例如根据 PVC 请求分配 PV、创建快照；</li>
+<li>CSI Node Plugin 运行在每个节点，配合 kubelet，完成节点上的挂载、卸载动作，让 Pod 能够访问对应的存储。</li>
 </ul>
-<p>关键点：CSI 只在 Pod 启动、销毁阶段干活；挂载成功之后，训练程序读写数据的链路不再经过 CSI。类比理解：CSI 和 MCP 思想相似——都是标准化接入规范，下层实现统一协议，上层无需感知具体实现；区别是 CSI 面向容器存储编排，MCP 面向大模型工具调用。</p>
+<p>类比理解：CSI 和 MCP 思想相似——都是标准化接入规范，下层实现统一协议，上层无需感知具体实现；区别是 CSI 面向容器存储编排，MCP 面向大模型工具调用。</p>
 <h2 id="三-alluxio-dora-架构-去中心化缓存加速层">三、Alluxio DORA 架构：去中心化缓存加速层<a class="heading-anchor" href="#三-alluxio-dora-架构-去中心化缓存加速层" aria-label="本节链接">#</a></h2>
 <p>新版 Alluxio（DORA，Decentralized Object Repository Architecture）不再有传统单点 Master，职责拆分到 etcd、Coordinator、Worker、Client（含 <code>alluxio-fuse</code>），并且严格区分「数据读取链路」和「后台任务调度链路」。</p>
+<figure><a class="zoom" href="../../assets/alluxio-dora-architecture.png" aria-label="查看大图"><img src="../../assets/alluxio-dora-architecture.png" alt="Alluxio DORA：去中心化缓存加速层"></a><figcaption>图 2 · Alluxio DORA：去中心化缓存加速层</figcaption></figure>
 <h3 id="1-etcd-全局事实源-服务注册中心">1. etcd：全局事实源、服务注册中心<a class="heading-anchor" href="#1-etcd-全局事实源-服务注册中心" aria-label="本节链接">#</a></h3>
 <p>etcd 保存集群权威状态：Worker 注册与心跳、哈希环成员视图、后台任务队列、配置信息。</p>
 <ul>

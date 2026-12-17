@@ -422,7 +422,10 @@ for (const post of articles) {
   const cover = post.cover
     ? `<figure class="post-cover"><a class="zoom" href="../../assets/${escape(post.cover)}" aria-label="查看大图"><img src="../../assets/${escape(post.cover)}" alt="${escape(post.title)}"></a></figure>`
     : '';
-  const body = `<article class="post"><a class="back" href="../../${post.category}/">← ${category}</a><header class="post-head"><p class="post-kicker">${kicker}</p><h1>${escape(post.title)}</h1><p class="post-deck">${escape(post.summary)}</p>${post.example ? '<p class="example">这是一篇用于展示网站的示例文章。</p>' : ''}</header>${cover}<div class="prose">${post.body}</div></article>`;
+  const back = post.topic
+    ? `<a class="back" href="../../tech/${post.topic}/">← ${escape(topics[post.topic].label)}</a>`
+    : `<a class="back" href="../../${post.category}/">← ${category}</a>`;
+  const body = `<article class="post">${back}<header class="post-head"><p class="post-kicker">${kicker}</p><h1>${escape(post.title)}</h1><p class="post-deck">${escape(post.summary)}</p>${post.example ? '<p class="example">这是一篇用于展示网站的示例文章。</p>' : ''}</header>${cover}<div class="prose">${post.body}</div></article>`;
   pages.set(`posts/${post.slug}/index.html`, page({title:post.title, description:post.summary, root:'../../', body, lightbox:true, progress:true, runningHead:post.title, math:post.math}));
 }
 

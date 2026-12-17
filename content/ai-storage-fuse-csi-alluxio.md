@@ -23,22 +23,26 @@ FUSE（Filesystem in Userspace）是 Linux 内核能力，核心是允许在用�
 3. 用户态守护进程（daemon）主动 `read` 拉取请求，翻译成后端协议；
 4. 拿到结果后写回 `/dev/fuse`，内核再把数据返回给应用。
 
+![FUSE 读写往返：用户态与内核态](../../assets/fuse-posix-flow.png)
+
 以 `alluxio-fuse` 为例：它本身是一个用户态进程；在 K8s 环境中，这个进程可以被封装在独立 Pod、Sidecar 容器内，Pod 只是部署载体，不是 FUSE 原理本身。
 
 ## 二、CSI：K8s 的存储标准化编排协议
 
 CSI（Container Storage Interface）是 Kubernetes 的标准存储插件协议，类比 CNI 管网络、CRI 管容器运行，CSI 专门负责「卷生命周期」：PVC 申请、卷分配、节点挂载、卸载清理。
 
-它分为两大部分：
+它分为两部分：
 
-- **CSI Controller（控制面）**：全局少量副本，监听 PVC、快照等资源，负责 PV 分配、参数校验；不参与业务 IO 数据流。
-- **CSI NodePlugin（节点插件，DaemonSet）**：每个节点一份，和 kubelet 交互，执行 `NodePublishVolume`、`NodeUnpublishVolume`；在 Alluxio 场景中，由它触发启动/回收 `alluxio-fuse`，并且通过挂载传播把挂载点暴露给业务 Pod。
+- CSI Controller 负责集群层面存储资源生命周期管理，例如根据 PVC 请求分配 PV、创建快照；
+- CSI Node Plugin 运行在每个节点，配合 kubelet，完成节点上的挂载、卸载动作，让 Pod 能够访问对应的存储。
 
-关键点：CSI 只在 Pod 启动、销毁阶段干活；挂载成功之后，训练程序读写数据的链路不再经过 CSI。类比理解：CSI 和 MCP 思想相似——都是标准化接入规范，下层实现统一协议，上层无需感知具体实现；区别是 CSI 面向容器存储编排，MCP 面向大模型工具调用。
+类比理解：CSI 和 MCP 思想相似——都是标准化接入规范，下层实现统一协议，上层无需感知具体实现；区别是 CSI 面向容器存储编排，MCP 面向大模型工具调用。
 
 ## 三、Alluxio DORA 架构：去中心化缓存加速层
 
 新版 Alluxio（DORA，Decentralized Object Repository Architecture）不再有传统单点 Master，职责拆分到 etcd、Coordinator、Worker、Client（含 `alluxio-fuse`），并且严格区分「数据读取链路」和「后台任务调度链路」。
+
+![Alluxio DORA：去中心化缓存加速层](../../assets/alluxio-dora-architecture.png)
 
 ### 1. etcd：全局事实源、服务注册中心
 

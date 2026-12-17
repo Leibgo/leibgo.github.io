@@ -24,7 +24,7 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/">← 技术笔记</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/agent/">Agent 架构</a><span aria-hidden="true">·</span><time datetime="2026-12-06">2026 年 12 月 6 日</time><span aria-hidden="true">·</span><span>约 7 分钟</span></p><h1>构建持续运行的Agent</h1><p class="post-deck">如何让 Agent 高效稳定的运行</p></header><figure class="post-cover"><a class="zoom" href="../../assets/agent-always-on.gif" aria-label="查看大图"><img src="../../assets/agent-always-on.gif" alt="构建持续运行的Agent"></a></figure><div class="prose"><h2 id="摘要">摘要<a class="heading-anchor" href="#摘要" aria-label="本节链接">#</a></h2>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/agent/">← Agent 架构</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/agent/">Agent 架构</a><span aria-hidden="true">·</span><time datetime="2026-12-06">2026 年 12 月 6 日</time><span aria-hidden="true">·</span><span>约 7 分钟</span></p><h1>构建持续运行的Agent</h1><p class="post-deck">如何让 Agent 高效稳定的运行</p></header><figure class="post-cover"><a class="zoom" href="../../assets/agent-always-on.gif" aria-label="查看大图"><img src="../../assets/agent-always-on.gif" alt="构建持续运行的Agent"></a></figure><div class="prose"><h2 id="摘要">摘要<a class="heading-anchor" href="#摘要" aria-label="本节链接">#</a></h2>
 <p>Ahthropic的核心判断：Agent 大部分时间应当处于休眠状态，零 token 消耗，只在事件到达时被唤醒执行一个 Run，完成后再次休眠。</p>
 <p>这意味着长期运行的 Agent 的本质是通过<strong>事件触发、状态持久化和任务恢复</strong>，而不是通过模型或进程持续运转。</p>
 <h2 id="1-背景与核心问题">1 背景与核心问题<a class="heading-anchor" href="#1-背景与核心问题" aria-label="本节链接">#</a></h2>
