@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="顺着「从应用读文件，到底层持久存储」的路径，厘清 FUSE、CSI、Alluxio DORA 与 JuiceFS / SeaweedFS / TiKV 的边界与 IO 链路">
+  <meta name="color-scheme" content="light dark">
+  <title>云原生 AI 存储链路解析：FUSE、CSI、Alluxio DORA 与底层存储分层 · SHENHUA</title>
+  <link rel="stylesheet" href="../../assets/site.css?v=a9e19331587d">
+  <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
+  <script src="../../assets/theme.js" defer></script>
+  <script src="../../assets/lightbox.js?v=419728a3721b" defer></script>
+</head>
+<body>
+  <div class="read-progress" aria-hidden="true"></div>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <div class="header-brand"><a class="site-brand" href="../../" aria-label="LEIBGO SHENHUA 首页"><span class="brand-word" aria-hidden="true"><span class="brand-char brand-lead">L</span><span class="brand-char" data-drop style="animation-range: 250px 330px">E</span><span class="brand-char" data-drop style="animation-range: 230px 310px">I</span><span class="brand-char">B</span><span class="brand-char" data-drop style="animation-range: 190px 270px">G</span><span class="brand-char" data-drop style="animation-range: 170px 250px">O</span><span class="brand-char brand-rule">|</span><span class="brand-char">S</span><span class="brand-char">H</span><span class="brand-char" data-drop style="animation-range: 90px 170px">E</span><span class="brand-char" data-drop style="animation-range: 70px 150px">N</span><span class="brand-char" data-drop style="animation-range: 50px 130px">H</span><span class="brand-char" data-drop style="animation-range: 30px 110px">U</span><span class="brand-char" data-drop style="animation-range: 10px 90px">A</span></span></a><p class="running-head" aria-hidden="true">云原生 AI 存储链路解析：FUSE、CSI、Alluxio DORA 与底层存储分层</p></div>
+      <nav class="site-nav" id="site-nav" aria-label="主导航"><a href="../../">首页</a><a href="../../life/">生活记录</a><a href="../../tech/">技术笔记</a><a href="../../archive/">归档</a><a href="../../about/">关于我</a></nav>
+      <div class="header-actions">
+        <button id="theme-toggle" class="icon-button" type="button" hidden>☾</button>
+        <button id="nav-toggle" class="icon-button nav-toggle" type="button" aria-label="展开导航" aria-controls="site-nav" aria-expanded="false" hidden><span aria-hidden="true">☰</span></button>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/">← 技术笔记</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><span aria-hidden="true">·</span><time datetime="2026-12-17">2026 年 12 月 17 日</time><span aria-hidden="true">·</span><span>约 4 分钟</span></p><h1>云原生 AI 存储链路解析：FUSE、CSI、Alluxio DORA 与底层存储分层</h1><p class="post-deck">顺着「从应用读文件，到底层持久存储」的路径，厘清 FUSE、CSI、Alluxio DORA 与 JuiceFS / SeaweedFS / TiKV 的边界与 IO 链路</p></header><div class="prose"><h2 id="前言">前言<a class="heading-anchor" href="#前言" aria-label="本节链接">#</a></h2>
+<p>在大模型训练、AI 数据预处理场景中，常见一套组合：Alluxio + JuiceFS + SeaweedFS + TiKV，同时跑在 Kubernetes 上。很多人容易混淆：FUSE、CSI、Coordinator、etcd、Worker 各自在哪一层、哪些组件走 IO 链路、哪些只负责调度编排。本文顺着「从应用读文件，到底层持久存储」的路径，把边界、流程、误区梳理清楚。</p>
+<h2 id="一-fuse-posix-到用户态的翻译桥">一、FUSE：POSIX 到用户态的翻译桥<a class="heading-anchor" href="#一-fuse-posix-到用户态的翻译桥" aria-label="本节链接">#</a></h2>
+<p>FUSE（Filesystem in Userspace）是 Linux 内核能力，核心是允许在用户态进程实现文件系统逻辑，不用修改内核驱动。</p>
+<p>像 sshfs、JuiceFS FUSE、Alluxio FUSE，模式是一致的：</p>
+<ol>
+<li>业务程序调用 <code>open</code> / <code>read</code> 等 POSIX 系统调用，进入内核 VFS；</li>
+<li>VFS 识别该挂载点属于 FUSE，把请求转发到 <code>/dev/fuse</code> 队列；</li>
+<li>用户态守护进程（daemon）主动 <code>read</code> 拉取请求，翻译成后端协议；</li>
+<li>拿到结果后写回 <code>/dev/fuse</code>，内核再把数据返回给应用。</li>
+</ol>
+<p>以 <code>alluxio-fuse</code> 为例：它本身是一个用户态进程；在 K8s 环境中，这个进程可以被封装在独立 Pod、Sidecar 容器内，Pod 只是部署载体，不是 FUSE 原理本身。</p>
+<h2 id="二-csi-k8s-的存储标准化编排协议">二、CSI：K8s 的存储标准化编排协议<a class="heading-anchor" href="#二-csi-k8s-的存储标准化编排协议" aria-label="本节链接">#</a></h2>
+<p>CSI（Container Storage Interface）是 Kubernetes 的标准存储插件协议，类比 CNI 管网络、CRI 管容器运行，CSI 专门负责「卷生命周期」：PVC 申请、卷分配、节点挂载、卸载清理。</p>
+<p>它分为两大部分：</p>
+<ul>
+<li><strong>CSI Controller（控制面）</strong>：全局少量副本，监听 PVC、快照等资源，负责 PV 分配、参数校验；不参与业务 IO 数据流。</li>
+<li><strong>CSI NodePlugin（节点插件，DaemonSet）</strong>：每个节点一份，和 kubelet 交互，执行 <code>NodePublishVolume</code>、<code>NodeUnpublishVolume</code>；在 Alluxio 场景中，由它触发启动/回收 <code>alluxio-fuse</code>，并且通过挂载传播把挂载点暴露给业务 Pod。</li>
+</ul>
+<p>关键点：CSI 只在 Pod 启动、销毁阶段干活；挂载成功之后，训练程序读写数据的链路不再经过 CSI。类比理解：CSI 和 MCP 思想相似——都是标准化接入规范，下层实现统一协议，上层无需感知具体实现；区别是 CSI 面向容器存储编排，MCP 面向大模型工具调用。</p>
+<h2 id="三-alluxio-dora-架构-去中心化缓存加速层">三、Alluxio DORA 架构：去中心化缓存加速层<a class="heading-anchor" href="#三-alluxio-dora-架构-去中心化缓存加速层" aria-label="本节链接">#</a></h2>
+<p>新版 Alluxio（DORA，Decentralized Object Repository Architecture）不再有传统单点 Master，职责拆分到 etcd、Coordinator、Worker、Client（含 <code>alluxio-fuse</code>），并且严格区分「数据读取链路」和「后台任务调度链路」。</p>
+<h3 id="1-etcd-全局事实源-服务注册中心">1. etcd：全局事实源、服务注册中心<a class="heading-anchor" href="#1-etcd-全局事实源-服务注册中心" aria-label="本节链接">#</a></h3>
+<p>etcd 保存集群权威状态：Worker 注册与心跳、哈希环成员视图、后台任务队列、配置信息。</p>
+<ul>
+<li>Worker 上线后向 etcd 注册；</li>
+<li>客户端（FUSE、SDK）从 etcd 拉取成员列表，通过一致性哈希直接定位 Worker；</li>
+<li>普通文件读请求不会写入 etcd；etcd 故障会影响新的服务发现、任务提交，但已经建立的缓存读链路有可能继续工作。</li>
+</ul>
+<h3 id="2-coordinator-无状态后台调度器">2. Coordinator：无状态后台调度器<a class="heading-anchor" href="#2-coordinator-无状态后台调度器" aria-label="本节链接">#</a></h3>
+<p>Coordinator 不是数据网关，不在 IO 关键路径上。它是无状态组件，多个副本可以 HA 部署：</p>
+<ul>
+<li>消费 etcd 中排队的任务（load 预热、free 缓存回收、后台数据编排）；</li>
+<li>挑选合适 Worker 下发任务；</li>
+<li>任务状态回写 etcd。</li>
+</ul>
+<h3 id="3-worker-缓存和数据的执行者">3. Worker：缓存和数据的执行者<a class="heading-anchor" href="#3-worker-缓存和数据的执行者" aria-label="本节链接">#</a></h3>
+<p>Worker 是 Alluxio 的核心：保存缓存数据、分布式元数据，接收客户端 RPC。</p>
+<ul>
+<li>缓存命中：直接返回数据；</li>
+<li>缓存未命中：Worker 向下访问 UFS（Under File Storage，底层存储）；</li>
+<li>在这套架构中，Alluxio 直接将 SeaweedFS 作为 UFS。</li>
+</ul>
+<h3 id="两条链路对比">两条链路对比<a class="heading-anchor" href="#两条链路对比" aria-label="本节链接">#</a></h3>
+<ul>
+<li><strong>正常文件读取（训练主链路）</strong>：业务 Pod → VFS → FUSE 内核 → <code>alluxio-fuse</code> → 从 etcd 拿到成员视图 → 一致性哈希直接访问 Worker；命中返回；miss 访问 SeaweedFS。</li>
+<li><strong>后台预热任务链路</strong>：任务提交端 → 写入 etcd 任务队列 → Coordinator 争抢消费、调度 Worker → Worker 执行加载/释放，状态回写 etcd。</li>
+</ul>
+<h2 id="四-底层存储栈-juicefs-tikv-seaweedfs">四、底层存储栈：JuiceFS + TiKV + SeaweedFS<a class="heading-anchor" href="#四-底层存储栈-juicefs-tikv-seaweedfs" aria-label="本节链接">#</a></h2>
+<p>在这个组合里，JuiceFS 是独立的分布式文件系统，采用元数据与数据分离：</p>
+<ul>
+<li><strong>TiKV</strong>：JuiceFS 的元数据引擎，保存目录、inode、权限、块映射，支持海量文件、横向扩展；</li>
+<li><strong>SeaweedFS</strong>：承担两层角色：一方面作为 Alluxio 的 UFS，另一方面作为 JuiceFS 的底层大容量对象存储，存放 JuiceFS 切分后的文件数据块；</li>
+<li>JuiceFS 本身也提供 FUSE、SDK、S3 网关多种接入方式，业务可以直接挂载使用 JuiceFS，和 Alluxio 是两条独立访问路径。</li>
+</ul>
+<p>因此业务存在两条可选访问路径：</p>
+<ol>
+<li>业务 → Alluxio FUSE → Alluxio Worker 缓存 → SeaweedFS（适合训练热数据加速）；</li>
+<li>业务直接 JuiceFS FUSE / SDK → TiKV + SeaweedFS（不需要 Alluxio 缓存，走 JuiceFS 完整文件语义）。</li>
+</ol>
+<h2 id="五-风险与取舍点汇总">五、风险与取舍点汇总<a class="heading-anchor" href="#五-风险与取舍点汇总" aria-label="本节链接">#</a></h2>
+<ol>
+<li><strong>多层 FUSE 叠加风险</strong>：如果业务同时使用 Alluxio FUSE 和 JuiceFS FUSE，会叠加两层用户态转发，延迟、异常链路、一致性问题都会放大，需要区分业务场景选用。</li>
+<li><strong>缓存一致性风险</strong>：Alluxio 缓存和底层 SeaweedFS 数据变更时，如果没有合适失效策略，可能读到旧数据。</li>
+<li><strong>FUSE 故障隔离</strong>：节点上多个训练 Pod 复用同一个 FUSE 进程时，FUSE 卡死会影响所有共享挂载的业务。</li>
+<li><strong>组件故障影响范围区分</strong>：etcd 影响集群发现与任务；Coordinator 只影响后台预热回收；Worker 故障影响对应分片缓存；CSI 故障影响新 Pod 挂载；已经运行的 IO 链路不受 CSI 控制。</li>
+</ol>
+<h2 id="结语">结语<a class="heading-anchor" href="#结语" aria-label="本节链接">#</a></h2>
+<p>这套架构的设计目标，是把「计算侧就近高速缓存（Alluxio）、标准 POSIX 文件语义（JuiceFS）、大容量持久存储（SeaweedFS）、可扩展元数据（TiKV）」职责拆开。理解时最关键的区分原则：哪些组件负责挂载编排、哪些是协议翻译、哪些在数据 IO 路径、哪些只做后台调度，才能在压测、故障排查、方案选型时判断瓶颈与风险。</p>
+</div></article></main>
+  <footer class="shell site-footer"><a href="../../">SHENHUA</a><a href="../../about/">关于我 ↗</a></footer>
+</body>
+</html>

@@ -4,8 +4,6 @@ import {marked} from 'marked';
 import katex from 'katex';
 
 const stylesheetVersion = createHash('sha256').update(await readFile('assets/site.css')).digest('hex').slice(0, 12);
-const sceneHtml = await readFile('dreaming-memory-3d.html');
-const sceneVersion = createHash('sha256').update(sceneHtml).digest('hex').slice(0, 12);
 const katexCss = await readFile('node_modules/katex/dist/katex.min.css');
 const katexVersion = createHash('sha256').update(katexCss).digest('hex').slice(0, 12);
 const timelineVersion = createHash('sha256').update(await readFile('assets/timeline.js')).digest('hex').slice(0, 12);
@@ -31,7 +29,17 @@ const topics = {
     blurb: '记忆系统的三维架构，以及离线整理、中断和熔断。',
     scene: 'dreaming-memory-3d.html',
   },
+  'ai-storage': {
+    label: 'AI 存储',
+    headline: 'AI 存储',
+    description: '云原生训练数据链路：FUSE、CSI、Alluxio 缓存与底层对象存储分层。',
+    blurb: '从应用读文件到底层持久化，理清 IO 与调度边界。',
+    scene: 'fuse-storage-3d.html',
+  },
 };
+const sceneFiles = [...new Set(Object.values(topics).map(topic => topic.scene).filter(Boolean))];
+const sceneHtmlByFile = Object.fromEntries(await Promise.all(sceneFiles.map(async file => [file, await readFile(file)])));
+const sceneVersionByFile = Object.fromEntries(Object.entries(sceneHtmlByFile).map(([file, html]) => [file, createHash('sha256').update(html).digest('hex').slice(0, 12)]));
 const nav = [['首页', 'home'], ['生活记录', 'life'], ['技术笔记', 'tech'], ['归档', 'archive'], ['关于我', 'about']];
 const escape = text => String(text).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 const formatDate = date => `${date.slice(0, 4)} 年 ${Number(date.slice(5, 7))} 月 ${Number(date.slice(8, 10))} 日`;
@@ -396,7 +404,7 @@ for (const [key, {label, description}] of Object.entries(categories)) {
 for (const [key, topic] of Object.entries(topics)) {
   const heading = `<header class="page-heading" id="topic-reads"><a class="back" href="../">← 技术笔记</a><h1>${escape(topic.headline || topic.label)}</h1><p>${escape(topic.description)}</p></header><section aria-label="文章列表">${articleList(articles.filter(post => post.topic === key), '../../')}</section>`;
   const scene = topic.scene
-    ? `<section class="topic-stage" aria-label="${escape(topic.headline || topic.label)} 三维架构"><iframe src="../../assets/${topic.scene}?embed=1&v=${sceneVersion}" title="${escape(topic.headline || topic.label)}，可拖动旋转，向下滚动阅读文章" loading="eager"></iframe><a class="topic-cue" href="#topic-reads">向下滑动，阅读文章 <span aria-hidden="true">↓</span></a></section><div class="topic-copy">${heading}</div>`
+    ? `<section class="topic-stage" aria-label="${escape(topic.headline || topic.label)} 三维架构"><iframe src="../../assets/${topic.scene}?embed=1&v=${sceneVersionByFile[topic.scene]}" title="${escape(topic.headline || topic.label)}，可拖动旋转，向下滚动阅读文章" loading="eager"></iframe><a class="topic-cue" href="#topic-reads">向下滑动，阅读文章 <span aria-hidden="true">↓</span></a></section><div class="topic-copy">${heading}</div>`
     : heading;
   pages.set(`tech/${key}/index.html`, page({title: topic.headline || topic.label, description: topic.description, root: '../../', body: scene, bleed: Boolean(topic.scene)}));
 }
@@ -425,7 +433,7 @@ for (const asset of ['site.css', 'theme.js', 'timeline.js', 'lightbox.js', 'pitc
 await mkdir('docs/assets/katex/fonts', {recursive: true});
 await writeFile('docs/assets/katex/katex.min.css', katexCss);
 await cp('node_modules/katex/dist/fonts', 'docs/assets/katex/fonts', {recursive: true});
-await writeFile('docs/assets/dreaming-memory-3d.html', sceneHtml);
+for (const [file, html] of Object.entries(sceneHtmlByFile)) await writeFile(`docs/assets/${file}`, html);
 const covers = new Set(articles.map(post => post.cover).filter(Boolean));
 // 文内插图：从 markdown 渲染后的 HTML 里抽 ../../assets/xxx
 for (const post of articles) {

@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>训练数据读取流程 · JuiceFS / Alluxio</title>
+<script>if(new URLSearchParams(location.search).has('embed'))document.documentElement.dataset.embed='1'</script>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#18354a;--blue:#2466a6;--mono:"DM Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace}
+body{margin:0;background:linear-gradient(148deg,#fdfeff,#f6fafd 52%,#fbfcfd);color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+html[data-embed="1"],html[data-embed="1"] body{height:100%;overflow:hidden}
+html[data-embed="1"] body{background:#f4f8fd}
+main{display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:100vh;min-height:100svh;gap:4px;padding:6px 0 10px}
+html[data-embed="1"] main{min-height:100%;min-height:100dvh;padding:0}
+#map{width:min(98vw,calc((100vh - 75px)*1.688));width:min(98vw,calc((100svh - 75px)*1.688));position:relative;margin:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#diagram{width:100%;height:auto;display:block;cursor:grab;overflow:hidden}
+#map.dragging #diagram,#map.dragging #diagram *{cursor:grabbing!important}
+#phoneTitle,.output{display:none}
+#map.phone #wideTitle{display:none}
+#map.phone #phoneTitle,#map.complete .output{display:block}
+#map.complete .prompt{display:none}
+#map.phone{width:min(99vw,calc((100vh - 75px)*.57055));width:min(99vw,calc((100svh - 75px)*.57055))}
+.model,.label{cursor:pointer}
+.label:focus{outline:none}
+.label .mark{opacity:0;transition:opacity .18s}
+.label.hot .mark,.label:focus-visible .mark,.label.chosen .mark{opacity:1}
+.label.hot text,.label:focus-visible text,.label.chosen text{fill:#135F96}
+.route,.verb{transition:opacity .32s}
+#routes{pointer-events:none}
+#detail{position:absolute;background:rgba(252,254,255,.98);border:1px solid #bdd0db;box-shadow:0 9px 32px #23496118,0 2px 5px #23496109;border-radius:7px;width:min(360px,calc(100% - 24px));padding:17px 19px 18px;cursor:auto;user-select:text;-webkit-user-select:text;touch-action:auto;z-index:2}
+#detail[hidden]{display:none}
+#name{color:#1b4966;font-size:16px;line-height:1.5;margin:0 25px 7px 0;letter-spacing:.02em;font-weight:550}
+#desc{font-size:14px;color:#385467;line-height:1.75;margin:0}
+#desc code{font-family:var(--mono);font-size:.96em;color:#145c8e}
+#dismiss{position:absolute;right:3px;top:3px;width:40px;height:40px;background:transparent;display:grid;place-items:center;padding:0;border:0;cursor:pointer;color:#4e6e82}
+#dismiss:before,#dismiss:after{content:"";width:15px;height:1.3px;position:absolute;transform:rotate(45deg);background:currentColor}
+#dismiss:after{transform:rotate(-45deg)}
+#dismiss:hover{color:#0c5894}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{@page{size:landscape;margin:6mm}#detail,#particle,#player{display:none!important}#diagram.live .route,#diagram.live .verb{opacity:1!important}main{min-height:0}}
+#risk{font-size:13px;line-height:1.7;color:#4b6374;border-top:1px solid #dce7ee;margin:12px 0 0;padding-top:10px}
+#risk::before{content:'留意';color:#9d572b;margin-right:.6em}
+#detail{max-height:min(91svh,100% - 20px);overflow-y:auto}#player{display:flex;align-items:center;justify-content:center;gap:12px;height:53px;max-width:100%;color:#405e74;user-select:none}
+#player button{appearance:none;background:none;min-width:40px;height:40px;display:flex;align-items:center;justify-content:center;border:0;padding:0;border-radius:22px;cursor:pointer;color:#42627a}
+#player button:hover{background:#e7f0f6;color:#17598f}
+#player button:disabled{opacity:.34;cursor:default}
+#player #playToggle{border:1px solid #9cb6c7;color:#205b8a;background:#fafdff}
+#playToggle .icon-play{display:none}
+#playToggle[aria-pressed="false"] .icon-play{display:block}
+#playToggle[aria-pressed="false"] .icon-pause{display:none}
+#stepMeta{font:15px Inter,Arial,sans-serif;border-left:1px solid #b9ccd9;padding:2px 0 2px 20px;margin:0 0 0 4px;min-width:88px;white-space:nowrap;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.scenario{cursor:pointer;outline:none}
+.scenario .track{opacity:0;transition:opacity .3s}
+.scenario[aria-pressed="true"] .track{opacity:1}
+.scenario[aria-pressed="true"] text,.scenario:hover text,.scenario:focus-visible text{fill:#1c619e}
+.scenario:focus-visible rect{stroke:#92afc3;stroke-width:1.4}
+.route,.verb,.station,.label{transition:opacity .4s}
+.route.idle,.verb.idle{opacity:0;visibility:hidden;pointer-events:none}
+#diagram.live .route:not(.idle):not(.now){opacity:.54}
+#diagram.live .verb:not(.idle):not(.now){opacity:.88}
+#diagram.live .route.now .rail{stroke-width:3.75}
+.phone #diagram.live .route.now .rail{stroke-width:5}
+.verb.now{font-weight:500}
+.station.quiet,.label.quiet{display:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{#diagram .route:not(.idle),#diagram .verb:not(.idle){opacity:1!important}#map{width:100%}}
+</style>
+</head>
+<body>
+<main>
+<figure id="map" aria-label="训练数据读取流程，拖动旋转，双击空白处复位。点选节点可查看详情。下方播放器可自动播放或单步查看。">
+<svg xmlns="http://www.w3.org/2000/svg" id="diagram" viewBox="0 0 1840 1090" role="group" stroke-linecap="round" stroke-linejoin="round" aria-labelledby="maptitle mapdesc">
+<title id="maptitle">训练数据读取流程</title>
+<desc id="mapdesc">蓝色表示请求，橙色表示返回。JuiceFS 查询 TiKV 后读取数据块。Alluxio 未命中时经 S3 回源。选择顶部路线名称可立即演示。拖动调整视角，双击空白复位。按方向键旋转，按 Tab 选择节点，回车可查看详情，按 Esc 关闭详情或复位。</desc>
+<defs><linearGradient id="mainplane" x2=".88" y2=".55"><stop offset="0.0" stop-color="#F6FAFC"/><stop offset="0.3333333333333333" stop-color="#E5F0F7"/><stop offset="0.6666666666666666" stop-color="#F3F9FC"/><stop offset="1.0" stop-color="#E0EEF7"/></linearGradient><linearGradient id="lowerplane" x2=".88" y2=".55"><stop offset="0.0" stop-color="#F1F5F8"/><stop offset="0.3333333333333333" stop-color="#DBE7F0"/><stop offset="0.6666666666666666" stop-color="#F2F6FA"/><stop offset="1.0" stop-color="#DFEAF2"/></linearGradient><linearGradient id="side" x2="1" y2="0"><stop offset="0.0" stop-color="#DCE9F2"/><stop offset="0.25" stop-color="#92B5CE"/><stop offset="0.5" stop-color="#E7F4FB"/><stop offset="0.75" stop-color="#A5C6DC"/><stop offset="1.0" stop-color="#B2CFDF"/></linearGradient><linearGradient id="quartz" x2=".88" y2=".55"><stop offset="0.0" stop-color="#F7FBFD"/><stop offset="0.3333333333333333" stop-color="#C8E1F2"/><stop offset="0.6666666666666666" stop-color="#EDF8FF"/><stop offset="1.0" stop-color="#C2DEF0"/></linearGradient><linearGradient id="metal" x2=".88" y2=".55"><stop offset="0.0" stop-color="#F5FBFE"/><stop offset="0.3333333333333333" stop-color="#DBE7EF"/><stop offset="0.6666666666666666" stop-color="#FFFFFF"/><stop offset="1.0" stop-color="#E6EFF4"/></linearGradient><linearGradient id="steel" x2="1" y2="0"><stop offset="0.0" stop-color="#93AABB"/><stop offset="0.3333333333333333" stop-color="#536F84"/><stop offset="0.6666666666666666" stop-color="#AEC5D2"/><stop offset="1.0" stop-color="#7F9DAD"/></linearGradient><linearGradient id="glassy" x2=".88" y2=".55"><stop offset="0.0" stop-color="#EEF7FE"/><stop offset="0.3333333333333333" stop-color="#C5E2F9"/><stop offset="0.6666666666666666" stop-color="#F6FBFF"/><stop offset="1.0" stop-color="#A1CBEC"/></linearGradient><linearGradient id="lid" x2=".88" y2=".55"><stop offset="0.0" stop-color="#527C9C"/><stop offset="0.5" stop-color="#25445C"/><stop offset="1.0" stop-color="#3F6886"/></linearGradient><linearGradient id="silicon" x2=".88" y2=".55"><stop offset="0.0" stop-color="#253F58"/><stop offset="0.5" stop-color="#466F8B"/><stop offset="1.0" stop-color="#27485C"/></linearGradient><linearGradient id="legs" x2=".2" y2="1"><stop offset="0.0" stop-color="#8BA3B3"/><stop offset="0.5" stop-color="#F9FFFF"/><stop offset="1.0" stop-color="#7699AF"/></linearGradient><linearGradient id="crystal" x2=".88" y2=".55"><stop offset="0.0" stop-color="#407FB1"/><stop offset="0.5" stop-color="#A2C9E3"/><stop offset="1.0" stop-color="#5997CF"/></linearGradient><linearGradient id="console" x2=".88" y2=".55"><stop offset="0.0" stop-color="#1F3F53"/><stop offset="0.5" stop-color="#1F4057"/><stop offset="1.0" stop-color="#345F79"/></linearGradient><linearGradient id="pane" x2=".88" y2=".55"><stop offset="0.0" stop-color="#FAFDFF"/><stop offset="0.5" stop-color="#E6F3FA"/><stop offset="1.0" stop-color="#E0EFF8"/></linearGradient><linearGradient id="surface" x2=".88" y2=".55"><stop offset="0.0" stop-color="#FDFEFF"/><stop offset="0.5" stop-color="#F6FAFD"/><stop offset="1.0" stop-color="#FBFCFD"/></linearGradient><filter id="f2" color-interpolation-filters="sRGB" x="-70%" y="-120%" width="240%" height="340%"><feGaussianBlur stdDeviation="2"/></filter><filter id="f4" color-interpolation-filters="sRGB" x="-70%" y="-120%" width="240%" height="340%"><feGaussianBlur stdDeviation="4"/></filter><filter id="f7" color-interpolation-filters="sRGB" x="-70%" y="-120%" width="240%" height="340%"><feGaussianBlur stdDeviation="7"/></filter><filter id="f11" color-interpolation-filters="sRGB" x="-70%" y="-120%" width="240%" height="340%"><feGaussianBlur stdDeviation="11"/></filter><filter id="f19" color-interpolation-filters="sRGB" x="-70%" y="-120%" width="240%" height="340%"><feGaussianBlur stdDeviation="19"/></filter><filter id="f28" color-interpolation-filters="sRGB" x="-70%" y="-120%" width="240%" height="340%"><feGaussianBlur stdDeviation="28"/></filter></defs>
+<g id="wideTitle"><text x="54" y="81.493" font-size="51" fill="#18354A" font-family="Inter,'Helvetica Neue',Arial,'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-weight="400" letter-spacing="1.5" text-anchor="start" >FUSE</text><polyline points="222,44 222,84" stroke="#A2B7C4" stroke-width="1.25" fill="none" /><text x="251" y="76.41" font-size="34" fill="#18354A" font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-weight="400" letter-spacing="2.5" text-anchor="start" >训练数据读取流程</text><polyline points="1442,64 1484,64" stroke="#367EC5" stroke-width="2.35" fill="none" /><g transform="translate(1484 64) rotate(0.0) scale(0.7)"><polygon points="2.8,0 -12.5,-6.8 -10.2,0 -12.5,6.8" fill="#367EC5" stroke="#367EC5" stroke-width="1.3" /></g><text x="1497" y="72.76" font-size="24" fill="#496476" font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-weight="400" letter-spacing="0.5" text-anchor="start" >读取请求</text><polyline points="1628,64 1670,64" stroke="#C37A45" stroke-width="2.35" fill="none" /><g transform="translate(1670 64) rotate(0.0) scale(0.7)"><polygon points="2.8,0 -12.5,-6.8 -10.2,0 -12.5,6.8" fill="#C37A45" stroke="#C37A45" stroke-width="1.3" /></g><text x="1683" y="72.76" font-size="24" fill="#496476" font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-weight="400" letter-spacing="0.5" text-anchor="start" >返回结果</text><polyline points="54,120 1786,120" stroke="#C5D7E1" stroke-width="1.2" fill="none" /><g class="scenario" data-case="0" tabindex="0" role="button" aria-label="演示 JuiceFS" aria-pressed="false"><rect x="708" y="24" width="256" height="82" fill="transparent"/><text x="836" y="73.918" font-size="26" fill="#496476" font-family="Inter,'Helvetica Neue',Arial,'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-weight="400" letter-spacing="0.4" text-anchor="middle" >JuiceFS</text><polyline points="729,120 943,120" stroke="#2466A6" stroke-width="3" fill="none" class="track"/></g><g class="scenario" data-case="1" tabindex="0" role="button" aria-label="演示 Alluxio" aria-pressed="false"><rect x="988" y="24" width="256" height="82" fill="transparent"/><text x="1116" y="73.918" font-size="26" fill="#496476" font-family="Inter,'Helvetica Neue',Arial,'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-weight="400" letter-spacing="0.4" text-anchor="middle" >Alluxio</text><polyline points="1009,120 1223,120" stroke="#2466A6" stroke-width="3" fill="none" class="track"/></g></g>
+<g id="phoneTitle"><text x="27" y="72.435" font-size="45" fill="#18354A" font-family="Inter,'Helvetica Neue',Arial,'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-weight="400" letter-spacing="1.5" text-anchor="start" >FUSE</text><polyline points="171,37 171,77" stroke="#A2B7C4" stroke-width="1.25" fill="none" /><text x="200" y="69.045" font-size="33" fill="#18354A" font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-weight="400" letter-spacing="2.5" text-anchor="start" >训练数据读取流程</text><polyline points="543,57 585,57" stroke="#367EC5" stroke-width="2.35" fill="none" /><g transform="translate(585 57) rotate(0.0) scale(0.7)"><polygon points="2.8,0 -12.5,-6.8 -10.2,0 -12.5,6.8" fill="#367EC5" stroke="#367EC5" stroke-width="1.3" /></g><text x="598" y="66.855" font-size="27" fill="#496476" font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-weight="400" letter-spacing="0.5" text-anchor="start" >读取请求</text><polyline points="735,57 777,57" stroke="#C37A45" stroke-width="2.35" fill="none" /><g transform="translate(777 57) rotate(0.0) scale(0.7)"><polygon points="2.8,0 -12.5,-6.8 -10.2,0 -12.5,6.8" fill="#C37A45" stroke="#C37A45" stroke-width="1.3" /></g><text x="790" y="66.855" font-size="27" fill="#496476" font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-weight="400" letter-spacing="0.5" text-anchor="start" >返回结果</text><polyline points="27,182 903,182" stroke="#C5D7E1" stroke-width="1.2" fill="none" /><g class="scenario" data-case="0" tabindex="0" role="button" aria-label="演示 JuiceFS" aria-pressed="false"><rect x="43" y="94" width="404" height="82" fill="transparent"/><text x="245" y="145.633" font-size="31" fill="#496476" font-family="Inter,'Helvetica Neue',Arial,'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-weight="400" letter-spacing="0.4" text-anchor="middle" >JuiceFS</text><polyline points="93,182 397,182" stroke="#2466A6" stroke-width="3" fill="none" class="track"/></g><g class="scenario" data-case="1" tabindex="0" role="button" aria-label="演示 Alluxio" aria-pressed="false"><rect x="483" y="94" width="404" height="82" fill="transparent"/><text x="685" y="145.633" font-size="31" fill="#496476" font-family="Inter,'Helvetica Neue',Arial,'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-weight="400" letter-spacing="0.4" text-anchor="middle" >Alluxio</text><polyline points="533,182 837,182" stroke="#2466A6" stroke-width="3" fill="none" class="track"/></g></g>
+<g id="space"></g>
+<g id="routes"></g>
+<g id="captions"></g>
+</svg>
+<aside id="detail" aria-labelledby="name" role="dialog" hidden>
+<button type="button" id="dismiss" aria-label="关闭详情"></button>
+<div id="name"></div><p id="desc"></p><p id="risk"></p>
+</aside>
+</figure>
+<div id="player" role="group" aria-label="演示播放控制">
+<button type="button" id="prevStep" aria-label="上一步" title="上一步"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5 7 12 14 19" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<button type="button" id="playToggle" aria-pressed="true" aria-label="暂停自动播放" title="暂停">
+<svg class="icon-pause" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="3.5" height="12" rx="1" fill="currentColor"/><rect x="9.5" y="2" width="3.5" height="12" rx="1" fill="currentColor"/></svg>
+<svg class="icon-play" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.2 2.4v11.2L13.2 8z" fill="currentColor"/></svg>
+</button>
+<button type="button" id="nextStep" aria-label="下一步" title="下一步"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5 17 12 10 19" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<span id="stepMeta">准备中</span>
+</div>
+</main>
+<script>
+(()=>{
+"use strict";
+const details=[["训练程序","训练程序通过 read() 读取挂载目录中的样本。挂载点决定请求交给 JuiceFS 还是 Alluxio。","图中假设请求进入了 FUSE。若内核页缓存命中，部分读取步骤可以省略。"],["VFS 虚拟文件系统","Linux 根据文件所属的挂载点，把读取请求交给相应的文件系统。","比较两条挂载路径的性能时，先确认读取的是同一份样本。"],["FUSE 内核模块","内核将读取位置和长度等信息打包，交给挂载点对应的用户态进程。收到应答后，再把内容交给应用。","若读取长时间等待，可同时检查 FUSE 队列和下游存储的响应时间。"],["/dev/fuse","用户态进程从这个字符设备读出请求，并写回应答。两个 FUSE 挂载点各自维护独立的连接。","挂载点决定访问路径。Alluxio 缓存未命中时仍走自己的回源路径。"],["Alluxio FUSE","这个常驻进程接收内核请求，向 Alluxio 查询训练样本，再将读取结果写回内核。","底层存储（UFS）接入 SeaweedFS 的 S3 网关。两条挂载路径下的同名文件是否一致，需要单独核对。"],["Alluxio Worker","Worker 将热点数据缓存在内存或 NVMe 中。命中时直接返回。图中演示未命中时经 S3 取回对象，再按策略回填。","大量任务同时冷启动时，S3 网关可能承受集中回源流量。建议分别测试冷读和热读。"],["JuiceFS FUSE","常驻客户端先向 TiKV 查询数据块映射，再通过 S3 读取 SeaweedFS 中的对象，拼出所需的文件内容。","这条路径用于规划对比。训练侧 CSI 挂载情况以实际部署为准，数据同步由管理面或 Sink 编排。"],["TiKV · 元数据","这里保存目录项、inode、文件属性和数据块映射。JuiceFS 据此确定读取哪些对象。","大量小文件会产生密集的元数据查询，需关注热点目录和查询延迟。"],["SeaweedFS","两条挂载路径共用的持久化对象存储。JuiceFS 通过 S3 网关读取数据块，Alluxio 在缓存未命中时通过该网关回源。","对象键未必等于文件路径。直接改删 JuiceFS 管理的对象，可能使数据块与 TiKV 中的映射失去对应关系。"],["用户态","训练程序和挂载客户端都是普通进程。用户态的文件系统逻辑决定如何查找并读取数据。","图中位置表示逻辑分工，实际部署可能跨越多台机器。"],["内核态","两条挂载路径都经由 Linux VFS 和 FUSE 内核模块。","比较读取延迟时，需控制页缓存状态、读取大小和并发数。"]];
+const models=[[["poly",[[-93.0,-51.0,-1],[101.0,-51.0,-1],[101.0,73.0,-1],[-93.0,73.0,-1]],"#365F7D","none",0,"opacity=\"0.21\" filter=\"url(#f11)\""],["poly",[[-97.5,-59.5,-1],[97.5,-59.5,-1],[97.5,59.5,-1],[-97.5,59.5,-1]],"#365F7D","none",0,"opacity=\"0.16\" filter=\"url(#f4)\""],["solid",0,0,195,119,0,5,"url(#metal)","url(#side)","url(#steel)","#7392A7",0.9,true],["poly",[[-92.5,-54.5,5],[92.5,-54.5,5],[92.5,54.5,5],[-92.5,54.5,5]],"none","#B1C8D4",1,""],["poly",[[-94.5,-40.5,6],[88.5,-40.5,6],[88.5,36.5,6],[-94.5,36.5,6]],"#365F7D","none",0,"opacity=\"0.22\" filter=\"url(#f7)\""],["solid",0,0,180,43,6,6,"url(#side)","url(#steel)","#648398","#698699",0.9,true],["solid",0,-6,209,9,12,121,"url(#metal)","url(#pane)","url(#side)","#496476",1.15,true],["poly",[[-99,-1,18],[99,-1,18],[99,-1,127],[-99,-1,127]],"url(#console)","#18354A",1,""],["line",[[-99,-0.5,106],[99,-0.5,106]],"#81A6BC",0.8,""],["line",[[-88,-0.5,116],[-77,-0.5,116]],"#8ABADD",1.3,""],["line",[[66,-0.5,116],[70,-0.5,116]],"#BDD4DF",1.2,""],["line",[[76,-0.5,116],[80,-0.5,116]],"#BDD4DF",1.2,""],["line",[[86,-0.5,116],[90,-0.5,116]],"#BDD4DF",1.2,""],["text",[-85,-1,77],"$",23,"#95D1EE","start",0],["text",[-63,-1,77],"train",23,"#F6FCFF","start",0],["group",1,"prompt",[["poly",[[-84,-1,46],[29,-1,46],[29,-1,47.6],[-84,-1,47.6]],"#9EC5D9","none",1,""],["poly",[[-84,-1,37],[-10,-1,37],[-10,-1,38.6],[-84,-1,38.6]],"#749DB7","none",1,""]]],["group",1,"output",[["text",[-85,-1,44],"batch ready",19,"#AEE5F7","start",0]]],["line",[[18,-1,66],[32,-1,66]],"#D6EDF8",2.1,""],["line",[[-83.0,33,5.2],[-83.0,46,5.2]],"#7392A7",0.83,""],["line",[[-78.7,33,5.2],[-78.7,46,5.2]],"#7392A7",0.83,""],["line",[[-74.4,33,5.2],[-74.4,46,5.2]],"#7392A7",0.83,""],["line",[[-70.1,33,5.2],[-70.1,46,5.2]],"#7392A7",0.83,""],["line",[[-65.8,33,5.2],[-65.8,46,5.2]],"#7392A7",0.83,""],["line",[[-61.5,33,5.2],[-61.5,46,5.2]],"#7392A7",0.83,""],["line",[[-57.2,33,5.2],[-57.2,46,5.2]],"#7392A7",0.83,""],["line",[[-52.9,33,5.2],[-52.9,46,5.2]],"#7392A7",0.83,""],["line",[[-48.6,33,5.2],[-48.6,46,5.2]],"#7392A7",0.83,""],["line",[[-44.3,33,5.2],[-44.3,46,5.2]],"#7392A7",0.83,""],["line",[[-40.0,33,5.2],[-40.0,46,5.2]],"#7392A7",0.83,""],["line",[[-35.7,33,5.2],[-35.7,46,5.2]],"#7392A7",0.83,""],["line",[[-31.4,33,5.2],[-31.4,46,5.2]],"#7392A7",0.83,""],["poly",[[59.0,36.0,5.4],[81.0,36.0,5.4],[81.0,40.0,5.4],[59.0,40.0,5.4]],"#367EC5","none",1,""]],[["poly",[[-81.5,-68.5,-1],[89.5,-68.5,-1],[89.5,90.5,-1],[-81.5,90.5,-1]],"#365F7D","none",0,"opacity=\"0.21\" filter=\"url(#f11)\""],["poly",[[-86.0,-77.0,-1],[86.0,-77.0,-1],[86.0,77.0,-1],[-86.0,77.0,-1]],"#365F7D","none",0,"opacity=\"0.16\" filter=\"url(#f4)\""],["solid",0,0,172,154,0,5,"url(#metal)","url(#side)","url(#steel)","#7392A7",0.9,true],["poly",[[-81.0,-72.0,5],[81.0,-72.0,5],[81.0,72.0,5],[-81.0,72.0,5]],"none","#B1C8D4",1,""],["poly",[[-72.0,-47.5,2],[72.0,-47.5,2],[72.0,57.5,2],[-72.0,57.5,2]],"#365F7D","none",0,"opacity=\"0.18\" filter=\"url(#f7)\""],["solid",0,0,159,136,14,5,"url(#metal)","url(#side)","url(#steel)","#7192A7",1,true],["poly",[[-71.5,-59.5,19],[71.5,-59.5,19],[71.5,59.5,19],[-71.5,59.5,19]],"none","#9DBCDA",0.8,""],["line",[[-60,58,19.1],[-31,58,19.1]],"#2466A6",2,""],["line",[[38,51,19.1],[38,59,19.1]],"#698699",1,""],["line",[[44,51,19.1],[44,59,19.1]],"#698699",1,""],["line",[[50,51,19.1],[50,59,19.1]],"#698699",1,""],["line",[[56,51,19.1],[56,59,19.1]],"#698699",1,""],["poly",[[-71.0,-53.5,26],[73.0,-53.5,26],[73.0,51.5,26],[-71.0,51.5,26]],"#365F7D","none",0,"opacity=\"0.18\" filter=\"url(#f7)\""],["solid",1,-6,159,136,38,5,"url(#glassy)","url(#crystal)","url(#steel)","#7192A7",1,true],["poly",[[-70.5,-65.5,43],[72.5,-65.5,43],[72.5,53.5,43],[-70.5,53.5,43]],"none","#9DBCDA",0.8,""],["line",[[-59,52,43.1],[-30,52,43.1]],"#2466A6",2,""],["line",[[39,45,43.1],[39,53,43.1]],"#698699",1,""],["line",[[45,45,43.1],[45,53,43.1]],"#698699",1,""],["line",[[51,45,43.1],[51,53,43.1]],"#698699",1,""],["line",[[57,45,43.1],[57,53,43.1]],"#698699",1,""],["poly",[[-70.0,-59.5,50],[74.0,-59.5,50],[74.0,45.5,50],[-70.0,45.5,50]],"#365F7D","none",0,"opacity=\"0.18\" filter=\"url(#f7)\""],["solid",2,-12,159,136,62,5,"url(#metal)","url(#side)","url(#steel)","#7192A7",1,true],["poly",[[-69.5,-71.5,67],[73.5,-71.5,67],[73.5,47.5,67],[-69.5,47.5,67]],"none","#9DBCDA",0.8,""],["line",[[-58,46,67.1],[-29,46,67.1]],"#2466A6",2,""],["line",[[40,39,67.1],[40,47,67.1]],"#698699",1,""],["line",[[46,39,67.1],[46,47,67.1]],"#698699",1,""],["line",[[52,39,67.1],[52,47,67.1]],"#698699",1,""],["line",[[58,39,67.1],[58,47,67.1]],"#698699",1,""],["poly",[[-50.5,-46.0,68],[-3.5,-46.0,68],[-3.5,14.0,68],[-50.5,14.0,68]],"url(#metal)","#6791AC",1.1,""],["poly",[[-42.0,-35.0,68],[-30.0,-35.0,68],[-30.0,-29.0,68],[-42.0,-29.0,68]],"#6D9FC1","none",1,""],["line",[[-42,-18,68],[-15,-18,68]],"#698699",1.1,""],["line",[[-42,-9,68],[-15,-9,68]],"#698699",1.1,""],["line",[[-42,0,68],[-15,0,68]],"#698699",1.1,""],["poly",[[-23.5,-46.0,68],[23.5,-46.0,68],[23.5,14.0,68],[-23.5,14.0,68]],"url(#metal)","#6791AC",1.1,""],["poly",[[-15.0,-35.0,68],[-3.0,-35.0,68],[-3.0,-29.0,68],[-15.0,-29.0,68]],"#6D9FC1","none",1,""],["line",[[-15,-18,68],[12,-18,68]],"#698699",1.1,""],["line",[[-15,-9,68],[12,-9,68]],"#698699",1.1,""],["line",[[-15,0,68],[12,0,68]],"#698699",1.1,""],["poly",[[3.5,-46.0,68],[50.5,-46.0,68],[50.5,14.0,68],[3.5,14.0,68]],"url(#metal)","#6791AC",1.1,""],["poly",[[12.0,-35.0,68],[24.0,-35.0,68],[24.0,-29.0,68],[12.0,-29.0,68]],"#6D9FC1","none",1,""],["line",[[12,-18,68],[39,-18,68]],"#698699",1.1,""],["line",[[12,-9,68],[39,-9,68]],"#698699",1.1,""],["line",[[12,0,68],[39,0,68]],"#698699",1.1,""],["poly",[[3.5,-46.0,69],[50.5,-46.0,69],[50.5,14.0,69],[3.5,14.0,69]],"url(#glassy)","#2466A6",1.4,""],["poly",[[12.0,-35.0,69],[24.0,-35.0,69],[24.0,-29.0,69],[12.0,-29.0,69]],"#2466A6","none",1,""],["line",[[12,-18,69],[41,-18,69]],"#2466A6",1.2,""],["line",[[12,-9,69],[41,-9,69]],"#2466A6",1.2,""],["line",[[12,0,69],[41,0,69]],"#2466A6",1.2,""]],[["poly",[[-86.0,-73.0,-1],[94.0,-73.0,-1],[94.0,95.0,-1],[-86.0,95.0,-1]],"#365F7D","none",0,"opacity=\"0.21\" filter=\"url(#f11)\""],["poly",[[-90.5,-81.5,-1],[90.5,-81.5,-1],[90.5,81.5,-1],[-90.5,81.5,-1]],"#365F7D","none",0,"opacity=\"0.16\" filter=\"url(#f4)\""],["solid",0,0,181,163,0,5,"url(#metal)","url(#side)","url(#steel)","#7392A7",0.9,true],["poly",[[-85.5,-76.5,5],[85.5,-76.5,5],[85.5,76.5,5],[-85.5,76.5,5]],"none","#B1C8D4",1,""],["solid",0,0,168,153,6,10,"url(#lid)","url(#silicon)","#627F94","#44667C",1,true],["line",[[-92,-57.0,6],[-78,-57.0,16],[-62,-57.0,16]],"#415F73",3.7,""],["line",[[-92,-57.0,7],[-78,-57.0,17],[-62,-57.0,17]],"#E9F1F6",2.2,""],["line",[[-57.0,-84.64,6],[-57.0,-71.76,16],[-57.0,-57.04,16]],"#415F73",3.7,""],["line",[[-57.0,-84.64,7],[-57.0,-71.76,17],[-57.0,-57.04,17]],"#E9F1F6",2.2,""],["line",[[-92,-47.5,6],[-78,-47.5,16],[-62,-47.5,16]],"#415F73",3.7,""],["line",[[-92,-47.5,7],[-78,-47.5,17],[-62,-47.5,17]],"#E9F1F6",2.2,""],["line",[[-47.5,-84.64,6],[-47.5,-71.76,16],[-47.5,-57.04,16]],"#415F73",3.7,""],["line",[[-47.5,-84.64,7],[-47.5,-71.76,17],[-47.5,-57.04,17]],"#E9F1F6",2.2,""],["line",[[-92,-38.0,6],[-78,-38.0,16],[-62,-38.0,16]],"#415F73",3.7,""],["line",[[-92,-38.0,7],[-78,-38.0,17],[-62,-38.0,17]],"#E9F1F6",2.2,""],["line",[[-38.0,-84.64,6],[-38.0,-71.76,16],[-38.0,-57.04,16]],"#415F73",3.7,""],["line",[[-38.0,-84.64,7],[-38.0,-71.76,17],[-38.0,-57.04,17]],"#E9F1F6",2.2,""],["line",[[-92,-28.5,6],[-78,-28.5,16],[-62,-28.5,16]],"#415F73",3.7,""],["line",[[-92,-28.5,7],[-78,-28.5,17],[-62,-28.5,17]],"#E9F1F6",2.2,""],["line",[[-28.5,-84.64,6],[-28.5,-71.76,16],[-28.5,-57.04,16]],"#415F73",3.7,""],["line",[[-28.5,-84.64,7],[-28.5,-71.76,17],[-28.5,-57.04,17]],"#E9F1F6",2.2,""],["line",[[-92,-19.0,6],[-78,-19.0,16],[-62,-19.0,16]],"#415F73",3.7,""],["line",[[-92,-19.0,7],[-78,-19.0,17],[-62,-19.0,17]],"#E9F1F6",2.2,""],["line",[[-19.0,-84.64,6],[-19.0,-71.76,16],[-19.0,-57.04,16]],"#415F73",3.7,""],["line",[[-19.0,-84.64,7],[-19.0,-71.76,17],[-19.0,-57.04,17]],"#E9F1F6",2.2,""],["line",[[-92,-9.5,6],[-78,-9.5,16],[-62,-9.5,16]],"#415F73",3.7,""],["line",[[-92,-9.5,7],[-78,-9.5,17],[-62,-9.5,17]],"#E9F1F6",2.2,""],["line",[[-9.5,-84.64,6],[-9.5,-71.76,16],[-9.5,-57.04,16]],"#415F73",3.7,""],["line",[[-9.5,-84.64,7],[-9.5,-71.76,17],[-9.5,-57.04,17]],"#E9F1F6",2.2,""],["line",[[-92,0.0,6],[-78,0.0,16],[-62,0.0,16]],"#415F73",3.7,""],["line",[[-92,0.0,7],[-78,0.0,17],[-62,0.0,17]],"#E9F1F6",2.2,""],["line",[[0.0,-84.64,6],[0.0,-71.76,16],[0.0,-57.04,16]],"#415F73",3.7,""],["line",[[0.0,-84.64,7],[0.0,-71.76,17],[0.0,-57.04,17]],"#E9F1F6",2.2,""],["line",[[-92,9.5,6],[-78,9.5,16],[-62,9.5,16]],"#415F73",3.7,""],["line",[[-92,9.5,7],[-78,9.5,17],[-62,9.5,17]],"#E9F1F6",2.2,""],["line",[[9.5,-84.64,6],[9.5,-71.76,16],[9.5,-57.04,16]],"#415F73",3.7,""],["line",[[9.5,-84.64,7],[9.5,-71.76,17],[9.5,-57.04,17]],"#E9F1F6",2.2,""],["line",[[-92,19.0,6],[-78,19.0,16],[-62,19.0,16]],"#415F73",3.7,""],["line",[[-92,19.0,7],[-78,19.0,17],[-62,19.0,17]],"#E9F1F6",2.2,""],["line",[[19.0,-84.64,6],[19.0,-71.76,16],[19.0,-57.04,16]],"#415F73",3.7,""],["line",[[19.0,-84.64,7],[19.0,-71.76,17],[19.0,-57.04,17]],"#E9F1F6",2.2,""],["line",[[-92,28.5,6],[-78,28.5,16],[-62,28.5,16]],"#415F73",3.7,""],["line",[[-92,28.5,7],[-78,28.5,17],[-62,28.5,17]],"#E9F1F6",2.2,""],["line",[[28.5,-84.64,6],[28.5,-71.76,16],[28.5,-57.04,16]],"#415F73",3.7,""],["line",[[28.5,-84.64,7],[28.5,-71.76,17],[28.5,-57.04,17]],"#E9F1F6",2.2,""],["line",[[-92,38.0,6],[-78,38.0,16],[-62,38.0,16]],"#415F73",3.7,""],["line",[[-92,38.0,7],[-78,38.0,17],[-62,38.0,17]],"#E9F1F6",2.2,""],["line",[[38.0,-84.64,6],[38.0,-71.76,16],[38.0,-57.04,16]],"#415F73",3.7,""],["line",[[38.0,-84.64,7],[38.0,-71.76,17],[38.0,-57.04,17]],"#E9F1F6",2.2,""],["line",[[-92,47.5,6],[-78,47.5,16],[-62,47.5,16]],"#415F73",3.7,""],["line",[[-92,47.5,7],[-78,47.5,17],[-62,47.5,17]],"#E9F1F6",2.2,""],["line",[[47.5,-84.64,6],[47.5,-71.76,16],[47.5,-57.04,16]],"#415F73",3.7,""],["line",[[47.5,-84.64,7],[47.5,-71.76,17],[47.5,-57.04,17]],"#E9F1F6",2.2,""],["line",[[-92,57.0,6],[-78,57.0,16],[-62,57.0,16]],"#415F73",3.7,""],["line",[[-92,57.0,7],[-78,57.0,17],[-62,57.0,17]],"#E9F1F6",2.2,""],["line",[[57.0,-84.64,6],[57.0,-71.76,16],[57.0,-57.04,16]],"#415F73",3.7,""],["line",[[57.0,-84.64,7],[57.0,-71.76,17],[57.0,-57.04,17]],"#E9F1F6",2.2,""],["line",[[92,-57.0,6],[78,-57.0,16],[62,-57.0,16]],"#415F73",3.7,""],["line",[[92,-57.0,7],[78,-57.0,17],[62,-57.0,17]],"#E9F1F6",2.2,""],["line",[[-57.0,84.64,6],[-57.0,71.76,16],[-57.0,57.04,16]],"#415F73",3.7,""],["line",[[-57.0,84.64,7],[-57.0,71.76,17],[-57.0,57.04,17]],"#E9F1F6",2.2,""],["line",[[92,-47.5,6],[78,-47.5,16],[62,-47.5,16]],"#415F73",3.7,""],["line",[[92,-47.5,7],[78,-47.5,17],[62,-47.5,17]],"#E9F1F6",2.2,""],["line",[[-47.5,84.64,6],[-47.5,71.76,16],[-47.5,57.04,16]],"#415F73",3.7,""],["line",[[-47.5,84.64,7],[-47.5,71.76,17],[-47.5,57.04,17]],"#E9F1F6",2.2,""],["line",[[92,-38.0,6],[78,-38.0,16],[62,-38.0,16]],"#415F73",3.7,""],["line",[[92,-38.0,7],[78,-38.0,17],[62,-38.0,17]],"#E9F1F6",2.2,""],["line",[[-38.0,84.64,6],[-38.0,71.76,16],[-38.0,57.04,16]],"#415F73",3.7,""],["line",[[-38.0,84.64,7],[-38.0,71.76,17],[-38.0,57.04,17]],"#E9F1F6",2.2,""],["line",[[92,-28.5,6],[78,-28.5,16],[62,-28.5,16]],"#415F73",3.7,""],["line",[[92,-28.5,7],[78,-28.5,17],[62,-28.5,17]],"#E9F1F6",2.2,""],["line",[[-28.5,84.64,6],[-28.5,71.76,16],[-28.5,57.04,16]],"#415F73",3.7,""],["line",[[-28.5,84.64,7],[-28.5,71.76,17],[-28.5,57.04,17]],"#E9F1F6",2.2,""],["line",[[92,-19.0,6],[78,-19.0,16],[62,-19.0,16]],"#415F73",3.7,""],["line",[[92,-19.0,7],[78,-19.0,17],[62,-19.0,17]],"#E9F1F6",2.2,""],["line",[[-19.0,84.64,6],[-19.0,71.76,16],[-19.0,57.04,16]],"#415F73",3.7,""],["line",[[-19.0,84.64,7],[-19.0,71.76,17],[-19.0,57.04,17]],"#E9F1F6",2.2,""],["line",[[92,-9.5,6],[78,-9.5,16],[62,-9.5,16]],"#415F73",3.7,""],["line",[[92,-9.5,7],[78,-9.5,17],[62,-9.5,17]],"#E9F1F6",2.2,""],["line",[[-9.5,84.64,6],[-9.5,71.76,16],[-9.5,57.04,16]],"#415F73",3.7,""],["line",[[-9.5,84.64,7],[-9.5,71.76,17],[-9.5,57.04,17]],"#E9F1F6",2.2,""],["line",[[92,0.0,6],[78,0.0,16],[62,0.0,16]],"#415F73",3.7,""],["line",[[92,0.0,7],[78,0.0,17],[62,0.0,17]],"#E9F1F6",2.2,""],["line",[[0.0,84.64,6],[0.0,71.76,16],[0.0,57.04,16]],"#415F73",3.7,""],["line",[[0.0,84.64,7],[0.0,71.76,17],[0.0,57.04,17]],"#E9F1F6",2.2,""],["line",[[92,9.5,6],[78,9.5,16],[62,9.5,16]],"#415F73",3.7,""],["line",[[92,9.5,7],[78,9.5,17],[62,9.5,17]],"#E9F1F6",2.2,""],["line",[[9.5,84.64,6],[9.5,71.76,16],[9.5,57.04,16]],"#415F73",3.7,""],["line",[[9.5,84.64,7],[9.5,71.76,17],[9.5,57.04,17]],"#E9F1F6",2.2,""],["line",[[92,19.0,6],[78,19.0,16],[62,19.0,16]],"#415F73",3.7,""],["line",[[92,19.0,7],[78,19.0,17],[62,19.0,17]],"#E9F1F6",2.2,""],["line",[[19.0,84.64,6],[19.0,71.76,16],[19.0,57.04,16]],"#415F73",3.7,""],["line",[[19.0,84.64,7],[19.0,71.76,17],[19.0,57.04,17]],"#E9F1F6",2.2,""],["line",[[92,28.5,6],[78,28.5,16],[62,28.5,16]],"#415F73",3.7,""],["line",[[92,28.5,7],[78,28.5,17],[62,28.5,17]],"#E9F1F6",2.2,""],["line",[[28.5,84.64,6],[28.5,71.76,16],[28.5,57.04,16]],"#415F73",3.7,""],["line",[[28.5,84.64,7],[28.5,71.76,17],[28.5,57.04,17]],"#E9F1F6",2.2,""],["line",[[92,38.0,6],[78,38.0,16],[62,38.0,16]],"#415F73",3.7,""],["line",[[92,38.0,7],[78,38.0,17],[62,38.0,17]],"#E9F1F6",2.2,""],["line",[[38.0,84.64,6],[38.0,71.76,16],[38.0,57.04,16]],"#415F73",3.7,""],["line",[[38.0,84.64,7],[38.0,71.76,17],[38.0,57.04,17]],"#E9F1F6",2.2,""],["line",[[92,47.5,6],[78,47.5,16],[62,47.5,16]],"#415F73",3.7,""],["line",[[92,47.5,7],[78,47.5,17],[62,47.5,17]],"#E9F1F6",2.2,""],["line",[[47.5,84.64,6],[47.5,71.76,16],[47.5,57.04,16]],"#415F73",3.7,""],["line",[[47.5,84.64,7],[47.5,71.76,17],[47.5,57.04,17]],"#E9F1F6",2.2,""],["line",[[92,57.0,6],[78,57.0,16],[62,57.0,16]],"#415F73",3.7,""],["line",[[92,57.0,7],[78,57.0,17],[62,57.0,17]],"#E9F1F6",2.2,""],["line",[[57.0,84.64,6],[57.0,71.76,16],[57.0,57.04,16]],"#415F73",3.7,""],["line",[[57.0,84.64,7],[57.0,71.76,17],[57.0,57.04,17]],"#E9F1F6",2.2,""],["solid",0,0,140,125,17,19,"url(#steel)","url(#lid)","#44657F","#1D405C",1,true],["solid",0,0,138,124,36,4,"url(#glassy)","url(#crystal)","#7AA8C4","#81A6BE",1,true],["solid",0,0,130,115,40,14,"url(#silicon)","#21455C","#395C70","#213E54",1,true],["poly",[[-58.0,-50.5,54],[58.0,-50.5,54],[58.0,50.5,54],[-58.0,50.5,54]],"none","#91B1C7",1,""],["text",[0,0,55],"FUSE",31,"#F3FAFF","middle",1],["ellipse",[-49,39,55],3.1,"#ACD8F2","none",1],["line",[[15,-39,55],[15,-29,55]],"#A8C7DC",1,""],["line",[[19,-39,55],[19,-29,55]],"#A8C7DC",1,""],["line",[[23,-39,55],[23,-29,55]],"#A8C7DC",1,""],["line",[[27,-39,55],[27,-29,55]],"#A8C7DC",1,""],["line",[[31,-39,55],[31,-29,55]],"#A8C7DC",1,""],["line",[[35,-39,55],[35,-29,55]],"#A8C7DC",1,""],["line",[[39,-39,55],[39,-29,55]],"#A8C7DC",1,""],["line",[[43,-39,55],[43,-29,55]],"#A8C7DC",1,""],["line",[[47,-39,55],[47,-29,55]],"#A8C7DC",1,""]],[["poly",[[-85.0,-69.0,-1],[93.0,-69.0,-1],[93.0,91.0,-1],[-85.0,91.0,-1]],"#365F7D","none",0,"opacity=\"0.21\" filter=\"url(#f11)\""],["poly",[[-89.5,-77.5,-1],[89.5,-77.5,-1],[89.5,77.5,-1],[-89.5,77.5,-1]],"#365F7D","none",0,"opacity=\"0.16\" filter=\"url(#f4)\""],["solid",0,0,179,155,0,5,"url(#metal)","url(#side)","url(#steel)","#7392A7",0.9,true],["poly",[[-84.5,-72.5,5],[84.5,-72.5,5],[84.5,72.5,5],[-84.5,72.5,5]],"none","#B1C8D4",1,""],["solid",0,0,164,142,7,23,"url(#metal)","url(#lid)","url(#steel)","#496476",1,false],["line",[[45,71,18],[66,71,18]],"#ADF1FA",2.15,""],["line",[[-66,-53,13],[-66,-53,39]],"#709ABB",1.35,"stroke-dasharray=\"2 2\""],["ellipse",[-66,-53,33],3,"#DCEEFF","#7392A7",0.65],["line",[[-66,53,13],[-66,53,39]],"#709ABB",1.35,"stroke-dasharray=\"2 2\""],["ellipse",[-66,53,33],3,"#DCEEFF","#7392A7",0.65],["line",[[66,-53,13],[66,-53,39]],"#709ABB",1.35,"stroke-dasharray=\"2 2\""],["ellipse",[66,-53,33],3,"#DCEEFF","#7392A7",0.65],["line",[[66,53,13],[66,53,39]],"#709ABB",1.35,"stroke-dasharray=\"2 2\""],["ellipse",[66,53,33],3,"#DCEEFF","#7392A7",0.65],["poly",[[-64.0,-47.0,28],[68.0,-47.0,28],[68.0,63.0,28],[-64.0,63.0,28]],"#365F7D","none",0,"opacity=\"0.16\" filter=\"url(#f7)\""],["group",0.94,"",[["solid",0,0,165,141,34,6,"url(#quartz)","url(#crystal)","#85A7C3","#4E86AB",0.97,true]]],["poly",[[-74.5,-62.5,40],[74.5,-62.5,40],[74.5,62.5,40],[-74.5,62.5,40]],"none","#7CA4C3",0.9,""],["poly",[[-40.5,-32.5,40],[40.5,-32.5,40],[40.5,32.5,40],[-40.5,32.5,40]],"url(#metal)","#709CC7",0.9,""],["line",[[-66,-53,40],[-66,-53,66]],"#709ABB",1.35,"stroke-dasharray=\"2 2\""],["ellipse",[-66,-53,60],3,"#DCEEFF","#7392A7",0.65],["line",[[-66,53,40],[-66,53,66]],"#709ABB",1.35,"stroke-dasharray=\"2 2\""],["ellipse",[-66,53,60],3,"#DCEEFF","#7392A7",0.65],["line",[[66,-53,40],[66,-53,66]],"#709ABB",1.35,"stroke-dasharray=\"2 2\""],["ellipse",[66,-53,60],3,"#DCEEFF","#7392A7",0.65],["line",[[66,53,40],[66,53,66]],"#709ABB",1.35,"stroke-dasharray=\"2 2\""],["ellipse",[66,53,60],3,"#DCEEFF","#7392A7",0.65],["poly",[[-64.0,-47.0,55],[68.0,-47.0,55],[68.0,63.0,55],[-64.0,63.0,55]],"#365F7D","none",0,"opacity=\"0.16\" filter=\"url(#f7)\""],["group",0.94,"",[["solid",0,0,165,141,61,6,"url(#glassy)","url(#crystal)","#85A7C3","#4E86AB",0.97,true]]],["poly",[[-74.5,-62.5,67],[74.5,-62.5,67],[74.5,62.5,67],[-74.5,62.5,67]],"none","#7CA4C3",0.9,""],["poly",[[-40.5,-32.5,67],[40.5,-32.5,67],[40.5,32.5,67],[-40.5,32.5,67]],"url(#metal)","#709CC7",0.9,""],["line",[[-66,-53,67],[-66,-53,93]],"#709ABB",1.35,"stroke-dasharray=\"2 2\""],["ellipse",[-66,-53,87],3,"#DCEEFF","#7392A7",0.65],["line",[[-66,53,67],[-66,53,93]],"#709ABB",1.35,"stroke-dasharray=\"2 2\""],["ellipse",[-66,53,87],3,"#DCEEFF","#7392A7",0.65],["line",[[66,-53,67],[66,-53,93]],"#709ABB",1.35,"stroke-dasharray=\"2 2\""],["ellipse",[66,-53,87],3,"#DCEEFF","#7392A7",0.65],["line",[[66,53,67],[66,53,93]],"#709ABB",1.35,"stroke-dasharray=\"2 2\""],["ellipse",[66,53,87],3,"#DCEEFF","#7392A7",0.65],["poly",[[-64.0,-47.0,82],[68.0,-47.0,82],[68.0,63.0,82],[-64.0,63.0,82]],"#365F7D","none",0,"opacity=\"0.16\" filter=\"url(#f7)\""],["group",0.94,"",[["solid",0,0,165,141,88,6,"url(#glassy)","url(#crystal)","#85A7C3","#4E86AB",0.97,true]]],["poly",[[-74.5,-62.5,94],[74.5,-62.5,94],[74.5,62.5,94],[-74.5,62.5,94]],"none","#7CA4C3",0.9,""],["ellipse",[-66,-52,94.2],2.6,"#F2FBFF","#7392A7",0.65],["ellipse",[-66,52,94.2],2.6,"#F2FBFF","#7392A7",0.65],["ellipse",[66,-52,94.2],2.6,"#F2FBFF","#7392A7",0.65],["ellipse",[66,52,94.2],2.6,"#F2FBFF","#7392A7",0.65],["line",[[0,-11,94.3],[0,4,94.3],[-41,4,94.3],[-41,22,94.3]],"#315F81",2,""],["poly",[[-53.0,21.0,94.6],[-29.0,21.0,94.6],[-29.0,39.0,94.6],[-53.0,39.0,94.6]],"#FCFFFF","#477FA9",1.45,""],["line",[[0,-11,94.3],[0,4,94.3],[0,4,94.3],[0,22,94.3]],"#315F81",2,""],["poly",[[-12.0,21.0,94.6],[12.0,21.0,94.6],[12.0,39.0,94.6],[-12.0,39.0,94.6]],"#FCFFFF","#477FA9",1.45,""],["line",[[0,-11,94.3],[0,4,94.3],[41,4,94.3],[41,22,94.3]],"#315F81",2,""],["poly",[[29.0,21.0,94.6],[53.0,21.0,94.6],[53.0,39.0,94.6],[29.0,39.0,94.6]],"#FCFFFF","#477FA9",1.45,""],["poly",[[-22.0,-37.0,94.6],[22.0,-37.0,94.6],[22.0,-11.0,94.6],[-22.0,-11.0,94.6]],"#467EAC","#366484",1.2,""],["poly",[[-16.0,-26.0,95],[16.0,-26.0,95],[16.0,-22.0,95],[-16.0,-22.0,95]],"#F3FBFF","none",1,""],["line",[[-61,71,15],[-61,71,22]],"#8ab1ca",1.3,""],["line",[[-57,71,15],[-57,71,22]],"#8ab1ca",1.3,""],["line",[[-53,71,15],[-53,71,22]],"#8ab1ca",1.3,""],["line",[[-49,71,15],[-49,71,22]],"#8ab1ca",1.3,""],["line",[[-45,71,15],[-45,71,22]],"#8ab1ca",1.3,""],["line",[[-41,71,15],[-41,71,22]],"#8ab1ca",1.3,""],["line",[[-37,71,15],[-37,71,22]],"#8ab1ca",1.3,""],["line",[[-33,71,15],[-33,71,22]],"#8ab1ca",1.3,""],["line",[[-29,71,15],[-29,71,22]],"#8ab1ca",1.3,""],["line",[[-25,71,15],[-25,71,22]],"#8ab1ca",1.3,""],["line",[[-21,71,15],[-21,71,22]],"#8ab1ca",1.3,""],["line",[[-17,71,15],[-17,71,22]],"#8ab1ca",1.3,""],["line",[[-13,71,15],[-13,71,22]],"#8ab1ca",1.3,""],["line",[[-9,71,15],[-9,71,22]],"#8ab1ca",1.3,""]],[["poly",[[-93.0,-69.0,-1],[101.0,-69.0,-1],[101.0,91.0,-1],[-93.0,91.0,-1]],"#365F7D","none",0,"opacity=\"0.21\" filter=\"url(#f11)\""],["poly",[[-97.5,-77.5,-1],[97.5,-77.5,-1],[97.5,77.5,-1],[-97.5,77.5,-1]],"#365F7D","none",0,"opacity=\"0.16\" filter=\"url(#f4)\""],["solid",0,0,195,155,0,5,"url(#metal)","url(#side)","url(#steel)","#7392A7",0.9,true],["poly",[[-92.5,-72.5,5],[92.5,-72.5,5],[92.5,72.5,5],[-92.5,72.5,5]],"none","#B1C8D4",1,""],["solid",0,0,181,140,8,6,"url(#lid)","url(#steel)","url(#silicon)","#18354A",0.8,false],["solid",0,0,185,144,14,21,"url(#metal)","url(#pane)","url(#side)","#7392A7",1,true],["line",[[-78,72,24],[78,72,24]],"#244a65",11,""],["line",[[-71,72,24],[-49,72,24]],"#9FBED1",2.1,""],["line",[[-36,72,24],[-14,72,24]],"#9FBED1",2.1,""],["line",[[-1,72,24],[21,72,24]],"#9FBED1",2.1,""],["line",[[34,72,24],[56,72,24]],"#9FBED1",2.1,""],["line",[[66,72,24],[68,72,24]],"#a7e2fb",2.6,""],["line",[[72,72,24],[74,72,24]],"#a7e2fb",2.6,""],["solid",0,0,181,140,36,6,"url(#lid)","url(#steel)","url(#silicon)","#18354A",0.8,false],["solid",0,0,185,144,42,21,"url(#metal)","url(#pane)","url(#side)","#7392A7",1,true],["line",[[-78,72,52],[78,72,52]],"#244a65",11,""],["line",[[-71,72,52],[-49,72,52]],"#9FBED1",2.1,""],["line",[[-36,72,52],[-14,72,52]],"#9FBED1",2.1,""],["line",[[-1,72,52],[21,72,52]],"#9FBED1",2.1,""],["line",[[34,72,52],[56,72,52]],"#9FBED1",2.1,""],["line",[[66,72,52],[68,72,52]],"#a7e2fb",2.6,""],["line",[[72,72,52],[74,72,52]],"#a7e2fb",2.6,""],["solid",0,0,183,143,63,6,"url(#quartz)","url(#crystal)","url(#steel)","#7392A7",0.9,true],["solid",0,-40,160,33,70,4,"url(#lid)","url(#steel)","url(#side)","#496476",0.8,true],["solid",-50,-40,25.0,24,74,4,"url(#silicon)","#35556a","url(#steel)","#88acc5",0.65,false],["solid",-20,-40,25.0,24,74,4,"url(#silicon)","#35556a","url(#steel)","#88acc5",0.65,false],["solid",10,-40,25.0,24,74,4,"url(#silicon)","#35556a","url(#steel)","#88acc5",0.65,false],["solid",40,-40,25.0,24,74,4,"url(#silicon)","#35556a","url(#steel)","#88acc5",0.65,false],["line",[[60,-50,75],[60,-30,75]],"#e8c794",1.75,""],["line",[[63,-50,75],[63,-30,75]],"#e8c794",1.75,""],["line",[[66,-50,75],[66,-30,75]],"#e8c794",1.75,""],["line",[[69,-50,75],[69,-30,75]],"#e8c794",1.75,""],["line",[[72,-50,75],[72,-30,75]],"#e8c794",1.75,""],["ellipse",[-73,-40,75],3,"#B1E4FE","none",1],["solid",0,0,160,33,70,4,"url(#lid)","url(#steel)","url(#side)","#496476",0.8,true],["solid",-50,0,25.0,24,74,4,"url(#silicon)","#35556a","url(#steel)","#88acc5",0.65,false],["solid",-20,0,25.0,24,74,4,"url(#silicon)","#35556a","url(#steel)","#88acc5",0.65,false],["solid",10,0,25.0,24,74,4,"url(#silicon)","#35556a","url(#steel)","#88acc5",0.65,false],["solid",40,0,25.0,24,74,4,"url(#silicon)","#35556a","url(#steel)","#88acc5",0.65,false],["line",[[60,-10,75],[60,10,75]],"#e8c794",1.75,""],["line",[[63,-10,75],[63,10,75]],"#e8c794",1.75,""],["line",[[66,-10,75],[66,10,75]],"#e8c794",1.75,""],["line",[[69,-10,75],[69,10,75]],"#e8c794",1.75,""],["line",[[72,-10,75],[72,10,75]],"#e8c794",1.75,""],["ellipse",[-73,0,75],3,"#B1E4FE","none",1],["solid",0,40,160,33,70,4,"url(#lid)","url(#steel)","url(#side)","#496476",0.8,true],["solid",-50,40,25.0,24,74,4,"url(#silicon)","#35556a","url(#steel)","#88acc5",0.65,false],["solid",-20,40,25.0,24,74,4,"url(#silicon)","#35556a","url(#steel)","#88acc5",0.65,false],["solid",10,40,25.0,24,74,4,"url(#silicon)","#35556a","url(#steel)","#88acc5",0.65,false],["solid",40,40,25.0,24,74,4,"url(#silicon)","#35556a","url(#steel)","#88acc5",0.65,false],["line",[[60,30,75],[60,50,75]],"#e8c794",1.75,""],["line",[[63,30,75],[63,50,75]],"#e8c794",1.75,""],["line",[[66,30,75],[66,50,75]],"#e8c794",1.75,""],["line",[[69,30,75],[69,50,75]],"#e8c794",1.75,""],["line",[[72,30,75],[72,50,75]],"#e8c794",1.75,""],["ellipse",[-73,40,75],3,"#B1E4FE","none",1]],[["poly",[[-89.5,-75.5,-1],[97.5,-75.5,-1],[97.5,97.5,-1],[-89.5,97.5,-1]],"#365F7D","none",0,"opacity=\"0.21\" filter=\"url(#f11)\""],["poly",[[-94.0,-84.0,-1],[94.0,-84.0,-1],[94.0,84.0,-1],[-94.0,84.0,-1]],"#365F7D","none",0,"opacity=\"0.16\" filter=\"url(#f4)\""],["solid",0,0,188,168,0,5,"url(#metal)","url(#side)","url(#steel)","#7392A7",0.9,true],["poly",[[-89.0,-79.0,5],[89.0,-79.0,5],[89.0,79.0,5],[-89.0,79.0,5]],"none","#B1C8D4",1,""],["solid",0,0,173,153,6,26,"url(#metal)","url(#lid)","url(#steel)","#496476",1,true],["line",[[47,77,16],[47,77,22]],"#bceaff",2,""],["line",[[56,77,16],[56,77,22]],"#bceaff",2,""],["line",[[65,77,16],[65,77,22]],"#bceaff",2,""],["poly",[[-79.5,-55.5,30],[81.5,-55.5,30],[81.5,65.5,30],[-79.5,65.5,30]],"#365F7D","none",0,"opacity=\"0.16\" filter=\"url(#f7)\""],["solid",0,0,176,150,36,7,"url(#glassy)","url(#crystal)","url(#steel)","#6599bc",1,true],["poly",[[-80.5,-67.5,43],[80.5,-67.5,43],[80.5,67.5,43],[-80.5,67.5,43]],"none","#6f99b6",0.9,""],["ellipse",[-72,-58,43.3],2.5,"#e5f7ff","#496476",0.65],["ellipse",[-72,58,43.3],2.5,"#e5f7ff","#496476",0.65],["ellipse",[72,-58,43.3],2.5,"#e5f7ff","#496476",0.65],["ellipse",[72,58,43.3],2.5,"#e5f7ff","#496476",0.65],["poly",[[-79.5,-55.5,56],[81.5,-55.5,56],[81.5,65.5,56],[-79.5,65.5,56]],"#365F7D","none",0,"opacity=\"0.16\" filter=\"url(#f7)\""],["solid",0,0,176,150,62,7,"url(#metal)","url(#crystal)","url(#steel)","#6599bc",1,true],["poly",[[-80.5,-67.5,69],[80.5,-67.5,69],[80.5,67.5,69],[-80.5,67.5,69]],"none","#6f99b6",0.9,""],["ellipse",[-72,-58,69.3],2.5,"#e5f7ff","#496476",0.65],["ellipse",[-72,58,69.3],2.5,"#e5f7ff","#496476",0.65],["ellipse",[72,-58,69.3],2.5,"#e5f7ff","#496476",0.65],["ellipse",[72,58,69.3],2.5,"#e5f7ff","#496476",0.65],["poly",[[-79.5,-55.5,82],[81.5,-55.5,82],[81.5,65.5,82],[-79.5,65.5,82]],"#365F7D","none",0,"opacity=\"0.16\" filter=\"url(#f7)\""],["solid",0,0,176,150,88,7,"url(#glassy)","url(#crystal)","url(#steel)","#6599bc",1,true],["poly",[[-80.5,-67.5,95],[80.5,-67.5,95],[80.5,67.5,95],[-80.5,67.5,95]],"none","#6f99b6",0.9,""],["ellipse",[-72,-58,95.3],2.5,"#e5f7ff","#496476",0.65],["ellipse",[-72,58,95.3],2.5,"#e5f7ff","#496476",0.65],["ellipse",[72,-58,95.3],2.5,"#e5f7ff","#496476",0.65],["ellipse",[72,58,95.3],2.5,"#e5f7ff","#496476",0.65],["solid",-37,-35,31,29,95,4,"url(#lid)","url(#crystal)","url(#side)","#427ca4",0.85,true],["solid",0,-35,31,29,95,4,"url(#metal)","url(#crystal)","url(#side)","#427ca4",0.85,true],["solid",37,-35,31,29,95,4,"url(#metal)","url(#crystal)","url(#side)","#427ca4",0.85,true],["solid",-37,0,31,29,95,4,"url(#metal)","url(#crystal)","url(#side)","#427ca4",0.85,true],["solid",0,0,31,29,95,4,"url(#metal)","url(#crystal)","url(#side)","#427ca4",0.85,true],["solid",37,0,31,29,95,4,"url(#lid)","url(#crystal)","url(#side)","#427ca4",0.85,true],["solid",-37,35,31,29,95,4,"url(#metal)","url(#crystal)","url(#side)","#427ca4",0.85,true],["solid",0,35,31,29,95,4,"url(#lid)","url(#crystal)","url(#side)","#427ca4",0.85,true],["solid",37,35,31,29,95,4,"url(#metal)","url(#crystal)","url(#side)","#427ca4",0.85,true],["line",[[-61,77,15],[-61,77,22]],"#8ab1ca",1.3,""],["line",[[-57,77,15],[-57,77,22]],"#8ab1ca",1.3,""],["line",[[-53,77,15],[-53,77,22]],"#8ab1ca",1.3,""],["line",[[-49,77,15],[-49,77,22]],"#8ab1ca",1.3,""],["line",[[-45,77,15],[-45,77,22]],"#8ab1ca",1.3,""],["line",[[-41,77,15],[-41,77,22]],"#8ab1ca",1.3,""],["line",[[-37,77,15],[-37,77,22]],"#8ab1ca",1.3,""],["line",[[-33,77,15],[-33,77,22]],"#8ab1ca",1.3,""],["line",[[-29,77,15],[-29,77,22]],"#8ab1ca",1.3,""],["line",[[-25,77,15],[-25,77,22]],"#8ab1ca",1.3,""],["line",[[-21,77,15],[-21,77,22]],"#8ab1ca",1.3,""],["line",[[-17,77,15],[-17,77,22]],"#8ab1ca",1.3,""],["line",[[-13,77,15],[-13,77,22]],"#8ab1ca",1.3,""],["line",[[-9,77,15],[-9,77,22]],"#8ab1ca",1.3,""]],[["poly",[[-84.5,-68.0,-1],[92.5,-68.0,-1],[92.5,90.0,-1],[-84.5,90.0,-1]],"#365F7D","none",0,"opacity=\"0.21\" filter=\"url(#f11)\""],["poly",[[-89.0,-76.5,-1],[89.0,-76.5,-1],[89.0,76.5,-1],[-89.0,76.5,-1]],"#365F7D","none",0,"opacity=\"0.16\" filter=\"url(#f4)\""],["solid",0,0,178,153,0,5,"url(#metal)","url(#side)","url(#steel)","#7392A7",0.9,true],["poly",[[-84.0,-71.5,5],[84.0,-71.5,5],[84.0,71.5,5],[-84.0,71.5,5]],"none","#B1C8D4",1,""],["poly",[[-80.5,-54.0,5],[82.5,-54.0,5],[82.5,64.0,5],[-80.5,64.0,5]],"#365F7D","none",0,"opacity=\"0.12\" filter=\"url(#f4)\""],["solid",0,0,165,134,9,7,"url(#steel)","url(#lid)","url(#steel)","#496476",0.95,false],["solid",0,0,166,135,16,25,"url(#quartz)","url(#metal)","url(#side)","#7392A7",0.95,true],["line",[[-69,68,28],[-37,68,28]],"#2466A6",3,""],["line",[[-26,68,28],[27,68,28]],"#739AB4",2.5,""],["line",[[49,68,24],[49,68,32]],"#698699",1.65,""],["line",[[57,68,24],[57,68,32]],"#698699",1.65,""],["line",[[65,68,24],[65,68,32]],"#698699",1.65,""],["poly",[[-80.5,-54.0,40],[82.5,-54.0,40],[82.5,64.0,40],[-80.5,64.0,40]],"#365F7D","none",0,"opacity=\"0.12\" filter=\"url(#f4)\""],["solid",0,0,165,134,44,7,"url(#steel)","url(#lid)","url(#steel)","#496476",0.95,false],["solid",0,0,166,135,51,25,"url(#quartz)","url(#metal)","url(#side)","#7392A7",0.95,true],["line",[[-69,68,63],[-37,68,63]],"#2466A6",3,""],["line",[[-26,68,63],[27,68,63]],"#739AB4",2.5,""],["line",[[49,68,59],[49,68,67]],"#698699",1.65,""],["line",[[57,68,59],[57,68,67]],"#698699",1.65,""],["line",[[65,68,59],[65,68,67]],"#698699",1.65,""],["poly",[[-80.5,-54.0,75],[82.5,-54.0,75],[82.5,64.0,75],[-80.5,64.0,75]],"#365F7D","none",0,"opacity=\"0.12\" filter=\"url(#f4)\""],["solid",0,0,165,134,79,7,"url(#steel)","url(#lid)","url(#steel)","#496476",0.95,false],["solid",0,0,166,135,86,25,"url(#quartz)","url(#metal)","url(#side)","#7392A7",0.95,true],["line",[[-69,68,98],[-37,68,98]],"#2466A6",3,""],["line",[[-26,68,98],[27,68,98]],"#739AB4",2.5,""],["line",[[49,68,94],[49,68,102]],"#698699",1.65,""],["line",[[57,68,94],[57,68,102]],"#698699",1.65,""],["line",[[65,68,94],[65,68,102]],"#698699",1.65,""],["poly",[[-76.0,-60.5,111.2],[76.0,-60.5,111.2],[76.0,60.5,111.2],[-76.0,60.5,111.2]],"none","#7392A7",0.95,""],["poly",[[-58.0,-47.0,111.5],[-26.0,-47.0,111.5],[-26.0,-29.0,111.5],[-58.0,-29.0,111.5]],"url(#lid)","#496476",0.85,""],["poly",[[-16.5,-47.0,111.5],[60.5,-47.0,111.5],[60.5,-29.0,111.5],[-16.5,-29.0,111.5]],"url(#metal)","#548bb5",0.95,""],["line",[[-7,-38,112],[34,-38,112]],"#2466A6",1.4,""],["poly",[[-58.0,-22.0,111.5],[-26.0,-22.0,111.5],[-26.0,-4.0,111.5],[-58.0,-4.0,111.5]],"url(#lid)","#496476",0.85,""],["poly",[[-16.5,-22.0,111.5],[60.5,-22.0,111.5],[60.5,-4.0,111.5],[-16.5,-4.0,111.5]],"url(#metal)","#548bb5",0.95,""],["line",[[-7,-13,112],[39,-13,112]],"#2466A6",1.4,""],["poly",[[-58.0,3.0,111.5],[-26.0,3.0,111.5],[-26.0,21.0,111.5],[-58.0,21.0,111.5]],"url(#lid)","#496476",0.85,""],["poly",[[-16.5,3.0,111.5],[60.5,3.0,111.5],[60.5,21.0,111.5],[-16.5,21.0,111.5]],"url(#metal)","#548bb5",0.95,""],["line",[[-7,12,112],[44,12,112]],"#2466A6",1.4,""],["poly",[[-58.0,28.0,111.5],[-26.0,28.0,111.5],[-26.0,46.0,111.5],[-58.0,46.0,111.5]],"url(#lid)","#496476",0.85,""],["poly",[[-16.5,28.0,111.5],[60.5,28.0,111.5],[60.5,46.0,111.5],[-16.5,46.0,111.5]],"url(#metal)","#548bb5",0.95,""],["line",[[-7,37,112],[49,37,112]],"#2466A6",1.4,""]],[["poly",[[-78.5,-76.0,-1],[86.5,-76.0,-1],[86.5,98.0,-1],[-78.5,98.0,-1]],"#365F7D","none",0,"opacity=\"0.21\" filter=\"url(#f11)\""],["poly",[[-83.0,-84.5,-1],[83.0,-84.5,-1],[83.0,84.5,-1],[-83.0,84.5,-1]],"#365F7D","none",0,"opacity=\"0.16\" filter=\"url(#f4)\""],["solid",0,0,166,169,0,5,"url(#metal)","url(#side)","url(#steel)","#7392A7",0.9,true],["poly",[[-78.0,-79.5,5],[78.0,-79.5,5],[78.0,79.5,5],[-78.0,79.5,5]],"none","#B1C8D4",1,""],["solid",0,0,144,137,6,7,"url(#lid)","url(#silicon)","#3B586C","#18354A",0.85,false],["solid",0,0,157,151,13,24,"url(#metal)","url(#metal)","url(#side)","#637F93",1,true],["line",[[-68,76,25],[68,76,25]],"#24455A",13.4,""],["line",[[-61.0,76,21.5],[-61.0,76,28.5]],"#7C98A9",1.42,""],["line",[[-56.9,76,21.5],[-56.9,76,28.5]],"#7C98A9",1.42,""],["line",[[-52.8,76,21.5],[-52.8,76,28.5]],"#7C98A9",1.42,""],["line",[[-48.7,76,21.5],[-48.7,76,28.5]],"#7C98A9",1.42,""],["line",[[-44.6,76,21.5],[-44.6,76,28.5]],"#7C98A9",1.42,""],["line",[[-40.5,76,21.5],[-40.5,76,28.5]],"#7C98A9",1.42,""],["line",[[-36.4,76,21.5],[-36.4,76,28.5]],"#7C98A9",1.42,""],["line",[[-32.3,76,21.5],[-32.3,76,28.5]],"#7C98A9",1.42,""],["line",[[-28.2,76,21.5],[-28.2,76,28.5]],"#7C98A9",1.42,""],["line",[[-24.1,76,21.5],[-24.1,76,28.5]],"#7C98A9",1.42,""],["line",[[-20.0,76,21.5],[-20.0,76,28.5]],"#7C98A9",1.42,""],["line",[[-15.9,76,21.5],[-15.9,76,28.5]],"#7C98A9",1.42,""],["line",[[3,76,25],[27,76,25]],"#89A8BC",2.35,""],["line",[[42,76,25],[47,76,25]],"#ABDFEF",3,""],["line",[[55,76,25],[60,76,25]],"#96D5FF",3,""],["line",[[-78.6,-53,18],[-78.6,-53,31]],"#698699",1.38,""],["line",[[-78.6,-45,18],[-78.6,-45,31]],"#698699",1.38,""],["line",[[-78.6,-37,18],[-78.6,-37,31]],"#698699",1.38,""],["line",[[-78.6,-29,18],[-78.6,-29,31]],"#698699",1.38,""],["line",[[-78.6,-21,18],[-78.6,-21,31]],"#698699",1.38,""],["line",[[-78.6,-13,18],[-78.6,-13,31]],"#698699",1.38,""],["line",[[-78.6,-5,18],[-78.6,-5,31]],"#698699",1.38,""],["line",[[-78.6,3,18],[-78.6,3,31]],"#698699",1.38,""],["line",[[-78.6,11,18],[-78.6,11,31]],"#698699",1.38,""],["line",[[-78.6,19,18],[-78.6,19,31]],"#698699",1.38,""],["line",[[-78.6,27,18],[-78.6,27,31]],"#698699",1.38,""],["line",[[-78.6,35,18],[-78.6,35,31]],"#698699",1.38,""],["line",[[-78.6,43,18],[-78.6,43,31]],"#698699",1.38,""],["line",[[-78.6,51,18],[-78.6,51,31]],"#698699",1.38,""],["solid",0,0,144,137,37,7,"url(#lid)","url(#silicon)","#3B586C","#18354A",0.85,false],["solid",0,0,157,151,44,24,"url(#metal)","url(#metal)","url(#side)","#637F93",1,true],["line",[[-68,76,56],[68,76,56]],"#24455A",13.4,""],["line",[[-61.0,76,52.5],[-61.0,76,59.5]],"#7C98A9",1.42,""],["line",[[-56.9,76,52.5],[-56.9,76,59.5]],"#7C98A9",1.42,""],["line",[[-52.8,76,52.5],[-52.8,76,59.5]],"#7C98A9",1.42,""],["line",[[-48.7,76,52.5],[-48.7,76,59.5]],"#7C98A9",1.42,""],["line",[[-44.6,76,52.5],[-44.6,76,59.5]],"#7C98A9",1.42,""],["line",[[-40.5,76,52.5],[-40.5,76,59.5]],"#7C98A9",1.42,""],["line",[[-36.4,76,52.5],[-36.4,76,59.5]],"#7C98A9",1.42,""],["line",[[-32.3,76,52.5],[-32.3,76,59.5]],"#7C98A9",1.42,""],["line",[[-28.2,76,52.5],[-28.2,76,59.5]],"#7C98A9",1.42,""],["line",[[-24.1,76,52.5],[-24.1,76,59.5]],"#7C98A9",1.42,""],["line",[[-20.0,76,52.5],[-20.0,76,59.5]],"#7C98A9",1.42,""],["line",[[-15.9,76,52.5],[-15.9,76,59.5]],"#7C98A9",1.42,""],["line",[[3,76,56],[27,76,56]],"#89A8BC",2.35,""],["line",[[42,76,56],[47,76,56]],"#ABDFEF",3,""],["line",[[55,76,56],[60,76,56]],"#96D5FF",3,""],["line",[[-78.6,-53,49],[-78.6,-53,62]],"#698699",1.38,""],["line",[[-78.6,-45,49],[-78.6,-45,62]],"#698699",1.38,""],["line",[[-78.6,-37,49],[-78.6,-37,62]],"#698699",1.38,""],["line",[[-78.6,-29,49],[-78.6,-29,62]],"#698699",1.38,""],["line",[[-78.6,-21,49],[-78.6,-21,62]],"#698699",1.38,""],["line",[[-78.6,-13,49],[-78.6,-13,62]],"#698699",1.38,""],["line",[[-78.6,-5,49],[-78.6,-5,62]],"#698699",1.38,""],["line",[[-78.6,3,49],[-78.6,3,62]],"#698699",1.38,""],["line",[[-78.6,11,49],[-78.6,11,62]],"#698699",1.38,""],["line",[[-78.6,19,49],[-78.6,19,62]],"#698699",1.38,""],["line",[[-78.6,27,49],[-78.6,27,62]],"#698699",1.38,""],["line",[[-78.6,35,49],[-78.6,35,62]],"#698699",1.38,""],["line",[[-78.6,43,49],[-78.6,43,62]],"#698699",1.38,""],["line",[[-78.6,51,49],[-78.6,51,62]],"#698699",1.38,""],["solid",0,0,144,137,68,7,"url(#lid)","url(#silicon)","#3B586C","#18354A",0.85,false],["solid",0,0,157,151,75,24,"url(#metal)","url(#metal)","url(#side)","#637F93",1,true],["line",[[-68,76,87],[68,76,87]],"#24455A",13.4,""],["line",[[-61.0,76,83.5],[-61.0,76,90.5]],"#7C98A9",1.42,""],["line",[[-56.9,76,83.5],[-56.9,76,90.5]],"#7C98A9",1.42,""],["line",[[-52.8,76,83.5],[-52.8,76,90.5]],"#7C98A9",1.42,""],["line",[[-48.7,76,83.5],[-48.7,76,90.5]],"#7C98A9",1.42,""],["line",[[-44.6,76,83.5],[-44.6,76,90.5]],"#7C98A9",1.42,""],["line",[[-40.5,76,83.5],[-40.5,76,90.5]],"#7C98A9",1.42,""],["line",[[-36.4,76,83.5],[-36.4,76,90.5]],"#7C98A9",1.42,""],["line",[[-32.3,76,83.5],[-32.3,76,90.5]],"#7C98A9",1.42,""],["line",[[-28.2,76,83.5],[-28.2,76,90.5]],"#7C98A9",1.42,""],["line",[[-24.1,76,83.5],[-24.1,76,90.5]],"#7C98A9",1.42,""],["line",[[-20.0,76,83.5],[-20.0,76,90.5]],"#7C98A9",1.42,""],["line",[[-15.9,76,83.5],[-15.9,76,90.5]],"#7C98A9",1.42,""],["line",[[3,76,87],[27,76,87]],"#89A8BC",2.35,""],["line",[[42,76,87],[47,76,87]],"#ABDFEF",3,""],["line",[[55,76,87],[60,76,87]],"#96D5FF",3,""],["line",[[-78.6,-53,80],[-78.6,-53,93]],"#698699",1.38,""],["line",[[-78.6,-45,80],[-78.6,-45,93]],"#698699",1.38,""],["line",[[-78.6,-37,80],[-78.6,-37,93]],"#698699",1.38,""],["line",[[-78.6,-29,80],[-78.6,-29,93]],"#698699",1.38,""],["line",[[-78.6,-21,80],[-78.6,-21,93]],"#698699",1.38,""],["line",[[-78.6,-13,80],[-78.6,-13,93]],"#698699",1.38,""],["line",[[-78.6,-5,80],[-78.6,-5,93]],"#698699",1.38,""],["line",[[-78.6,3,80],[-78.6,3,93]],"#698699",1.38,""],["line",[[-78.6,11,80],[-78.6,11,93]],"#698699",1.38,""],["line",[[-78.6,19,80],[-78.6,19,93]],"#698699",1.38,""],["line",[[-78.6,27,80],[-78.6,27,93]],"#698699",1.38,""],["line",[[-78.6,35,80],[-78.6,35,93]],"#698699",1.38,""],["line",[[-78.6,43,80],[-78.6,43,93]],"#698699",1.38,""],["line",[[-78.6,51,80],[-78.6,51,93]],"#698699",1.38,""],["solid",0,0,144,137,99,7,"url(#lid)","url(#silicon)","#3B586C","#18354A",0.85,false],["solid",0,0,157,151,106,24,"url(#metal)","url(#metal)","url(#side)","#637F93",1,true],["line",[[-68,76,118],[68,76,118]],"#24455A",13.4,""],["line",[[-61.0,76,114.5],[-61.0,76,121.5]],"#7C98A9",1.42,""],["line",[[-56.9,76,114.5],[-56.9,76,121.5]],"#7C98A9",1.42,""],["line",[[-52.8,76,114.5],[-52.8,76,121.5]],"#7C98A9",1.42,""],["line",[[-48.7,76,114.5],[-48.7,76,121.5]],"#7C98A9",1.42,""],["line",[[-44.6,76,114.5],[-44.6,76,121.5]],"#7C98A9",1.42,""],["line",[[-40.5,76,114.5],[-40.5,76,121.5]],"#7C98A9",1.42,""],["line",[[-36.4,76,114.5],[-36.4,76,121.5]],"#7C98A9",1.42,""],["line",[[-32.3,76,114.5],[-32.3,76,121.5]],"#7C98A9",1.42,""],["line",[[-28.2,76,114.5],[-28.2,76,121.5]],"#7C98A9",1.42,""],["line",[[-24.1,76,114.5],[-24.1,76,121.5]],"#7C98A9",1.42,""],["line",[[-20.0,76,114.5],[-20.0,76,121.5]],"#7C98A9",1.42,""],["line",[[-15.9,76,114.5],[-15.9,76,121.5]],"#7C98A9",1.42,""],["line",[[3,76,118],[27,76,118]],"#89A8BC",2.35,""],["line",[[42,76,118],[47,76,118]],"#ABDFEF",3,""],["line",[[55,76,118],[60,76,118]],"#96D5FF",3,""],["line",[[-78.6,-53,111],[-78.6,-53,124]],"#698699",1.38,""],["line",[[-78.6,-45,111],[-78.6,-45,124]],"#698699",1.38,""],["line",[[-78.6,-37,111],[-78.6,-37,124]],"#698699",1.38,""],["line",[[-78.6,-29,111],[-78.6,-29,124]],"#698699",1.38,""],["line",[[-78.6,-21,111],[-78.6,-21,124]],"#698699",1.38,""],["line",[[-78.6,-13,111],[-78.6,-13,124]],"#698699",1.38,""],["line",[[-78.6,-5,111],[-78.6,-5,124]],"#698699",1.38,""],["line",[[-78.6,3,111],[-78.6,3,124]],"#698699",1.38,""],["line",[[-78.6,11,111],[-78.6,11,124]],"#698699",1.38,""],["line",[[-78.6,19,111],[-78.6,19,124]],"#698699",1.38,""],["line",[[-78.6,27,111],[-78.6,27,124]],"#698699",1.38,""],["line",[[-78.6,35,111],[-78.6,35,124]],"#698699",1.38,""],["line",[[-78.6,43,111],[-78.6,43,124]],"#698699",1.38,""],["line",[[-78.6,51,111],[-78.6,51,124]],"#698699",1.38,""],["poly",[[-69.0,-66.0,130],[69.0,-66.0,130],[69.0,66.0,130],[-69.0,66.0,130]],"none","#98ADB9",0.95,""],["ellipse",[-61,-59,130],2.1,"#9CAFB8","none",1],["ellipse",[-61,59,130],2.1,"#9CAFB8","none",1],["ellipse",[61,-59,130],2.1,"#9CAFB8","none",1],["ellipse",[61,59,130],2.1,"#9CAFB8","none",1],["line",[[-39,-26,130],[-39,26,130]],"#91A8B9",2.2,""],["line",[[-30,-26,130],[-30,26,130]],"#91A8B9",2.2,""],["line",[[-21,-26,130],[-21,26,130]],"#91A8B9",2.2,""],["line",[[-12,-26,130],[-12,26,130]],"#91A8B9",2.2,""],["line",[[-3,-26,130],[-3,26,130]],"#91A8B9",2.2,""],["line",[[6,-26,130],[6,26,130]],"#91A8B9",2.2,""],["line",[[15,-26,130],[15,26,130]],"#91A8B9",2.2,""],["line",[[24,-26,130],[24,26,130]],"#91A8B9",2.2,""],["line",[[33,-26,130],[33,26,130]],"#91A8B9",2.2,""]]];
+const trays=[[["poly",[[-401.462,-99.085,-17],[409.308,-99.085,-17],[409.308,163.426,-17],[-401.462,163.426,-17]],"#365F7D","none",0,"opacity=\"0.086\" filter=\"url(#f19)\""],["group",0.87,"",[["solid",0.0,0.0,850.0,332.0,-9,9,"url(#mainplane)","url(#side)","#B5CDDA","#96AFBF",1.1,false]]],["line",[[-425.0,-166.0,1],[-425.0,166.0,1],[425.0,166.0,1]],"#fff",1.3,""],["poly",[[-411.923,-153.132,0],[411.923,-153.132,0],[411.923,153.132,0],[-411.923,153.132,0]],"none","#D1DFE8",0.88,""],["group",0.42,"",[["line",[[-400.154,-150.558,0],[-400.154,150.558,0]],"#ABC6D5",0.72,""],["line",[[-355.692,-150.558,0],[-355.692,150.558,0]],"#ABC6D5",0.72,""],["line",[[-311.231,-150.558,0],[-311.231,150.558,0]],"#ABC6D5",0.72,""],["line",[[-266.769,-150.558,0],[-266.769,150.558,0]],"#ABC6D5",0.72,""],["line",[[-222.308,-150.558,0],[-222.308,150.558,0]],"#ABC6D5",0.72,""],["line",[[-177.846,-150.558,0],[-177.846,150.558,0]],"#ABC6D5",0.72,""],["line",[[-133.385,-150.558,0],[-133.385,150.558,0]],"#ABC6D5",0.72,""],["line",[[-88.923,-150.558,0],[-88.923,150.558,0]],"#ABC6D5",0.72,""],["line",[[-44.462,-150.558,0],[-44.462,150.558,0]],"#ABC6D5",0.72,""],["line",[[0.0,-150.558,0],[0.0,150.558,0]],"#ABC6D5",0.72,""],["line",[[44.462,-150.558,0],[44.462,150.558,0]],"#ABC6D5",0.72,""],["line",[[88.923,-150.558,0],[88.923,150.558,0]],"#ABC6D5",0.72,""],["line",[[133.385,-150.558,0],[133.385,150.558,0]],"#ABC6D5",0.72,""],["line",[[177.846,-150.558,0],[177.846,150.558,0]],"#ABC6D5",0.72,""],["line",[[222.308,-150.558,0],[222.308,150.558,0]],"#ABC6D5",0.72,""],["line",[[266.769,-150.558,0],[266.769,150.558,0]],"#ABC6D5",0.72,""],["line",[[311.231,-150.558,0],[311.231,150.558,0]],"#ABC6D5",0.72,""],["line",[[355.692,-150.558,0],[355.692,150.558,0]],"#ABC6D5",0.72,""],["line",[[400.154,-150.558,0],[400.154,150.558,0]],"#ABC6D5",0.72,""],["line",[[-409.308,-123.535,0],[409.308,-123.535,0]],"#ABC6D5",0.72,""],["line",[[-409.308,-82.357,0],[409.308,-82.357,0]],"#ABC6D5",0.72,""],["line",[[-409.308,-41.178,0],[409.308,-41.178,0]],"#ABC6D5",0.72,""],["line",[[-409.308,0.0,0],[409.308,0.0,0]],"#ABC6D5",0.72,""],["line",[[-409.308,41.178,0],[409.308,41.178,0]],"#ABC6D5",0.72,""],["line",[[-409.308,82.357,0],[409.308,82.357,0]],"#ABC6D5",0.72,""],["line",[[-409.308,123.535,0],[409.308,123.535,0]],"#ABC6D5",0.72,""]]],["line",[[-402.769,-128.682,0],[-384.462,-128.682,0]],"#698699",1.08,""],["line",[[-393.615,-141.55,0],[-393.615,-115.814,0]],"#698699",1.25,""],["line",[[-402.769,128.682,0],[-384.462,128.682,0]],"#698699",1.08,""],["line",[[-393.615,115.814,0],[-393.615,141.55,0]],"#698699",1.25,""],["line",[[384.462,-128.682,0],[402.769,-128.682,0]],"#698699",1.08,""],["line",[[393.615,-141.55,0],[393.615,-115.814,0]],"#698699",1.25,""],["line",[[384.462,128.682,0],[402.769,128.682,0]],"#698699",1.08,""],["line",[[393.615,115.814,0],[393.615,141.55,0]],"#698699",1.25,""]],[["poly",[[-401.462,-99.085,-17],[409.308,-99.085,-17],[409.308,163.426,-17],[-401.462,163.426,-17]],"#365F7D","none",0,"opacity=\"0.124\" filter=\"url(#f19)\""],["group",0.87,"",[["solid",0.0,0.0,850.0,332.0,-9,9,"url(#lowerplane)","url(#side)","#B5CDDA","#96AFBF",1.1,false]]],["line",[[-425.0,-166.0,1],[-425.0,166.0,1],[425.0,166.0,1]],"#fff",1.3,""],["poly",[[-411.923,-153.132,0],[411.923,-153.132,0],[411.923,153.132,0],[-411.923,153.132,0]],"none","#D1DFE8",0.88,""],["group",0.42,"",[["line",[[-400.154,-150.558,0],[-400.154,150.558,0]],"#ABC6D5",0.72,""],["line",[[-355.692,-150.558,0],[-355.692,150.558,0]],"#ABC6D5",0.72,""],["line",[[-311.231,-150.558,0],[-311.231,150.558,0]],"#ABC6D5",0.72,""],["line",[[-266.769,-150.558,0],[-266.769,150.558,0]],"#ABC6D5",0.72,""],["line",[[-222.308,-150.558,0],[-222.308,150.558,0]],"#ABC6D5",0.72,""],["line",[[-177.846,-150.558,0],[-177.846,150.558,0]],"#ABC6D5",0.72,""],["line",[[-133.385,-150.558,0],[-133.385,150.558,0]],"#ABC6D5",0.72,""],["line",[[-88.923,-150.558,0],[-88.923,150.558,0]],"#ABC6D5",0.72,""],["line",[[-44.462,-150.558,0],[-44.462,150.558,0]],"#ABC6D5",0.72,""],["line",[[0.0,-150.558,0],[0.0,150.558,0]],"#ABC6D5",0.72,""],["line",[[44.462,-150.558,0],[44.462,150.558,0]],"#ABC6D5",0.72,""],["line",[[88.923,-150.558,0],[88.923,150.558,0]],"#ABC6D5",0.72,""],["line",[[133.385,-150.558,0],[133.385,150.558,0]],"#ABC6D5",0.72,""],["line",[[177.846,-150.558,0],[177.846,150.558,0]],"#ABC6D5",0.72,""],["line",[[222.308,-150.558,0],[222.308,150.558,0]],"#ABC6D5",0.72,""],["line",[[266.769,-150.558,0],[266.769,150.558,0]],"#ABC6D5",0.72,""],["line",[[311.231,-150.558,0],[311.231,150.558,0]],"#ABC6D5",0.72,""],["line",[[355.692,-150.558,0],[355.692,150.558,0]],"#ABC6D5",0.72,""],["line",[[400.154,-150.558,0],[400.154,150.558,0]],"#ABC6D5",0.72,""],["line",[[-409.308,-123.535,0],[409.308,-123.535,0]],"#ABC6D5",0.72,""],["line",[[-409.308,-82.357,0],[409.308,-82.357,0]],"#ABC6D5",0.72,""],["line",[[-409.308,-41.178,0],[409.308,-41.178,0]],"#ABC6D5",0.72,""],["line",[[-409.308,0.0,0],[409.308,0.0,0]],"#ABC6D5",0.72,""],["line",[[-409.308,41.178,0],[409.308,41.178,0]],"#ABC6D5",0.72,""],["line",[[-409.308,82.357,0],[409.308,82.357,0]],"#ABC6D5",0.72,""],["line",[[-409.308,123.535,0],[409.308,123.535,0]],"#ABC6D5",0.72,""]]],["line",[[-402.769,-128.682,0],[-384.462,-128.682,0]],"#698699",1.08,""],["line",[[-393.615,-141.55,0],[-393.615,-115.814,0]],"#698699",1.25,""],["line",[[-402.769,128.682,0],[-384.462,128.682,0]],"#698699",1.08,""],["line",[[-393.615,115.814,0],[-393.615,141.55,0]],"#698699",1.25,""],["line",[[384.462,-128.682,0],[402.769,-128.682,0]],"#698699",1.08,""],["line",[[393.615,-141.55,0],[393.615,-115.814,0]],"#698699",1.25,""],["line",[[384.462,128.682,0],[402.769,128.682,0]],"#698699",1.08,""],["line",[[393.615,115.814,0],[393.615,141.55,0]],"#698699",1.25,""]],[["poly",[[-317.946,-44.952,-17],[327.297,-44.952,-17],[327.297,115.19,-17],[-317.946,115.19,-17]],"#365F7D","none",0,"opacity=\"0.086\" filter=\"url(#f19)\""],["group",0.87,"",[["solid",0.0,0.0,692.0,235.99999999999997,-9,9,"url(#mainplane)","url(#side)","#B5CDDA","#96AFBF",1.1,false]]],["line",[[-346.0,-118.0,1],[-346.0,118.0,1],[346.0,118.0,1]],"#fff",1.3,""],["poly",[[-330.414,-103.952,0],[330.414,-103.952,0],[330.414,103.952,0],[-330.414,103.952,0]],"none","#D1DFE8",0.88,""],["group",0.42,"",[["line",[[-317.946,-101.143,0],[-317.946,101.143,0]],"#ABC6D5",0.72,""],["line",[[-264.955,-101.143,0],[-264.955,101.143,0]],"#ABC6D5",0.72,""],["line",[[-211.964,-101.143,0],[-211.964,101.143,0]],"#ABC6D5",0.72,""],["line",[[-158.973,-101.143,0],[-158.973,101.143,0]],"#ABC6D5",0.72,""],["line",[[-105.982,-101.143,0],[-105.982,101.143,0]],"#ABC6D5",0.72,""],["line",[[-52.991,-101.143,0],[-52.991,101.143,0]],"#ABC6D5",0.72,""],["line",[[0.0,-101.143,0],[0.0,101.143,0]],"#ABC6D5",0.72,""],["line",[[52.991,-101.143,0],[52.991,101.143,0]],"#ABC6D5",0.72,""],["line",[[105.982,-101.143,0],[105.982,101.143,0]],"#ABC6D5",0.72,""],["line",[[158.973,-101.143,0],[158.973,101.143,0]],"#ABC6D5",0.72,""],["line",[[211.964,-101.143,0],[211.964,101.143,0]],"#ABC6D5",0.72,""],["line",[[264.955,-101.143,0],[264.955,101.143,0]],"#ABC6D5",0.72,""],["line",[[317.946,-101.143,0],[317.946,101.143,0]],"#ABC6D5",0.72,""],["line",[[-327.297,-89.905,0],[327.297,-89.905,0]],"#ABC6D5",0.72,""],["line",[[-327.297,-44.952,0],[327.297,-44.952,0]],"#ABC6D5",0.72,""],["line",[[-327.297,0.0,0],[327.297,0.0,0]],"#ABC6D5",0.72,""],["line",[[-327.297,44.952,0],[327.297,44.952,0]],"#ABC6D5",0.72,""],["line",[[-327.297,89.905,0],[327.297,89.905,0]],"#ABC6D5",0.72,""]]],["line",[[-319.505,-77.262,0],[-297.685,-77.262,0]],"#698699",1.08,""],["line",[[-308.595,-91.31,0],[-308.595,-63.214,0]],"#698699",1.25,""],["line",[[-319.505,77.262,0],[-297.685,77.262,0]],"#698699",1.08,""],["line",[[-308.595,63.214,0],[-308.595,91.31,0]],"#698699",1.25,""],["line",[[297.685,-77.262,0],[319.505,-77.262,0]],"#698699",1.08,""],["line",[[308.595,-91.31,0],[308.595,-63.214,0]],"#698699",1.25,""],["line",[[297.685,77.262,0],[319.505,77.262,0]],"#698699",1.08,""],["line",[[308.595,63.214,0],[308.595,91.31,0]],"#698699",1.25,""]],[["poly",[[-317.946,-44.952,-17],[327.297,-44.952,-17],[327.297,115.19,-17],[-317.946,115.19,-17]],"#365F7D","none",0,"opacity=\"0.124\" filter=\"url(#f19)\""],["group",0.87,"",[["solid",0.0,0.0,692.0,235.99999999999997,-9,9,"url(#lowerplane)","url(#side)","#B5CDDA","#96AFBF",1.1,false]]],["line",[[-346.0,-118.0,1],[-346.0,118.0,1],[346.0,118.0,1]],"#fff",1.3,""],["poly",[[-330.414,-103.952,0],[330.414,-103.952,0],[330.414,103.952,0],[-330.414,103.952,0]],"none","#D1DFE8",0.88,""],["group",0.42,"",[["line",[[-317.946,-101.143,0],[-317.946,101.143,0]],"#ABC6D5",0.72,""],["line",[[-264.955,-101.143,0],[-264.955,101.143,0]],"#ABC6D5",0.72,""],["line",[[-211.964,-101.143,0],[-211.964,101.143,0]],"#ABC6D5",0.72,""],["line",[[-158.973,-101.143,0],[-158.973,101.143,0]],"#ABC6D5",0.72,""],["line",[[-105.982,-101.143,0],[-105.982,101.143,0]],"#ABC6D5",0.72,""],["line",[[-52.991,-101.143,0],[-52.991,101.143,0]],"#ABC6D5",0.72,""],["line",[[0.0,-101.143,0],[0.0,101.143,0]],"#ABC6D5",0.72,""],["line",[[52.991,-101.143,0],[52.991,101.143,0]],"#ABC6D5",0.72,""],["line",[[105.982,-101.143,0],[105.982,101.143,0]],"#ABC6D5",0.72,""],["line",[[158.973,-101.143,0],[158.973,101.143,0]],"#ABC6D5",0.72,""],["line",[[211.964,-101.143,0],[211.964,101.143,0]],"#ABC6D5",0.72,""],["line",[[264.955,-101.143,0],[264.955,101.143,0]],"#ABC6D5",0.72,""],["line",[[317.946,-101.143,0],[317.946,101.143,0]],"#ABC6D5",0.72,""],["line",[[-327.297,-89.905,0],[327.297,-89.905,0]],"#ABC6D5",0.72,""],["line",[[-327.297,-44.952,0],[327.297,-44.952,0]],"#ABC6D5",0.72,""],["line",[[-327.297,0.0,0],[327.297,0.0,0]],"#ABC6D5",0.72,""],["line",[[-327.297,44.952,0],[327.297,44.952,0]],"#ABC6D5",0.72,""],["line",[[-327.297,89.905,0],[327.297,89.905,0]],"#ABC6D5",0.72,""]]],["line",[[-319.505,-77.262,0],[-297.685,-77.262,0]],"#698699",1.08,""],["line",[[-308.595,-91.31,0],[-308.595,-63.214,0]],"#698699",1.25,""],["line",[[-319.505,77.262,0],[-297.685,77.262,0]],"#698699",1.08,""],["line",[[-308.595,63.214,0],[-308.595,91.31,0]],"#698699",1.25,""],["line",[[297.685,-77.262,0],[319.505,-77.262,0]],"#698699",1.08,""],["line",[[308.595,-91.31,0],[308.595,-63.214,0]],"#698699",1.25,""],["line",[[297.685,77.262,0],[319.505,77.262,0]],"#698699",1.08,""],["line",[[308.595,63.214,0],[308.595,91.31,0]],"#698699",1.25,""]],[["poly",[[-117.0,-53.5,-17],[123.0,-53.5,-17],[123.0,103.5,-17],[-117.0,103.5,-17]],"#365F7D","none",0,"opacity=\"0.086\" filter=\"url(#f19)\""],["group",0.87,"",[["solid",0,0,270,211,-9,9,"url(#mainplane)","url(#side)","#B5CDDA","#96AFBF",1.1,false]]],["line",[[-135.0,-105.5,1],[-135.0,105.5,1],[135.0,105.5,1]],"#fff",1.3,""],["poly",[[-125.0,-95.5,0],[125.0,-95.5,0],[125.0,95.5,0],[-125.0,95.5,0]],"none","#D1DFE8",0.88,""],["group",0.42,"",[["line",[[-102,-93.5,0],[-102,93.5,0]],"#ABC6D5",0.72,""],["line",[[-68,-93.5,0],[-68,93.5,0]],"#ABC6D5",0.72,""],["line",[[-34,-93.5,0],[-34,93.5,0]],"#ABC6D5",0.72,""],["line",[[0,-93.5,0],[0,93.5,0]],"#ABC6D5",0.72,""],["line",[[34,-93.5,0],[34,93.5,0]],"#ABC6D5",0.72,""],["line",[[68,-93.5,0],[68,93.5,0]],"#ABC6D5",0.72,""],["line",[[102,-93.5,0],[102,93.5,0]],"#ABC6D5",0.72,""],["line",[[-123.0,-64,0],[123.0,-64,0]],"#ABC6D5",0.72,""],["line",[[-123.0,-32,0],[123.0,-32,0]],"#ABC6D5",0.72,""],["line",[[-123.0,0,0],[123.0,0,0]],"#ABC6D5",0.72,""],["line",[[-123.0,32,0],[123.0,32,0]],"#ABC6D5",0.72,""],["line",[[-123.0,64,0],[123.0,64,0]],"#ABC6D5",0.72,""]]],["line",[[-118.0,-76.5,0],[-104.0,-76.5,0]],"#698699",1.08,""],["line",[[-111.0,-86.5,0],[-111.0,-66.5,0]],"#698699",1.25,""],["line",[[-118.0,76.5,0],[-104.0,76.5,0]],"#698699",1.08,""],["line",[[-111.0,66.5,0],[-111.0,86.5,0]],"#698699",1.25,""],["line",[[104.0,-76.5,0],[118.0,-76.5,0]],"#698699",1.08,""],["line",[[111.0,-86.5,0],[111.0,-66.5,0]],"#698699",1.25,""],["line",[[104.0,76.5,0],[118.0,76.5,0]],"#698699",1.08,""],["line",[[111.0,66.5,0],[111.0,86.5,0]],"#698699",1.25,""]]];
+const $=id=>document.getElementById(id),root=$('map'),svg=$('diagram'),space=$('space'),routes=$('routes'),captions=$('captions'),tip=$('detail');
+const reduced=matchMedia('(prefers-reduced-motion:reduce)');
+const sin=Math.sin,cos=Math.cos,abs=Math.abs,min=Math.min,max=Math.max,rad=Math.PI/180,clamp=(x,a,b)=>min(b,max(a,x));
+const pitch0=Math.asin(.145/Math.sqrt(.145*.61/.433)),yaw0=Math.atan(Math.sqrt(.145*.61/.433));
+const axis=[1/cos(yaw0),.61/sin(yaw0),1/cos(pitch0)];
+const ink='#18354a',dim='#496476',blue='#2466a6',orange='#a45d2f',mono='"DM Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace';
+const ns='http://www.w3.org/2000/svg';
+function set(e,a){for(const k in a)e.setAttribute(k,a[k]);return e}
+function el(tag,parent,a={},s){const e=set(document.createElementNS(ns,tag),a);parent.appendChild(e);if(s!==undefined)e.textContent=s;return e}
+const grp=(e,attrs)=>el('g',e,attrs),poly=(e,fill,stroke,width)=>el('polygon',e,{fill,stroke,'stroke-width':width});
+const line=(e,stroke,width)=>el('polyline',e,{fill:'none',stroke,'stroke-width':width});
+const circle=(e,r,fill)=>el('circle',e,{r,fill}),label=(e,v,sz,clr,attr={})=>el('text',e,{'text-anchor':'middle','font-size':sz,fill:clr,...attr},v);
+const loc=(e,x,y,s=1)=>e.setAttribute('transform','translate('+x+' '+y+') scale('+s+')');
+const verts=(e,pts)=>e.setAttribute('points',pts.join(' '));
+const px=v=>Math.round(v*100)/100;
+let phone=false,W=1520,H=1010,az=yaw0,tilt=pitch0;
+let xx,xy,yx,yy,zz,selected=-1,hover=-1;
+function axes(){
+ xx=cos(az)*axis[0];xy=sin(az)*axis[1];
+ yx=-sin(az)*sin(tilt)*axis[0]; yy=cos(az)*sin(tilt)*axis[1];zz=cos(tilt)*axis[2];
+}
+function project(x,y,z){return [xx*x+xy*y,yx*x+yy*y-zz*z]}
+function local(p){return [px(xx*p[0]+xy*p[1]),px(yx*p[0]+yy*p[1]-zz*p[2])]}
+function plane(x,y,w,d,z){
+ const l=x-w/2,r=x+w/2,b=y-d/2,t=y+d/2;
+ return [[l,b,z],[r,b,z],[r,t,z],[l,t,z]];
+}
+function decoration(e,flags){
+ if(!flags)return;
+ for(const m of flags.matchAll(/([a-z-]+)="([^"]*)"/g))e.setAttribute(m[1],m[2]);
+}
+// Each solid retains its eight 3D vertices. Only the faces toward the observer are painted.
+function compile(parent,geometry){
+ const changes=[],cloud=[],edges=[];
+ const zone=parent.hasAttribute('data-node')?el('rect',parent,{fill:'transparent'}):null;
+ function draw(p,a){
+   const [kind,...v]=a;
+   if(kind==='group'){const o=grp(p,{opacity:v[0],class:v[1]});v[2].forEach(q=>draw(o,q));return}
+   if(kind==='solid'){
+     const [x,y,w,d,b,h,top,front,side,stroke,lw,shine]=v;
+     const l=plane(x,y,w,d,b),u=plane(x,y,w,d,b+h);cloud.push(...l,...u);
+     const left=poly(p,side,stroke,lw),wall=poly(p,front,stroke,lw),lid=poly(p,top,stroke,lw),rim=shine?line(p,'#fff',.95):null;
+     if(rim)rim.setAttribute('opacity','.78');
+     changes.push(()=>{
+       const a=l.map(local),q=u.map(local),i=xy<0?1:0,j=xy<0?2:3;
+       for(const f of [q,[a[i],a[j],q[j],q[i]],[a[3],a[2],q[2],q[3]]]){
+         for(let n=0;n<4;n++)edges.push([f[n],f[(n+1)%4]]);
+       }
+       verts(left,[a[i],a[j],q[j],q[i]]);verts(wall,[a[3],a[2],q[2],q[3]]);verts(lid,q);
+       if(rim)verts(rim,[q[i],q[j],q[5-j]].map(([x,y])=>[x,y-1.25]));
+     });
+   }else if(kind==='line'||kind==='poly'){
+     const [pts,c,s,w,attr]=v;
+     const a=kind==='line'?line(p,c,s):poly(p,c,s,w);
+     decoration(a,kind==='line'?w:attr);
+     if(kind==='line'&&pts[0][0]===-78.6&&pts[1][0]===-78.6){
+       changes.push(()=>verts(a,pts.map(([x,y,z])=>local([xy<0?-x:x,y,z]))))
+     }else changes.push(()=>verts(a,pts.map(local)));
+   }else if(kind==='ellipse'){
+     const [q,r,fill,stroke,w]=v,o=el('ellipse',p,{rx:r,fill,stroke,'stroke-width':w});
+     changes.push(()=>{let t=local(q);set(o,{cx:t[0],cy:t[1],ry:r*1.6*sin(tilt)})});
+   }else if(kind==='text'){
+     const [q,t,sz,fill,anchor,horizontal]=v;
+     const a=label(p,t,sz,fill,{'text-anchor':anchor,'font-family':mono,y:sz*.343});
+     changes.push(()=>{
+       const [x,y]=local(q);
+       a.setAttribute('transform','matrix('+[xx,yx,horizontal?xy*1.25:0,horizontal?yy*1.25:zz,x,y].join(' ')+')');
+     });
+   }
+ }
+ geometry.forEach(d=>draw(parent,d));
+ let lastA,lastT,bounds;
+ return (x,y,k=1)=>{
+    if(lastA!==az||lastT!==tilt){
+      lastA=az;lastT=tilt;edges.length=0;changes.forEach(f=>f());
+      const c=cloud.map(local),xs=c.map(v=>v[0]),ys=c.map(v=>v[1]);
+      bounds=[min(...xs),min(...ys),max(...xs),max(...ys)];
+      if(zone)set(zone,{x:bounds[0],y:bounds[1],width:bounds[2]-bounds[0],height:bounds[3]-bounds[1]});
+    }
+    loc(parent,x,y,k);
+    return {x,y,k,edges,l:x+k*bounds[0],t:y+k*bounds[1],r:x+k*bounds[2],b:y+k*bounds[3]};
+ };
+}
+let nodes=[],links=[],scene={},screenLabels=[],guides=[],packet,groups=[];
+
+const sequences=[
+  [0,2,4,12,14,15,16,17,13,5,3,1],
+  [0,2,4,6,8,10,11,9,7,5,3,1]
+];
+const present=[[0,1,2,3,6,7,8],[0,1,2,3,4,5,8]];
+
+const scenarios=[...document.querySelectorAll('.scenario')];
+let mode=0,elapsed=0,last=0,clock=0,displayed=-3;
+function make(){
+ space.replaceChildren();routes.replaceChildren();captions.replaceChildren();
+ guides=[0,1].map(()=>el('path',space,{stroke:'#bfd1de','stroke-width':1.1,'stroke-dasharray':'4 8',fill:'none'}));
+ const bottom=grp(space),upper=grp(space);
+ const t=phone?2:0;
+ scene.lower=compile(grp(bottom),trays[t+1]);scene.top=compile(grp(upper),trays[t]);
+ for(const [i,m] of [0,1,2,4,5,6,7,8].entries()){
+   const p=groups[m]=grp(m===0||m===4||m===6?upper:m<3?bottom:space,{class:'station'});
+   if(m>4&&m!==6)scene['base'+m]=compile(grp(p),trays[4]);
+   scene[m]=compile(grp(p,{'data-node':m,class:'model'}),models[i]);
+ }
+ const names=phone?
+ ['read()','文件','','','','','','','查缓存','','S3 回源','对象','','','查询','块映射','S3 GET','数据块']:
+ ['read()','文件内容','转交请求','','','','','','查缓存','','未命中 · S3 回源','对象内容','','','查询索引','块映射','S3 GET','数据块'];
+ links=names.map((s,i)=>{
+   const group=grp(routes,{class:'route','data-path':i});
+   const color=i%2===0?'#347CC0':'#C37A45',w=phone?3.75:2.95;
+   const rail=set(line(group,color,w),{class:'rail'}),start=set(circle(group,w*1.22,'#fff'),{stroke:color,'stroke-width':w*.76});
+   const tip=poly(group,color,color,1.1);
+   verts(tip,[[2.8,0],[-12.5,-6.8],[-10.2,0],[-12.5,6.8]]);
+   const size=phone?29:25;
+   const verb=label(routes,s,size,i%2===0?blue:orange,{class:'verb',y:size*.35,'font-family':i===0?mono:'inherit'});
+   return {group,rail,start,tip,verb,s,hw:s?verb.getComputedTextLength()/2:0};
+ });
+ packet=grp(routes,{id:'particle',visibility:'hidden'});
+ circle(packet,15,'currentColor').setAttribute('opacity','.17');
+ set(circle(packet,7,'currentColor'),{stroke:'#fff','stroke-width':2.3});
+ const titles=phone?
+ ['训练程序','VFS','FUSE 内核','/dev/fuse','Alluxio FUSE','Alluxio Worker','JuiceFS FUSE','TiKV · 元数据','SeaweedFS','用户态','内核态']:
+ ['训练程序','VFS 虚拟文件系统','FUSE 内核模块','/dev/fuse','Alluxio FUSE','Alluxio Worker','JuiceFS FUSE','TiKV · 元数据','SeaweedFS','用户态','内核态'];
+ nodes=titles.map((s,i)=>{
+   const group=grp(captions,{'data-node':i,class:'label',tabindex:'0',role:'button','aria-label':details[i][0]+'，查看详情','aria-haspopup':'dialog','aria-expanded':i===selected});
+   const lead=line(group,'#89a3b5',1.2),end=circle(group,2.6,'#6d91a8'),g=grp(group);
+   const hit=el('rect',g,{fill:'transparent'});
+   let size=phone?((i===4||i===6)?29:33):30;
+   if(i===3){
+     size=phone?29:25;
+     const r=phone?99:90,h=phone?29:26;
+     el('rect',g,{x:-r,y:-h,width:r*2,height:h*2,fill:'#f8fcff',stroke:'#90acbe','stroke-width':1.1});
+     for(const j of [-1,1])for(const k of [-1,1])verts(line(g,'#50738e',1.7),[[(r-14)*j,h*k],[r*j,h*k],[r*j,(h-10)*k]]);
+     label(g,s,size,ink,{'font-family':mono,y:9});
+   }else if(i>=9&&!phone){
+     verts(line(g,'#7793a9',1.8),[[-75,-23],[-75,26]]);
+     label(g,s,25,ink,{x:-57,y:-3,'text-anchor':'start','letter-spacing':2});
+     label(g,i===9?'USER SPACE':'KERNEL SPACE',13.5,dim,{x:-56,y:23,'text-anchor':'start','font-family':mono,'letter-spacing':1.35})
+   }else label(g,s,(i>=9?26:size),i>=9?dim:ink,{y:.36*size,'letter-spacing':.55});
+   const mark=set(line(g,'#226ba5',1.4),{class:'mark'});
+   const box=g.getBBox();
+   const w=max(box.width+6,i===3?184:82),h=max(box.height+4,phone?68:50);
+   set(hit,{x:-w/2,y:-h/2,width:w,height:h});
+   const u=i===3?(phone?22:19):i>=9&&!phone?31:size*.72;
+   verts(mark,[[-w*.4,u],[w*.4,u]]);
+   return {group,g,lead,end,w,h,size};
+ });
+ syncMode();
+}
+function tag(i,x,y,guideY=0){
+ const n=nodes[i];loc(n.g,x,y);
+ n.lead.style.display=n.end.style.display=guideY?'':'none';
+ if(guideY){
+   const dy=Math.sign(guideY-y);
+   verts(n.lead,[[x,y+dy*n.size*.79],[x,guideY]]);
+   set(n.end,{cx:x,cy:guideY});
+ }
+ screenLabels[i]={x,y,l:x-n.w/2,r:x+n.w/2,t:y-n.h/2,b:y+n.h/2}
+}
+function link(i,a,b,x=0,y=0){
+ const o=links[i];o.a=a;o.b=b;
+ verts(o.rail,[a,b]);set(o.start,{cx:a[0],cy:a[1]});
+ const distance=Math.hypot(b[0]-a[0],b[1]-a[1]);
+ o.tip.setAttribute('transform','translate('+b.join(' ')+') rotate('+(Math.atan2(b[1]-a[1],b[0]-a[0])/rad)+') scale('+min(phone?1.25:1,distance/37)+')');
+ o.x=x;o.y=y;
+}
+// Clip each parallel rail independently against the projected solid faces.
+// This uses the actual angled edges, including the stepped sides of the rack.
+function port(o,x,y,dx,dy){
+ let reach=-Infinity;
+ if(o.edges){
+   const px=(x-o.x)/o.k,py=(y-o.y)/o.k;
+   for(const [a,b] of o.edges){
+     const ex=b[0]-a[0],ey=b[1]-a[1],ax=a[0]-px,ay=a[1]-py,det=dx*ey-dy*ex;
+     if(abs(det)<1e-7)continue;
+     const f=(ax*dy-ay*dx)/det;
+     if(f>=-1e-7&&f<=1.0000001)reach=max(reach,(ax*ey-ay*ex)/det*o.k);
+   }
+ }else{
+   reach=min(dx>0?(o.r-x)/dx:dx<0?(o.l-x)/dx:Infinity,dy>0?(o.b-y)/dy:dy<0?(o.t-y)/dy:Infinity);
+ }
+ return Number.isFinite(reach)?[x+dx*reach,y+dy*reach]:null;
+}
+function between(i,source,dest,gap,side,offsetX=0){
+ const a=[source.x+offsetX,(source.t+source.b)/2],b=[dest.x,(dest.t+dest.b)/2];
+ const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy);
+ const vx=dx/d,vy=dy/d,nx=side*vy,ny=-side*vx;
+ let ends;
+ for(let gapNow=gap;gapNow>=0;gapNow=max(0,gapNow-3)){
+   ends=[1,-1].map(k=>{
+     const ux=k*nx*gapNow,uy=k*ny*gapNow;
+     const s=port(source,a[0]+ux,a[1]+uy,vx,vy),t=port(dest,b[0]+ux,b[1]+uy,-vx,-vy);
+     if(!s||!t)return null;
+     const pad=phone?10:10.5;
+     return [[s[0]+pad*vx,s[1]+pad*vy],[t[0]-pad*vx,t[1]-pad*vy]];
+   });
+   if(ends[0]&&ends[1]||!gapNow)break;
+ }
+ for(let j=0;j<2;j++){
+   const [start,end]=ends[j],o=links[i+j],k=j?-1:1;
+   const offset=(phone?21:19)+abs(nx)*(o.hw+3)+abs(ny)*11;
+   link(i+j,j?end:start,j?start:end,(start[0]+end[0])/2+k*nx*offset,(start[1]+end[1])/2+k*ny*offset);
+   o.normal=[k*nx,k*ny];o.unit=[vx,vy];
+ }
+}
+function touches(box,o){
+ const [x,y]=o.a,[u,v]=o.b;
+ let t0=0,t1=1;
+ for(const [z,d,l,r] of [[x,u-x,box.l-5,box.r+5],[y,v-y,box.t-5,box.b+5]]){
+   if(abs(d)<.00001){if(z<l||z>r)return false;continue}
+   const a=(l-z)/d,b=(r-z)/d;
+   t0=max(t0,min(a,b));t1=min(t1,max(a,b));
+ }
+ return t0<=t1;
+}
+function position(){
+ axes();
+ const objects=[],plates=[],v=mode===0?6:4,storage=mode===0?7:5;
+ screenLabels=[];
+ function model(id,x,y,k){
+   const o=scene[id](x,y,k);objects.push(o);
+   return o;
+ }
+ function station(id,x,y,k,p){
+   const slab=scene['base'+id](x,y,p);
+   plates.push(slab);
+   const o=model(id,x,y,k);o.base=slab;
+   return o;
+ }
+ function pointY(obj,dir,x=obj.x){
+   return port(obj,x,(obj.t+obj.b)/2,0,dir)?.[1]??(dir<0?obj.t:obj.b);
+ }
+ function above(i,obj,dist=49){
+   tag(i,obj.x,obj.t-dist,pointY(obj,-1)-6);
+ }
+ function below(i,obj,slab,dist=52){
+   const end=max(pointY(obj,1),pointY(slab,1,obj.x));
+   const y=max(end+dist,pointY(slab,1,obj.x+nodes[i].w*.43)+32,pointY(slab,1,obj.x-nodes[i].w*.43)+32);
+   tag(i,obj.x,y,end+4);
+ }
+ const pitchShift=yx+.145;
+ // Both mounted routes share the same application, mount, VFS and kernel positions.
+ const w=phone?692:850,depth=phone?236:332;
+ const mid=phone?465:565,cy=phone?1131:621,h=phone?238:246;
+ const spread=phone?224:252;
+ const world=(x,y,z)=>{const p=project(x,y,z);return [mid+p[0],cy+p[1]]};
+ const desk=scene.top(...world(0,0,h)),lower=scene.lower(...world(0,0,-h));
+ plates.push(desk,lower);
+ const app=model(0,...world(-spread,0,h),phone?.762:1);
+ const vfs=model(1,...world(-spread,0,-h),phone?.798:1);
+ const daemon=model(v,...world(spread,0,h),phone?.76:.958);
+ const fuse=model(2,...world(spread,0,-h),phone?.785:.981);
+ let high,sea;
+ if(phone){
+   high=station(storage,mode===0?196:734,465+(mode===0?-1:1)*110*yx,.85,.855);
+   sea=station(8,mode===0?734:196,465+(mode===0?1:-1)*110*yx,.818,.855);
+ }else{
+   const rx=1514+188*(xx-1);
+   high=station(storage,rx,358+pitchShift*235,1.015,1.072);
+   sea=station(8,rx,860+pitchShift*235,1.015,1.072);
+ }
+ for(let i=0;i<2;i++){
+   const t=i?1:-1,edge=(xy<0?-1:1)*t;
+   guides[i].ends=[world(t*w/2,edge*depth/2,h-9),world(t*w/2,edge*depth/2,-h)];
+ }
+ const x=daemon.x,y=(pointY(daemon,1)+pointY(fuse,-1))*.5;
+ const dev={x,y,l:x-(phone?99:90),r:x+(phone?99:90),t:y-(phone?29:26),b:y+(phone?29:26)};
+ tag(3,x,y);
+ if(phone){
+   above(0,app,47);
+   const c=nodes[v],ex=daemon.x-61,ey=pointY(daemon,1,ex)+7;
+   const nameX=daemon.x-c.w/2-58,nameY=min(dev.t-46,max(ey+56,desk.y+61,app.b+26));
+   tag(v,nameX,nameY);
+   c.lead.style.display=c.end.style.display='';
+   verts(c.lead,[[nameX+c.w*.26,nameY-26],[ex,ey]]);
+   set(c.end,{cx:ex,cy:ey});
+   tag(9,mid-31,max(nameY+61,desk.y+127));tag(10,mid-11,max(pointY(lower,1,mid)+45,lower.y+124));
+   above(storage,high,50);above(8,sea,50);
+ }else{
+   above(0,app);above(v,daemon);above(storage,high);below(8,sea,sea.base);
+   const lx=min(desk.l+98,app.x-190);
+   const level=max(88,pointY(desk,1,lx+55)+38-app.y);
+   tag(9,lx,app.y+level);tag(10,lx,vfs.y+level);
+ }
+ below(1,vfs,lower,phone?51:56);below(2,fuse,lower,phone?51:56);
+ const vgap=phone?33:37;
+ between(0,app,vfs,vgap,-1);
+ between(2,vfs,fuse,phone?28:29,1);
+ between(4,fuse,dev,vgap,1);
+ between(mode===0?12:6,dev,daemon,vgap,1);
+ if(mode===0){
+   between(14,daemon,high,phone?28:33,1,phone?-26:0);
+   between(16,daemon,sea,phone?28:36,phone?-1:1,phone?27:0);
+ }else{
+   between(8,daemon,high,phone?31:33,1);
+   between(10,high,sea,phone?30:36,-1);
+ }
+ const boxes=[...objects,...plates,...screenLabels.filter(Boolean)];
+ const occupied=[...objects,...screenLabels.filter(Boolean)];
+ const active=sequences[mode].map(i=>links[i]);
+ const clash=(a,b)=>a.r+7>b.l&&a.l-7<b.r&&a.b+7>b.t&&a.t-7<b.b;
+ for(const o of active){
+   if(!o.s)continue;
+   const hw=o.hw+3,hh=phone?19:15,[nx,ny]=o.normal,[vx,vy]=o.unit;
+   let placed=false;
+   for(const shift of [0,21,-21,40,-40,66,-66,93,-93,118,-118,140,160,180]){
+     for(const more of [0,13,28,-7,46,68]){
+       const x=o.x+vx*shift+nx*more,y=o.y+vy*shift+ny*more;
+       const box={l:x-hw,r:x+hw,t:y-hh,b:y+hh};
+       if(occupied.some(b=>clash(box,b))||active.some(a=>touches(box,a)))continue;
+       boxes.push(box);occupied.push(box);loc(o.verb,x,y);placed=true;break;
+     }
+     if(placed)break;
+   }
+   if(!placed&&phone&&o===links[14]){
+     const x=(o.a[0]+o.b[0])/2-78,y=(o.a[1]+o.b[1])/2+11;
+     for(const del of [0,-30,-60,-85,25,60]){
+       const box={l:x+del-hw,r:x+del+hw,t:y-hh,b:y+hh};
+       if(occupied.some(b=>clash(box,b))||active.some(a=>touches(box,a)))continue;
+       boxes.push(box);occupied.push(box);loc(o.verb,x+del,y);placed=true;break;
+     }
+   }
+   o.verb.style.display=placed?'':'none';
+ }
+ for(const e of guides){
+   const [[x,top],[_,end]]=e.ends;
+   const gaps=occupied.filter(b=>b.l-4<x&&b.r+4>x&&b.t<end&&b.b>top).sort((a,b)=>a.t-b.t);
+   let y=top,d='';
+   for(const b of gaps){
+     if(b.t-6>y)d+='M'+x+' '+y+'V'+(b.t-6);
+     y=max(y,b.b+6)
+   }
+   if(y<end)d+='M'+x+' '+y+'V'+end;
+   e.setAttribute('d',d);
+ }
+ const l=min(...boxes.map(b=>b.l)),r=max(...boxes.map(b=>b.r)),t=min(...boxes.map(b=>b.t)),b=max(...boxes.map(b=>b.b));
+ const padX=phone?18:45,top=phone?219:158,bottomEdge=phone?H-25:H-26;
+ const k=min(1.024,(W-padX*2)/(r-l),(bottomEdge-top)/(b-t));
+ const tx=(W-k*(l+r))/2,ty=(top+bottomEdge-k*(t+b))/2;
+ for(const layer of [space,routes,captions])loc(layer,tx,ty,k);
+ updatePopup();anim();
+}
+function mark(){
+ for(let i=0;i<nodes.length;i++){
+  const node=nodes[i].group;
+  node.classList.toggle('chosen',i===selected);node.classList.toggle('hot',i===hover);
+  if(groups[i])groups[i].classList.toggle("focused",i===hover||i===selected);
+  node.setAttribute('aria-expanded',i===selected?'true':'false');
+ }
+}
+function updatePopup(){
+ if(selected<0)return;
+ const frame=root.getBoundingClientRect(),box=nodes[selected].group.getBoundingClientRect();
+ const object=space.querySelector('[data-node="'+selected+'"]');
+ const b=object?object.getBoundingClientRect():box;
+ const left=min(b.left,box.left)-frame.left,right=max(b.right,box.right)-frame.left;
+ const up=min(b.top,box.top)-frame.top,down=max(b.bottom,box.bottom)-frame.top;
+ const w=tip.offsetWidth,h=tip.offsetHeight,margin=10,offset=14;
+ let tx,ty;
+ if(right+offset+w<frame.width-margin||left-offset-w>margin){
+   tx=(right+offset+w<frame.width-margin)?right+offset:left-offset-w;ty=(down+up-h)*.5;
+ }else{
+   tx=(left+right-w)*.5;ty=(frame.height-down>=up)?down+offset:up-offset-h;
+ }
+ tip.style.left=clamp(tx,margin,frame.width-w-margin)+'px';
+ tip.style.top=clamp(ty,margin,frame.height-h-margin)+'px';
+}
+function closePopup(focus=false){
+ const i=selected;selected=-1;tip.hidden=true;mark();
+ if(focus&&i!==-1)nodes[i].group.focus({preventScroll:true});
+ last=0;anim();start();
+}
+function openPopup(i,key=false){
+ if(i>=0&&nodes[i].group.classList.contains("quiet"))return;
+ if(i<0||i===selected){closePopup(key);return}
+ selected=i;mark();cancelAnimationFrame(clock);clock=0;
+ $('name').textContent=details[i][0];$('desc').replaceChildren();
+ let split=details[i][1].split(/(read\(\)|inode|NVMe|S3|CSI)/g);
+ split.forEach((part,j)=>{
+  if(j%2){const e=document.createElement('code');e.textContent=part;$('desc').append(e)}
+  else $('desc').append(part);
+ });
+ $("risk").textContent=details[i][2];
+ tip.hidden=false;updatePopup();anim();if(key)$('dismiss').focus({preventScroll:true});
+}
+const delay=950,duration=1710,hold=2550;
+let paused=false;
+function currentStep(){
+ const seq=sequences[mode],n=(elapsed-delay)/duration;
+ if(elapsed<delay)return 0;
+ if(n>=seq.length)return seq.length;
+ return clamp(Math.floor(n)+1,1,seq.length);
+}
+function updatePlayerUI(){
+ const total=sequences[mode].length,step=currentStep(),play=$('playToggle'),meta=$('stepMeta');
+ const label=(step||'–')+' / '+total;
+ if(meta.textContent!==label){meta.textContent=label;meta.setAttribute('aria-label','第 '+step+' 步，共 '+total+' 步')}
+ const running=!paused&&selected<0;
+ if(play.getAttribute('aria-pressed')!==String(running)){
+   play.setAttribute('aria-pressed',String(running));
+   play.title=running?'暂停自动播放':'继续播放';
+   play.setAttribute('aria-label',play.title);
+ }
+ $('prevStep').disabled=step===0&&mode===0;
+ $('nextStep').disabled=step===total&&mode===sequences.length-1;
+}
+function setPaused(v){
+ if(selected>=0){v=false;closePopup()}
+ paused=!!v;last=0;
+ if(paused){cancelAnimationFrame(clock);clock=0}
+ else start();
+ updatePlayerUI();
+}
+function stepBy(delta){
+ if(selected>=0)closePopup();
+ setPaused(true);
+ let s=currentStep()+delta;
+ if(s<1&&mode>0){mode--;s=sequences[mode].length;syncMode()}
+ else if(s>sequences[mode].length&&mode<sequences.length-1){mode++;s=1;syncMode()}
+ s=clamp(s,0,sequences[mode].length);
+ elapsed=s?delay+(s-.5)*duration:0;
+ last=0;displayed=-3;position();
+}
+function syncMode(){
+ scenarios.forEach(e=>e.setAttribute('aria-pressed',Number(e.dataset.case)===mode?'true':'false'));
+ links.forEach((l,i)=>{
+   const idle=!sequences[mode].includes(i);
+   for(const a of [l.group,l.verb])a.classList.toggle('idle',idle);
+ });
+ nodes.forEach((n,i)=>{
+   const quiet=i<9&&!present[mode].includes(i);
+   n.group.classList.toggle('quiet',quiet);
+   if(groups[i])groups[i].classList.toggle('quiet',quiet);
+ });
+ root.dataset.scenario=mode;
+ displayed=-3;
+ updatePlayerUI();
+}
+function choose(m){
+ if(selected>=0)closePopup();
+ mode=m;elapsed=0;last=0;highlight(-1);syncMode();position();
+ if(!paused)start();
+ else {anim();updatePlayerUI()}
+}
+function anim(){
+ const seq=sequences[mode],n=(elapsed-delay)/duration,index=Math.floor(n),frac=n-index;
+ const active=index>=0&&index<seq.length&&selected===-1?seq[index]:-1;
+ if(active!==displayed){
+   displayed=active;svg.classList.toggle('live',active!==-1);
+   links.forEach((a,i)=>{a.group.classList.toggle('now',i===active);a.verb.classList.toggle('now',i===active)});
+   packet.style.color=active%2?'#b76533':'#1d639f';
+ }
+ root.classList.toggle('complete',n>=seq.length-.14);
+ packet.setAttribute('visibility',active===-1||reduced.matches?'hidden':'visible');
+ if(active>=0&&!reduced.matches){
+   const {a,b}=links[active],p=clamp((frac-.04)/.88,0,1),k=.015+.97*(p*p*(3-2*p));
+   loc(packet,a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,phone?1.2:1);
+   packet.setAttribute('opacity',min(1,frac*11,(1-frac)*11));
+ }
+ updatePlayerUI();
+}
+function tick(now){
+ clock=0;
+ if(document.hidden||selected>=0||paused)return;
+ if(last)elapsed+=min(120,now-last);
+ if(elapsed>=delay+duration*sequences[mode].length+hold){
+   elapsed=0;mode=(mode+1)%sequences.length;syncMode();position();last=now;start();return;
+ }
+ last=now;anim();start();
+}
+function start(){if(!clock&&!document.hidden&&selected<0&&!paused)clock=requestAnimationFrame(tick)}
+document.addEventListener('visibilitychange',()=>{last=0;if(document.hidden){cancelAnimationFrame(clock);clock=0}else if(!paused)start()});
+$('playToggle').addEventListener('click',e=>{e.stopPropagation();setPaused(!paused)});
+$('prevStep').addEventListener('click',e=>{e.stopPropagation();stepBy(-1)});
+$('nextStep').addEventListener('click',e=>{e.stopPropagation();stepBy(1)});
+['playToggle','prevStep','nextStep'].forEach(id=>$(id).addEventListener('pointerdown',e=>e.stopPropagation()));
+function resize(){
+ const slim=innerHeight>innerWidth*1.07;
+ if(!nodes.length||slim!==phone){
+   phone=slim;root.classList.toggle('phone',phone);
+   W=phone?930:1840;H=phone?1630:1090;svg.setAttribute('viewBox','0 0 '+W+' '+H);
+   make();mark()
+ }
+ position();
+}
+for(const e of scenarios){
+ e.addEventListener('pointerdown',ev=>ev.stopPropagation());
+ e.addEventListener('click',ev=>{ev.stopPropagation();choose(Number(e.dataset.case))});
+ e.addEventListener('keydown',ev=>{if(['Enter',' '].includes(ev.key)){ev.preventDefault();ev.stopPropagation();choose(Number(e.dataset.case))}});
+}
+let drawID=0,resetID=0;
+function requestDraw(){if(!drawID)drawID=requestAnimationFrame(()=>{drawID=0;position()})}
+function setAngles(x,y){
+ az=clamp(x,-43*rad,44*rad);tilt=clamp(y,9*rad,27*rad);
+ requestDraw();
+}
+function reset(){
+ cancelAnimationFrame(resetID);closePopup();const a=az,b=tilt,t0=performance.now();
+ function back(t){
+   const x=reduced.matches?1:clamp((t-t0)/355,0,1);
+   az=yaw0+(a-yaw0)*(1-x)**3;tilt=pitch0+(b-pitch0)*(1-x)**3;
+   position();if(x<1)resetID=requestAnimationFrame(back);
+ }
+ resetID=requestAnimationFrame(back);
+}
+function pick(e){const u=e.target.closest('[data-node]');return u?Number(u.dataset.node):-1}
+let track=null,tapTime=0,tapPos=[-100,-100];
+function highlight(idx){if(hover!==idx){hover=idx;mark()}}
+svg.addEventListener('pointerdown',e=>{
+ if(track||!e.isPrimary||e.button!==0)return;
+ cancelAnimationFrame(resetID);
+ track={x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,id:e.pointerId,down:pick(e),moved:false};
+ svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener('pointermove',e=>{
+ if(!track){if(e.pointerType==='mouse')highlight(pick(e));return}
+ if(e.pointerId!==track.id)return;
+ const dx=e.clientX-track.x,dy=e.clientY-track.y;
+ if(!track.moved){
+   if(Math.hypot(dx,dy)<(e.pointerType==='touch'?8:5))return;
+   track.moved=true;root.classList.add('dragging');highlight(-1);if(selected>=0)closePopup();
+ }
+ const w=svg.getBoundingClientRect().width;
+ setAngles(az+(e.clientX-track.lastX)*rad*(phone?140:155)/w,tilt-(e.clientY-track.lastY)*rad*(phone?37:64)/w);
+ track.lastX=e.clientX;track.lastY=e.clientY;
+});
+function release(e){
+ if(!track||e.pointerId!==track.id)return;
+ const t=track;track=null;root.classList.remove('dragging');
+ if(svg.hasPointerCapture(e.pointerId))svg.releasePointerCapture(e.pointerId);
+ if(e.type!=='pointerup'||t.moved){tapTime=0;return}
+ if(t.down>=0){tapTime=0;openPopup(t.down);return}
+ if(selected>=0){closePopup();tapTime=0;return}
+ const now=performance.now();
+ if(now-tapTime<360&&Math.hypot(t.x-tapPos[0],t.y-tapPos[1])<24){tapTime=0;reset()}
+ else {tapTime=now;tapPos=[t.x,t.y]}
+}
+['pointerup','pointercancel','lostpointercapture'].forEach(n=>svg.addEventListener(n,release));
+svg.addEventListener('pointerleave',()=>highlight(-1));
+svg.addEventListener('click',e=>{if(e.detail===0&&pick(e)>=0)openPopup(pick(e),true)});
+document.addEventListener('pointerdown',e=>{if(selected>=0&&!root.contains(e.target))closePopup()});
+$('dismiss').addEventListener('click',e=>closePopup(e.detail===0));
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey)return;
+ if(e.key==='Escape'){e.preventDefault();selected!==-1?closePopup(true):reset();return}
+ if(e.key==='p'||e.key==='P'){e.preventDefault();setPaused(!paused);return}
+ if(e.key==='['||e.key===']'){e.preventDefault();stepBy(e.key===']'?1:-1);return}
+ if(e.key==='Home'||e.key==='0'){e.preventDefault();reset();return}
+ if((e.key==='Enter'||e.key===' ')&&pick(e)>=0){e.preventDefault();openPopup(pick(e),true);return}
+ if(!['ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.key))return;
+ e.preventDefault();cancelAnimationFrame(resetID);
+ const dx=(e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0),dy=(e.key==='ArrowUp'?1:e.key==='ArrowDown'?-1:0);
+ setAngles(az+dx*rad*5,tilt+dy*rad*2);
+});
+window.addEventListener('resize',resize);
+resize();start();
+
+const embedded=new URLSearchParams(location.search).has('embed');
+if(embedded){
+  function scrollParent(dy){
+    const parent=window.parent;
+    if(!parent||parent===window||!dy)return;
+    const root=parent.document.documentElement;
+    const prev=root.style.scrollBehavior;
+    root.style.scrollBehavior='auto';
+    parent.scrollBy(0,dy);
+    root.style.scrollBehavior=prev;
+  }
+  window.addEventListener('wheel',e=>{
+    if(e.ctrlKey||e.metaKey)return;
+    e.preventDefault();
+    e.stopPropagation();
+    const scale=e.deltaMode===1?16:e.deltaMode===2?innerHeight:1;
+    scrollParent(e.deltaY*scale);
+  },{passive:false,capture:true});
+  const aria=root.getAttribute('aria-label')||'';
+  root.setAttribute('aria-label',aria.replace(/双击空白处复位。?/,'')+'向下滚动阅读文章。');
+}
+
+})();
+</script>
+</body>
+</html>
