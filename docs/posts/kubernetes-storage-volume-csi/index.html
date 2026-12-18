@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="从 Volume、PV/PVC/StorageClass 到 CSI 与 kubelet，结合 JuiceFS 链路梳理 Kubernetes 存储抽象、供给与挂载全流程">
+  <meta name="color-scheme" content="light dark">
+  <title>Kubernetes 存储体系：从 Volume 到 CSI、PV、PVC 与 kubelet · SHENHUA</title>
+  <link rel="stylesheet" href="../../assets/site.css?v=a9e19331587d">
+  <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
+  <script src="../../assets/theme.js" defer></script>
+  <script src="../../assets/lightbox.js?v=419728a3721b" defer></script>
+</head>
+<body>
+  <div class="read-progress" aria-hidden="true"></div>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <div class="header-brand"><a class="site-brand" href="../../" aria-label="LEIBGO SHENHUA 首页"><span class="brand-word" aria-hidden="true"><span class="brand-char brand-lead">L</span><span class="brand-char" data-drop style="animation-range: 250px 330px">E</span><span class="brand-char" data-drop style="animation-range: 230px 310px">I</span><span class="brand-char">B</span><span class="brand-char" data-drop style="animation-range: 190px 270px">G</span><span class="brand-char" data-drop style="animation-range: 170px 250px">O</span><span class="brand-char brand-rule">|</span><span class="brand-char">S</span><span class="brand-char">H</span><span class="brand-char" data-drop style="animation-range: 90px 170px">E</span><span class="brand-char" data-drop style="animation-range: 70px 150px">N</span><span class="brand-char" data-drop style="animation-range: 50px 130px">H</span><span class="brand-char" data-drop style="animation-range: 30px 110px">U</span><span class="brand-char" data-drop style="animation-range: 10px 90px">A</span></span></a><p class="running-head" aria-hidden="true">Kubernetes 存储体系：从 Volume 到 CSI、PV、PVC 与 kubelet</p></div>
+      <nav class="site-nav" id="site-nav" aria-label="主导航"><a href="../../">首页</a><a href="../../life/">生活记录</a><a href="../../tech/">技术笔记</a><a href="../../archive/">归档</a><a href="../../about/">关于我</a></nav>
+      <div class="header-actions">
+        <button id="theme-toggle" class="icon-button" type="button" hidden>☾</button>
+        <button id="nav-toggle" class="icon-button nav-toggle" type="button" aria-label="展开导航" aria-controls="site-nav" aria-expanded="false" hidden><span aria-hidden="true">☰</span></button>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/ai-storage/">← AI 存储</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><span aria-hidden="true">·</span><time datetime="2026-12-18">2026 年 12 月 18 日</time><span aria-hidden="true">·</span><span>约 9 分钟</span></p><h1>Kubernetes 存储体系：从 Volume 到 CSI、PV、PVC 与 kubelet</h1><p class="post-deck">从 Volume、PV/PVC/StorageClass 到 CSI 与 kubelet，结合 JuiceFS 链路梳理 Kubernetes 存储抽象、供给与挂载全流程</p></header><figure class="post-cover"><a class="zoom" href="../../assets/k8s-storage-pv-mount-access.png" aria-label="查看大图"><img src="../../assets/k8s-storage-pv-mount-access.png" alt="Kubernetes 存储体系：从 Volume 到 CSI、PV、PVC 与 kubelet"></a></figure><div class="prose"><p>结合 JuiceFS + TiKV + SeaweedFS 存储架构，可以从四个层面理解 Kubernetes 存储体系。</p>
+<ul>
+<li><strong>存储抽象</strong>：Volume 解决存储与业务解耦的问题。</li>
+<li><strong>资源管理</strong>：PV、PVC、StorageClass 解决存储资源的描述、申请与分配问题。</li>
+<li><strong>存储接入</strong>：CSI、kubelet 解决存储资源如何挂载到容器的问题。</li>
+<li><strong>数据访问</strong>：FUSE、JuiceFS 解决业务如何真正读写数据的问题。</li>
+</ul>
+<h2 id="一-基础概念-node-pod-container">一、基础概念：Node、Pod、Container<a class="heading-anchor" href="#一-基础概念-node-pod-container" aria-label="本节链接">#</a></h2>
+<p>理解 Kubernetes 存储之前，需要先理解应用运行在哪里。</p>
+<figure><a class="zoom" href="../../assets/k8s-storage-node-pod-container.png" aria-label="查看大图"><img src="../../assets/k8s-storage-node-pod-container.png" alt="Node、Pod 与容器"></a><figcaption>图 1 · Node、Pod 与容器</figcaption></figure>
+<table>
+<thead>
+<tr>
+<th>概念</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Node</td>
+<td>提供 CPU、内存、GPU 等计算资源的机器</td>
+</tr>
+<tr>
+<td>Pod</td>
+<td>Kubernetes 最小的可调度单元</td>
+</tr>
+<tr>
+<td>Container</td>
+<td>实际运行应用程序的容器</td>
+</tr>
+<tr>
+<td>kubelet</td>
+<td>运行在每个 Node 上的节点管理组件</td>
+</tr>
+<tr>
+<td>containerd</td>
+<td>负责创建、运行和管理容器的运行时</td>
+</tr>
+</tbody></table>
+<p>一台 Node 可以运行多个 Pod，一个 Pod 可以包含多个容器，一个容器可以运行多个进程。同一个 Pod 内的容器共享网络空间，可以共享 Volume，但默认拥有独立的根文件系统。kubelet 通常是宿主机上的独立进程，负责管理该节点上的 Pod。</p>
+<h2 id="二-volume-为什么需要卷">二、Volume：为什么需要卷？<a class="heading-anchor" href="#二-volume-为什么需要卷" aria-label="本节链接">#</a></h2>
+<h3 id="2-1-容器原生存储的问题">2.1 容器原生存储的问题<a class="heading-anchor" href="#2-1-容器原生存储的问题" aria-label="本节链接">#</a></h3>
+<p>容器自身的可写层具有临时性。当容器被销毁并重新创建时，原有可写层中的数据通常会丢失。</p>
+<p>假设一个 AI 训练任务将训练结果直接写入容器内部：</p>
+<pre><code class="language-text">/data/checkpoint/model.bin
+</code></pre>
+<p>如果 <code>/data</code> 没有挂载持久化存储，那么 Pod 被删除后，训练结果也可能随之丢失。</p>
+<p>另一方面，如果业务代码直接对接 JuiceFS、SeaweedFS、S3 等存储系统，就需要处理存储地址与认证信息、不同存储系统的 SDK、存储系统的切换，以及容量、权限与生命周期管理。</p>
+<p>因此，Kubernetes 引入了 Volume 这一层抽象。</p>
+<h3 id="2-2-什么是-volume">2.2 什么是 Volume？<a class="heading-anchor" href="#2-2-什么是-volume" aria-label="本节链接">#</a></h3>
+<p><strong>Volume 是 Kubernetes 提供给容器使用的存储单元，用于将存储资源与容器自身的文件系统解耦。</strong></p>
+<figure><a class="zoom" href="../../assets/k8s-storage-what-is-volume.png" aria-label="查看大图"><img src="../../assets/k8s-storage-what-is-volume.png" alt="什么是卷（Volume）？"></a><figcaption>图 2 · 什么是卷（Volume）？</figcaption></figure>
+<p>可以将持久卷类比为移动硬盘。</p>
+<table>
+<thead>
+<tr>
+<th>现实世界</th>
+<th>Kubernetes</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>电脑</td>
+<td>Pod</td>
+</tr>
+<tr>
+<td>移动硬盘</td>
+<td>持久卷</td>
+</tr>
+<tr>
+<td>D 盘盘符</td>
+<td>挂载路径 <code>/data</code></td>
+</tr>
+<tr>
+<td>插入移动硬盘</td>
+<td>Mount</td>
+</tr>
+<tr>
+<td>拔出移动硬盘</td>
+<td>Unmount</td>
+</tr>
+<tr>
+<td>更换电脑</td>
+<td>Pod 重建</td>
+</tr>
+</tbody></table>
+<p>Volume 是一个通用抽象，其背后的存储实现可以完全不同。</p>
+<table>
+<thead>
+<tr>
+<th>存储实现</th>
+<th>Volume 实际可能对应什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>云盘</td>
+<td>一块云磁盘</td>
+</tr>
+<tr>
+<td>Ceph RBD</td>
+<td>一个块设备镜像</td>
+</tr>
+<tr>
+<td>NFS</td>
+<td>一个共享目录</td>
+</tr>
+<tr>
+<td>JuiceFS</td>
+<td>一个文件系统或其中的子目录</td>
+</tr>
+<tr>
+<td>Alluxio</td>
+<td>一个可挂载的文件视图</td>
+</tr>
+<tr>
+<td>对象存储</td>
+<td>Bucket 或 Prefix 对应的挂载视图</td>
+</tr>
+</tbody></table>
+<p>Volume 并不天然意味着持久化。</p>
+<table>
+<thead>
+<tr>
+<th>存储类型</th>
+<th>容器重建后</th>
+<th>Pod 删除后</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>容器自身可写层</td>
+<td>丢失</td>
+<td>丢失</td>
+</tr>
+<tr>
+<td>emptyDir</td>
+<td>保留</td>
+<td>丢失</td>
+</tr>
+<tr>
+<td>PVC 引用的持久卷</td>
+<td>通常保留</td>
+<td>PVC 和底层存储保留时仍可使用</td>
+</tr>
+</tbody></table>
+<h2 id="三-pv-pvc-storageclass-存储资源管理">三、PV、PVC、StorageClass：存储资源管理<a class="heading-anchor" href="#三-pv-pvc-storageclass-存储资源管理" aria-label="本节链接">#</a></h2>
+<p>Kubernetes 通过 PV 和 PVC，将存储资源的提供者与使用者分离。</p>
+<h3 id="3-1-pv-persistentvolume">3.1 PV：PersistentVolume<a class="heading-anchor" href="#3-1-pv-persistentvolume" aria-label="本节链接">#</a></h3>
+<p>PV 是 Kubernetes 中用于描述一份持久存储资源的 API 对象。它记录存储容量、访问模式、存储驱动、卷的唯一标识、回收策略，以及存储连接及认证信息的引用。</p>
+<p><strong>PV 是实际存储资源在 Kubernetes 中的表示。</strong> 创建一个 PV 对象，不一定意味着创建了新的物理存储空间。</p>
+<h3 id="3-2-pvc-persistentvolumeclaim">3.2 PVC：PersistentVolumeClaim<a class="heading-anchor" href="#3-2-pvc-persistentvolumeclaim" aria-label="本节链接">#</a></h3>
+<p>PVC 是业务对持久存储资源的申请。业务可以声明需要多大的存储、需要什么访问模式、使用什么存储类型，以及是否需要匹配特定 PV。业务 Pod 通过 PVC 使用持久存储。</p>
+<h3 id="3-3-storageclass">3.3 StorageClass<a class="heading-anchor" href="#3-3-storageclass" aria-label="本节链接">#</a></h3>
+<p>StorageClass 定义存储资源的动态供给方式，包括使用哪个 CSI 驱动、存储参数、回收策略、是否允许扩容以及卷绑定时机。可以将 StorageClass 理解为一套存储资源的供给模板。</p>
+<h3 id="3-4-三者之间的关系">3.4 三者之间的关系<a class="heading-anchor" href="#3-4-三者之间的关系" aria-label="本节链接">#</a></h3>
+<figure><a class="zoom" href="../../assets/k8s-storage-pod-persistent-storage.png" aria-label="查看大图"><img src="../../assets/k8s-storage-pod-persistent-storage.png" alt="Pod 如何获得持久存储"></a><figcaption>图 3 · Pod 如何获得持久存储</figcaption></figure>
+<table>
+<thead>
+<tr>
+<th>概念</th>
+<th>通俗理解</th>
+<th>资源作用域</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Volume</td>
+<td>实际使用的存储单元</td>
+<td>取决于存储实现</td>
+</tr>
+<tr>
+<td>PV</td>
+<td>存储资源登记信息</td>
+<td>集群级别</td>
+</tr>
+<tr>
+<td>PVC</td>
+<td>存储资源申请单</td>
+<td>Namespace 级别</td>
+</tr>
+<tr>
+<td>StorageClass</td>
+<td>存储供给模板</td>
+<td>集群级别</td>
+</tr>
+</tbody></table>
+<h3 id="3-5-数量关系">3.5 数量关系<a class="heading-anchor" href="#3-5-数量关系" aria-label="本节链接">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>关系</th>
+<th>数量关系</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Node → Pod</td>
+<td>一对多</td>
+</tr>
+<tr>
+<td>Pod → Container</td>
+<td>一对多</td>
+</tr>
+<tr>
+<td>Pod → PVC</td>
+<td>多对多</td>
+</tr>
+<tr>
+<td>PVC → PV</td>
+<td><strong>一对一绑定</strong></td>
+</tr>
+<tr>
+<td>PV → JuiceFS 文件系统</td>
+<td>可以多对一</td>
+</tr>
+<tr>
+<td>PV → JuiceFS 实际目录</td>
+<td>可以多对一</td>
+</tr>
+</tbody></table>
+<p>例如，三个训练 Pod 使用同一个 PVC。</p>
+<figure><a class="zoom" href="../../assets/k8s-storage-shared-pvc.png" aria-label="查看大图"><img src="../../assets/k8s-storage-shared-pvc.png" alt="三个 Pod 共享一个 PVC"></a><figcaption>图 4 · 三个 Pod 共享一个 PVC</figcaption></figure>
+<p>同一个 PVC 不会同时绑定多个 PV。如果希望三个 Pod 分别使用三个 PV，就需要三个独立的 PVC。</p>
+<h2 id="四-csi-统一存储接入协议">四、CSI：统一存储接入协议<a class="heading-anchor" href="#四-csi-统一存储接入协议" aria-label="本节链接">#</a></h2>
+<p>CSI 全称为 <strong>Container Storage Interface（容器存储接口）</strong>。不同存储系统有各自的创建、删除、挂载方式。CSI 将这些操作标准化，使 Kubernetes 能够通过统一协议调用不同的存储驱动。</p>
+<h3 id="4-1-csi-controller">4.1 CSI Controller<a class="heading-anchor" href="#4-1-csi-controller" aria-label="本节链接">#</a></h3>
+<p>负责存储卷的生命周期管理。</p>
+<table>
+<thead>
+<tr>
+<th>CSI 接口</th>
+<th>职责</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>CreateVolume</td>
+<td>创建或供给后端卷</td>
+</tr>
+<tr>
+<td>DeleteVolume</td>
+<td>删除后端卷</td>
+</tr>
+<tr>
+<td>ControllerPublishVolume</td>
+<td>将卷关联到指定节点，例如云盘 Attach</td>
+</tr>
+<tr>
+<td>ControllerUnpublishVolume</td>
+<td>解除卷与节点的关联</td>
+</tr>
+<tr>
+<td>ControllerExpandVolume</td>
+<td>扩容</td>
+</tr>
+<tr>
+<td>CreateSnapshot</td>
+<td>创建快照</td>
+</tr>
+<tr>
+<td>DeleteSnapshot</td>
+<td>删除快照</td>
+</tr>
+</tbody></table>
+<p>具体支持哪些接口取决于存储驱动。</p>
+<h3 id="4-2-csi-node-plugin">4.2 CSI Node Plugin<a class="heading-anchor" href="#4-2-csi-node-plugin" aria-label="本节链接">#</a></h3>
+<p>负责节点上的存储接入，通常通过 DaemonSet 部署在需要使用该存储系统的节点上。</p>
+<table>
+<thead>
+<tr>
+<th>CSI 接口</th>
+<th>职责</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>NodeStageVolume</td>
+<td>节点级存储准备或挂载，可选</td>
+</tr>
+<tr>
+<td>NodePublishVolume</td>
+<td>将卷发布到指定的 Pod 卷目录</td>
+</tr>
+<tr>
+<td>NodeUnpublishVolume</td>
+<td>解除 Pod 对应的卷挂载</td>
+</tr>
+<tr>
+<td>NodeUnstageVolume</td>
+<td>解除节点级存储准备，可选</td>
+</tr>
+<tr>
+<td>NodeExpandVolume</td>
+<td>节点侧扩容</td>
+</tr>
+</tbody></table>
+<h3 id="4-3-csi-controller-和-external-provisioner-的区别">4.3 CSI Controller 和 external-provisioner 的区别<a class="heading-anchor" href="#4-3-csi-controller-和-external-provisioner-的区别" aria-label="本节链接">#</a></h3>
+<p><strong>CSI Controller 创建 Volume，external-provisioner 创建 PV。</strong> 在动态供给模式下，两者通常部署在同一个 Controller Pod 中。</p>
+<figure><a class="zoom" href="../../assets/k8s-storage-csi-provision.png" aria-label="查看大图"><img src="../../assets/k8s-storage-csi-provision.png" alt="CSI 控制器如何供给卷"></a><figcaption>图 5 · CSI 控制器如何供给卷</figcaption></figure>
+<table>
+<thead>
+<tr>
+<th>操作</th>
+<th>实际含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>CreateVolume</td>
+<td>在存储系统中准备一份存储资源</td>
+</tr>
+<tr>
+<td>创建 PV</td>
+<td>在 Kubernetes 中登记这份存储资源</td>
+</tr>
+<tr>
+<td>创建 PVC</td>
+<td>申请使用存储资源</td>
+</tr>
+<tr>
+<td>Mount</td>
+<td>让容器可以访问这份存储资源</td>
+</tr>
+<tr>
+<td>Unmount</td>
+<td>解除访问关系</td>
+</tr>
+<tr>
+<td>DeleteVolume</td>
+<td>删除后端存储资源</td>
+</tr>
+</tbody></table>
+<h2 id="五-静态供给与动态供给">五、静态供给与动态供给<a class="heading-anchor" href="#五-静态供给与动态供给" aria-label="本节链接">#</a></h2>
+<h3 id="5-1-静态供给-static-provisioning">5.1 静态供给（Static Provisioning）<a class="heading-anchor" href="#5-1-静态供给-static-provisioning" aria-label="本节链接">#</a></h3>
+<p>适用于已经存在存储资源的场景。你们提供的 JuiceFS YAML 就采用了这种方式。</p>
+<figure><a class="zoom" href="../../assets/k8s-storage-static-provisioning.png" aria-label="查看大图"><img src="../../assets/k8s-storage-static-provisioning.png" alt="静态供给卷"></a><figcaption>图 6 · 静态供给卷</figcaption></figure>
+<p>后端存储已经存在，管理员手动创建 PV，不需要执行 CSI <code>CreateVolume</code>。可以通过 PVC 的 selector 匹配指定 PV，仍然需要 CSI Node Plugin 完成挂载。</p>
+<h3 id="5-2-动态供给-dynamic-provisioning">5.2 动态供给（Dynamic Provisioning）<a class="heading-anchor" href="#5-2-动态供给-dynamic-provisioning" aria-label="本节链接">#</a></h3>
+<p>适用于业务按需申请独立存储资源的场景。</p>
+<figure><a class="zoom" href="../../assets/k8s-storage-dynamic-provisioning.png" aria-label="查看大图"><img src="../../assets/k8s-storage-dynamic-provisioning.png" alt="动态供给卷"></a><figcaption>图 7 · 动态供给卷</figcaption></figure>
+<p>业务通常只需要创建 PVC。StorageClass 决定供给方式，CSI Controller 根据请求供给卷，external-provisioner 自动创建 PV。JuiceFS 动态卷通常对应独立子目录。</p>
+<p>具体存储资源的实际创建时机取决于驱动实现。使用 <code>WaitForFirstConsumer</code> 时，动态供给可能推迟到出现使用该 PVC 的 Pod 之后。</p>
+<h3 id="5-3-两种方式对比">5.3 两种方式对比<a class="heading-anchor" href="#5-3-两种方式对比" aria-label="本节链接">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>对比项</th>
+<th>静态供给</th>
+<th>动态供给</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>存储资源</td>
+<td>预先准备</td>
+<td>按需供给</td>
+</tr>
+<tr>
+<td>PV 创建者</td>
+<td>管理员</td>
+<td>external-provisioner</td>
+</tr>
+<tr>
+<td>PVC 创建者</td>
+<td>用户或业务控制器</td>
+<td>用户或业务控制器</td>
+</tr>
+<tr>
+<td>StorageClass</td>
+<td>可以不使用</td>
+<td>通常使用</td>
+</tr>
+<tr>
+<td>CreateVolume</td>
+<td>不调用</td>
+<td>调用</td>
+</tr>
+<tr>
+<td>JuiceFS 挂载范围</td>
+<td>默认整个文件系统，可指定子目录</td>
+<td>通常独立子目录</td>
+</tr>
+<tr>
+<td>Node Plugin</td>
+<td>需要</td>
+<td>需要</td>
+</tr>
+<tr>
+<td>生命周期管理</td>
+<td>更多依赖管理员</td>
+<td>自动化程度更高</td>
+</tr>
+</tbody></table>
+<h2 id="六-kubelet-节点侧存储挂载的发起者">六、kubelet：节点侧存储挂载的发起者<a class="heading-anchor" href="#六-kubelet-节点侧存储挂载的发起者" aria-label="本节链接">#</a></h2>
+<p>kubelet 运行在每个 Node 上，负责感知调度到当前节点的 Pod，获取所需的存储信息，调用 CSI Node Plugin，确保存储挂载完成，再通过容器运行时启动业务容器。它还持续监控 Pod 的运行状态，在 Pod 删除后组织资源清理和卸载。</p>
+<p><strong>PV 与 PVC 的绑定只建立逻辑关联，并不会立即完成文件系统挂载。</strong> 当 Pod 真正需要使用存储时，目标节点上的 kubelet 才会组织挂载。</p>
+<h3 id="6-1-完整启动时序">6.1 完整启动时序<a class="heading-anchor" href="#6-1-完整启动时序" aria-label="本节链接">#</a></h3>
+<p>结合 JuiceFS 静态供给配置，以默认 Mount Pod 模式为例。</p>
+<figure><a class="zoom" href="../../assets/k8s-storage-pod-to-container.png" aria-label="查看大图"><img src="../../assets/k8s-storage-pod-to-container.png" alt="从 Pod 调度到容器启动"></a><figcaption>图 8 · 从 Pod 调度到容器启动</figcaption></figure>
+<h3 id="6-2-各阶段的状态">6.2 各阶段的状态<a class="heading-anchor" href="#6-2-各阶段的状态" aria-label="本节链接">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>发生了什么</th>
+<th>存储是否已挂载给业务</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>创建 PV</td>
+<td>登记存储资源</td>
+<td>否</td>
+</tr>
+<tr>
+<td>创建 PVC</td>
+<td>申请存储资源</td>
+<td>否</td>
+</tr>
+<tr>
+<td>PV/PVC 绑定</td>
+<td>确定使用哪份存储</td>
+<td>否</td>
+</tr>
+<tr>
+<td>Pod 调度</td>
+<td>确定使用存储的节点</td>
+<td>否</td>
+</tr>
+<tr>
+<td>CSI Node Plugin 执行挂载</td>
+<td>准备节点上的卷目录</td>
+<td>节点侧完成</td>
+</tr>
+<tr>
+<td>业务容器启动</td>
+<td>容器内出现挂载目录</td>
+<td>是</td>
+</tr>
+</tbody></table>
+<h2 id="七-pod-删除后-存储资源会发生什么">七、Pod 删除后，存储资源会发生什么？<a class="heading-anchor" href="#七-pod-删除后-存储资源会发生什么" aria-label="本节链接">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>操作</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>删除 Pod</td>
+<td>销毁业务运行实例</td>
+</tr>
+<tr>
+<td>Unmount</td>
+<td>解除存储挂载关系</td>
+</tr>
+<tr>
+<td>删除 PVC</td>
+<td>释放业务对持久卷的申请</td>
+</tr>
+<tr>
+<td>DeleteVolume</td>
+<td>删除后端存储资源</td>
+</tr>
+</tbody></table>
+<p>以你们的配置为例：</p>
+<pre><code class="language-yaml">persistentVolumeReclaimPolicy: Retain
+</code></pre>
+<p>PVC 删除后，底层存储资源仍被保留，等待管理员进一步处理。</p>
+<figure><a class="zoom" href="../../assets/k8s-storage-pod-delete-data.png" aria-label="查看大图"><img src="../../assets/k8s-storage-pod-delete-data.png" alt="删除 Pod 后，数据还在吗？"></a><figcaption>图 9 · 删除 Pod 后，数据还在吗？</figcaption></figure>
+<p>普通业务 Pod 重启、删除、重新调度，通常不会导致其 PVC 中的持久化数据丢失。</p>
+<h2 id="八-最重要的架构理解-控制链路与数据链路分离">八、最重要的架构理解：控制链路与数据链路分离<a class="heading-anchor" href="#八-最重要的架构理解-控制链路与数据链路分离" aria-label="本节链接">#</a></h2>
+<h3 id="8-1-控制链路-解决存储如何可用">8.1 控制链路：解决存储如何可用<a class="heading-anchor" href="#8-1-控制链路-解决存储如何可用" aria-label="本节链接">#</a></h3>
+<figure><a class="zoom" href="../../assets/k8s-storage-pv-mount-access.png" aria-label="查看大图"><img src="../../assets/k8s-storage-pv-mount-access.png" alt="Kubernetes 持久卷的挂载与访问"></a><figcaption>图 10 · Kubernetes 持久卷的挂载与访问</figcaption></figure>
+<p>控制链路负责存储资源申请、卷的创建与删除、PV/PVC 绑定、Pod 调度、节点挂载与卸载，以及容器启动。主要涉及 Kubernetes API Server、PV、PVC、CSI Controller、kubelet、CSI Node Plugin 等组件。</p>
+<h3 id="8-2-数据链路-解决文件如何读写">8.2 数据链路：解决文件如何读写<a class="heading-anchor" href="#8-2-数据链路-解决文件如何读写" aria-label="本节链接">#</a></h3>
+<p>当挂载完成后，业务执行：</p>
+<pre><code class="language-python">with open(&quot;/data/model.bin&quot;, &quot;rb&quot;) as f:
+    data = f.read()
+</code></pre>
+<p>以 JuiceFS 为例，简化后的读取路径如下。</p>
+<figure><a class="zoom" href="../../assets/k8s-storage-juicefs-read-path.png" aria-label="查看大图"><img src="../../assets/k8s-storage-juicefs-read-path.png" alt="JuiceFS 文件读取路径"></a><figcaption>图 11 · JuiceFS 文件读取路径</figcaption></figure>
+<p>这里省略了客户端缓存等优化机制。Kubernetes API Server、Scheduler、kubelet、PV、PVC、CSI Controller 和 CSI Node Plugin 均不直接参与每一次正常的文件读取。JuiceFS FUSE 客户端负责在用户态处理文件系统读写逻辑。</p>
+<p>这与 Alluxio 架构有相似之处。Coordinator 负责后台任务调度，普通数据读取由客户端直接访问 Worker 完成。</p>
+<h2 id="九-一张表记住所有核心概念">九、一张表记住所有核心概念<a class="heading-anchor" href="#九-一张表记住所有核心概念" aria-label="本节链接">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>组件</th>
+<th>核心职责</th>
+<th>解决的问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Node</td>
+<td>提供计算资源</td>
+<td>业务在哪里运行</td>
+</tr>
+<tr>
+<td>Pod</td>
+<td>组织一个或多个容器</td>
+<td>以什么单位调度业务</td>
+</tr>
+<tr>
+<td>Container</td>
+<td>运行应用程序</td>
+<td>谁真正执行代码</td>
+</tr>
+<tr>
+<td>Volume</td>
+<td>抽象存储资源</td>
+<td>数据存在哪里</td>
+</tr>
+<tr>
+<td>PV</td>
+<td>描述持久存储资源</td>
+<td>Kubernetes 如何识别存储</td>
+</tr>
+<tr>
+<td>PVC</td>
+<td>申请存储资源</td>
+<td>业务需要什么存储</td>
+</tr>
+<tr>
+<td>StorageClass</td>
+<td>定义动态供给方式</td>
+<td>如何按需创建存储</td>
+</tr>
+<tr>
+<td>Secret</td>
+<td>保存连接及认证信息</td>
+<td>如何连接存储系统</td>
+</tr>
+<tr>
+<td>CSI</td>
+<td>标准化存储接口</td>
+<td>如何兼容不同存储实现</td>
+</tr>
+<tr>
+<td>external-provisioner</td>
+<td>动态管理 PV 对象</td>
+<td>谁负责自动登记存储资源</td>
+</tr>
+<tr>
+<td>CSI Controller</td>
+<td>管理后端卷生命周期</td>
+<td>谁负责创建和删除卷</td>
+</tr>
+<tr>
+<td>Scheduler</td>
+<td>调度 Pod</td>
+<td>在哪台机器上使用存储</td>
+</tr>
+<tr>
+<td>kubelet</td>
+<td>组织节点侧资源准备</td>
+<td>谁发起挂载</td>
+</tr>
+<tr>
+<td>CSI Node Plugin</td>
+<td>执行节点侧存储接入</td>
+<td>如何挂载和卸载</td>
+</tr>
+<tr>
+<td>containerd</td>
+<td>管理容器运行</td>
+<td>如何让容器访问挂载目录</td>
+</tr>
+<tr>
+<td>MountPath</td>
+<td>容器内部访问入口</td>
+<td>业务从哪里访问数据</td>
+</tr>
+<tr>
+<td>FUSE</td>
+<td>用户态文件系统机制</td>
+<td>如何将文件操作交给用户态处理</td>
+</tr>
+<tr>
+<td>JuiceFS</td>
+<td>分布式文件系统</td>
+<td>如何实现完整文件语义</td>
+</tr>
+<tr>
+<td>TiKV</td>
+<td>元数据引擎</td>
+<td>文件信息和块映射在哪里</td>
+</tr>
+<tr>
+<td>SeaweedFS</td>
+<td>底层数据存储</td>
+<td>文件数据最终存在哪里</td>
+</tr>
+</tbody></table>
+<h2 id="十-最终总结">十、最终总结<a class="heading-anchor" href="#十-最终总结" aria-label="本节链接">#</a></h2>
+<p>首先，基于 TiKV 和 SeaweedFS 搭建 JuiceFS 文件系统，并通过 Secret 保存文件系统的连接及认证信息。</p>
+<p>随后，管理员通过静态 PV 将已有存储资源登记到 Kubernetes，业务通过 PVC 申请并绑定该存储资源。</p>
+<p>当业务 Pod 被调度至目标 Node 后，该节点上的 kubelet 根据 Pod、PVC 和 PV 的配置，调用 JuiceFS CSI Node Plugin。Node Plugin 创建或复用 Mount Pod，通过 JuiceFS FUSE 客户端完成文件系统挂载，并将挂载结果提供给业务容器。</p>
+<p>业务容器启动后，即可通过 <code>/data</code> 等本地目录访问远端存储。文件读写经过 Linux VFS、FUSE 和 JuiceFS 客户端，最终访问 TiKV 与 SeaweedFS。</p>
+<p>当业务 Pod 被删除时，kubelet 组织解除挂载。由于使用了持久卷，且配置了 Retain 回收策略，后端数据可以继续保留。</p>
+<p><strong>整个体系的核心设计思想，就是将存储资源的生命周期、存储资源的申请、节点侧的挂载以及业务侧的数据读写相互解耦。</strong></p>
+</div></article></main>
+  <footer class="shell site-footer"><a href="../../">SHENHUA</a><a href="../../about/">关于我 ↗</a></footer>
+</body>
+</html>
