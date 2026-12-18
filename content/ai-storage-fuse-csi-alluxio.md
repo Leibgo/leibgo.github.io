@@ -36,6 +36,8 @@ CSI（Container Storage Interface）是 Kubernetes 的标准存储插件协议�
 - CSI Controller 负责集群层面存储资源生命周期管理，例如根据 PVC 请求分配 PV、创建快照；
 - CSI Node Plugin 运行在每个节点，配合 kubelet，完成节点上的挂载、卸载动作，让 Pod 能够访问对应的存储。
 
+![Kubernetes 持久卷：Pod 如何通过 PVC / PV / CSI 使用不同存储后端](../../assets/k8s-csi-persistent-volumes.png)
+
 类比理解：CSI 和 MCP 思想相似——都是标准化接入规范，下层实现统一协议，上层无需感知具体实现；区别是 CSI 面向容器存储编排，MCP 面向大模型工具调用。
 
 ## 三、Alluxio DORA 架构：去中心化缓存加速层
