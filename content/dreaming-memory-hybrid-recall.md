@@ -1,87 +1,101 @@
 ---
-title: dsh-dreaming-memory：用本地 Embedding 把记忆召回从 importance top-k 升级到混合检索(3)
+title: dsh-dreaming-memory：借助本地 Embedding，将记忆召回从 importance top-k 升级为混合检索（3）
 date: 2026-12-16
 category: tech
 topic: dsh
-summary: 引入本地 BGE Embedding 与 BM25，按语义相关度、关键词、重要性、近因重排后注入上下文；index.json 仍是真相源
+summary: 引入本地 BGE Embedding 与 BM25 检索，融合语义相关性、关键词匹配、记忆重要性、时间近因做多维度重排，最终将记忆注入对话上下文；index.json 始终作为记忆唯一真相源。
 cover: dreaming-memory-hybrid-recall.png
 ---
 
-> **摘要**：前两篇完成了离线巩固与运行安全。本篇补齐检索侧：以本地 OpenAI 兼容的 BGE Embedding 做向量召回，叠加 BM25，再与 importance、时间近因混合重排。向量索引为派生数据；关闭 Embedding 时回退到 importance top-k。
+# dsh-dreaming-memory：借助本地 Embedding，将记忆召回从 importance top-k 升级为混合检索（3）
 
-[第一篇](../dreaming-memory/) 打通了「空闲巩固 → 结构化记忆 → 按需注入」；[第二篇](../dreaming-memory-safety/) 为巩固流水线补上中断、熔断与审计。当时的检索层刻意保持很薄：按 `status` / `type` / `importance` 过滤后取 top-k，以保证可完全离线、不引入 embedding 依赖。代价是注入结果未必对应当前问题。
+## 摘要
 
-本篇说明如何将该层替换为混合检索。
+前两篇文章完成记忆系统的离线巩固能力与运行期安全保障。本文聚焦检索模块的升级：基于本地兼容 OpenAI 协议的 BGE Embedding 实现向量召回，叠加 BM25 关键词检索，结合记忆重要性、时间近因完成加权重排。向量索引属于派生数据；当 Embedding 服务不可用时，系统自动回退至原有的 importance top-k 检索逻辑。
+
+[本系列第一篇](../dreaming-memory/) 实现了「空闲巩固 → 结构化记忆存储 → 按需注入上下文」完整链路；[第二篇](../dreaming-memory-safety/) 为记忆巩固流水线补充了中断恢复、熔断保护与审计日志能力。当时的检索层刻意做轻量化处理：仅依据 status、type、importance 过滤后取 top-k 结果，以此保证完全离线可用，不依赖 Embedding 组件。但该方案的短板也很明显：召回的记忆不一定匹配当前对话的实际问题。本篇将对检索层做完整的混合检索改造。
 
 ![混合召回流程：过滤 → 向量/BM25 → 重排 → 注入](../../assets/dreaming-memory-hybrid-recall.png)
 
-## importance top-k 的局限
+## importance top-k 检索的固有局限
 
-MVP 的 `retrieve` 只保留 `active` 条目，可选按 type 过滤，再按 importance 降序截断；Injector 将其格式化为 `# Relevant Memory` 写入 prompt。
+早期 MVP 版本的检索逻辑非常简单：仅保留状态为 active 的记忆条目，可按需按类型过滤，直接依据 importance 字段降序截断取 top-k；Injector 模块将筛选后的记忆格式化，以 `# Relevant Memory` 片段写入 Prompt。
 
-该策略控制了注入规模，但未按当前对话选题。两类典型偏差：
+这套方案可以严格控制注入上下文的记忆规模，但完全不感知当前对话主题，会产生两类典型召回偏差：
 
-1. **高 importance、低相关**：例如某条 `user_preference` 分数很高，却与当前问题无关，仍占用 top-k 名额。
-2. **高相关、低排序**：用户换表述问起既有约定，语义可命中，但 importance 一般，进不了 top-k。
+1. 高重要性，但低相关性：例如某条用户偏好记忆 importance 打分很高，但和当前提问毫无关联，依然会挤占有限的 top-k 名额；
+2. 高相关性，但排序靠后：用户换表达方式询问历史约定，内容语义高度匹配，但记忆本身 importance 数值偏低，无法进入 top-k 候选集。
 
-第一篇「后续工作」已列出检索升级的三层：BM25、向量召回、混合重排。本版将三层一并落地，并把本地 Embedding 设为可选：未安装、未启用或服务不可用时，巩固链路照常运行，召回回退到升级前行为。
+在第一篇的后续规划中，已经明确检索需要完成三层迭代：BM25 关键词检索、向量语义召回、多信号混合重排。本次版本一次性落地全部能力，同时把本地 Embedding 设计为可选项：没有安装、主动关闭或者 Embedding 服务异常时，记忆巩固流水线完全不受影响，召回逻辑自动降级为旧版行为。
 
 ## 改动范围
 
-设计目标可以概括为：存在 query 时按相关度选取记忆；无 query 或 Embedding 不可用时，行为与 M4 一致。
+设计目标概括：存在查询 Query 时，优先依据内容相关性筛选记忆；无查询或者 Embedding 能力不可用，行为与 M4 版本完全保持一致。
 
-主要组成：
+主要新增组件如下：
 
-1. **Embedding 客户端**：调用 OpenAI 兼容的 `POST /v1/embeddings`，对接本机 BGE（默认 `BAAI/bge-small-zh-v1.5`）。Query 侧按 BGE-zh 惯例添加检索指令前缀，document 侧不加。
-2. **派生索引**：`store/embeddings.npz` 存放向量，`store/bm25.json` 存放词项统计；二者均由 `index.json` 派生，与 `memory.md` 同级。
-3. **混合召回**：过滤 → 向量 top-N + BM25 top-N → 合并 → 加权重排 → 注入。
-4. **索引同步**：pipeline 写入并渲染完成后增量同步；另提供全量 `rebuild-index`。同步失败仅记录日志，不阻断巩固。
+1. Embedding 客户端：调用兼容 OpenAI 接口规范的 `POST /v1/embeddings` 端点，对接本地部署 BGE 模型，默认选用 `BAAI/bge-small-zh-v1.5`。遵循 BGE 中文模型最佳实践：查询 Query 添加检索专用前缀，记忆文档片段不添加任何前缀。
+2. 派生索引文件：`store/embeddings.npz` 存储向量数据，`store/bm25.json` 存储 BM25 词项统计；两份索引全部由 `index.json` 派生生成，与 `memory.md` 存放在同一目录。
+3. 混合召回链路：记忆过滤 → 向量 top-N 召回 + BM25 top-N 召回 → 候选结果合并去重 → 多维度加权重排 → 注入 Prompt 上下文。
+4. 索引同步机制：记忆流水线完成写入、渲染后自动增量同步索引；同时提供手动全量重建命令 `rebuild-index`。索引同步失败仅记录日志，不会阻断记忆巩固主流程。
 
-巩固侧去重仍使用 Jaccard；本篇仅改动召回路径，二者保持解耦。
+提示：记忆巩固阶段的去重逻辑依旧使用 Jaccard 相似度；本次迭代仅修改召回路径，巩固与召回模块保持解耦。
 
-## 设计约束
+## 核心设计约束
 
-| 约束 | 对应做法 |
+| 约束目标 | 实现方案 |
 | --- | --- |
-| 排序不能只依赖重要性 | query embedding + 余弦近邻 |
-| 专有名词、编号、术语需可精确命中 | BM25 通道 |
-| 语义相近但过时的条目不应压过新约定 | 近因衰减进入重排 |
-| 引入向量后真相源不得分裂 | `index.json` 为唯一真相源；向量/BM25 可重建 |
-| Embedding 不得成为硬依赖 | `mode=off` 或通道失败时回退 importance |
+| 排序不能仅依赖人工标记的重要性 | 引入 Query Embedding，基于余弦相似度做语义近邻检索 |
+| 专有名词、编号、技术术语可以精准命中 | 增设 BM25 关键词检索通道 |
+| 语义匹配但内容已经过时的记忆，不能覆盖更新的约定 | 将时间近因衰减因子纳入重排打分 |
+| 引入向量后不能分裂记忆真相源 | `index.json` 为唯一记忆真相源；向量、BM25 索引均可随时重建 |
+| Embedding 不能成为强制硬依赖 | 设置 `mode=off` 开关；通道调用失败自动回退 importance 排序 |
 
-巩固侧继续强调写得克制、可审计；召回侧按当前问题选取条目。
+记忆巩固侧继续坚持精简写入、全程可审计；召回侧则面向当前对话 Query，挑选真正相关的记忆条目。
 
-## 召回与索引同步
+## 召回链路与索引同步
 
-召回路径：query 并行进入向量与 BM25；`index.json` 先按 status / type / importance 过滤；两路候选合并后加权重排，再交给 Injector。
+检索流程：查询 Query 并行送入向量检索通道与 BM25 检索通道；同时读取 `index.json`，基于状态、类型、重要性完成前置过滤；两路检索候选集合合并去重后，执行加权混合重排，最终交由 Injector 模块处理。
 
-写入侧仍是原有巩固 pipeline。run 结束后增加索引同步：
+记忆写入依旧沿用原有巩固流水线；单次运行结束之后新增索引同步步骤：
 
-![index.json 真相源与派生索引同步](../../assets/dreaming-memory-index-sync.png)
+![index.json 真相源与派生索引同步关系](../../assets/dreaming-memory-index-sync.png)
 
-Embedding 配置支持三种模式：`off`（关闭语义通道）、`local`（本机 BGE 服务）、`remote`（任意 OpenAI 兼容端点）。`enabled` 由 mode 推导，`off` 即关闭。
+`index.json` 是唯一真相源，支持 git 版本管理；`memory.md`、`embeddings.npz`、`bm25.json` 全部属于派生产物。删除派生索引文件可以直接重建，只有删除 `index.json` 才会真正丢失记忆数据。
 
-## 算法说明
+Embedding 支持三种工作模式：
 
-### 向量召回：BGE 与余弦相似度
+- `off`：关闭全部语义检索通道；
+- `local`：对接本机部署的 BGE Embedding 服务；
+- `remote`：对接任意兼容 OpenAI 规范的远程 Embedding 接口。
 
-BGE（BAAI General Embedding）将短文本映射为固定维稠密向量。本机默认使用 `bge-small-zh-v1.5`，资源占用更适合轻量设备。服务暴露标准 embeddings 接口；客户端对 query 添加前缀：
+enabled 状态由 mode 参数推导，设置为 `off` 即完全关闭语义能力。
+
+## 算法实现细节
+
+### 向量召回：BGE 模型与余弦相似度
+
+BGE（BAAI General Embedding）将自然语言文本映射为固定维度稠密向量。本项目默认选用轻量的 `bge-small-zh-v1.5`，对硬件资源友好，适合本地设备部署。服务对外暴露标准 Embedding 接口。客户端处理文本遵循如下规则：
+
+Query 查询文本添加检索指令前缀：
 
 ```text
 为这个句子生成表示以用于检索：{query}
 ```
 
-记忆 `content` 作为 document 不加前缀。入库前对向量做 L2 归一化，检索时用点积（等价于余弦相似度），取 `vector_top_n`（默认 20）。
+记忆库内的 document 原始 content 直接送入模型，不添加前缀。
 
-### BM25：词项统计通道
+入库前所有向量执行 L2 归一化；检索阶段直接使用点积运算（等价余弦相似度），取 `vector_top_n` 条候选，默认取值 20。
 
-BM25 是经典的概率检索打分。实现上对中英文做简易分词（英文/数字整词，中文按字），在 active 记忆上维护 df / tf / 平均文档长度，查询时按 Okapi BM25 打分，取 `bm25_top_n`。
+### BM25 词项统计检索通道
 
-该通道不依赖神经网络，适合命中 `PROJ-8842`、`API_KEY_ROTATE_POLICY_V3` 等实体与编号；稠密向量有时会弱化这类精确匹配。
+BM25 是经典概率检索打分算法。实现中做简易分词适配中英文场景：英文、数字按完整词单元切分，中文按字粒度处理。针对所有 active 状态记忆维护文档词频 tf、逆文档频率 df、文档平均长度；查询阶段执行 Okapi BM25 打分，取出 `bm25_top_n` 候选结果。
 
-### 混合重排
+该通道完全不依赖神经网络，擅长匹配项目编号、策略标识符这类实体文本；稠密向量检索往往会弱化这类字面精确匹配能力。
 
-两路召回合并去重后，按可配置权重计算最终分：
+### 混合重排策略
+
+向量通道与 BM25 通道召回结果合并、去重之后，使用一组可配置权重计算综合得分：
 
 ![混合重排：语义 · BM25 · importance · 近因](../../assets/dreaming-memory-rerank.png)
 
@@ -89,49 +103,49 @@ BM25 是经典的概率检索打分。实现上对中英文做简易分词（英
 score = w_{sem}\hat{s}_{sem} + w_{bm25}\hat{s}_{bm25} + w_{imp}\cdot importance + w_{rec}\cdot recency
 \]
 
-- \(\hat{s}_{sem}\)、\(\hat{s}_{bm25}\) 在本轮候选内各自 min-max 到 \([0,1]\)，统一量纲。
-- 某一通道缺失时，该通道权重置 0，其余权重重新归一。
-- `recency` 按 `updated_at` 做指数衰减，半衰期默认 30 天：
+1. \(\hat{s}_{sem}\)、\(\hat{s}_{bm25}\)：语义分数、BM25 分数，在本轮候选集内部做 min-max 归一化映射至 \([0,1]\) 区间，统一不同通道量纲；
+2. 如果某一条检索通道失效无结果，则该通道权重置 0，剩余有效权重重新归一；
+3. recency 时间近因因子，基于记忆 `updated_at` 更新时间做指数衰减，默认半衰期 30 天：
 
 \[
-recency = \exp\!\left(-\frac{\ln 2 \cdot age\_days}{half\_life\_days}\right)
+recency = \exp\left(-\frac{\ln 2 \cdot age\_days}{half\_life\_days}\right)
 \]
 
-默认权重约为语义 0.45、BM25 0.25、importance 0.20、近因 0.10，对应 Generative Agents 中「相关性 × 重要性 × 近因」的可配置拆分：相关性再分为语义与关键词两路。
+系统默认权重配置：语义 0.45、BM25 0.25、importance 0.20、recency 0.10。这套配置对应 Generative Agents 经典公式「相关性 × 重要性 × 近因」的可拆解版本；其中相关性进一步拆分为语义向量、关键词两路信号。
 
-两路皆空时，回退到 importance 排序，与升级前行为对齐，便于回归测试。
+若两路检索均无候选结果，直接回退 importance 降序排序，对齐升级前行为，方便回归测试。
 
-### 注入内容
+### 记忆注入逻辑
 
-Injector 仍只注入 top-k，不把全库写入 prompt。每条携带 `type`、`importance` 与重排后的 `score`。记忆本身是短 content，而非长文档切块，因此未再做 Contextual Retrieval 式的 chunk 扩写；type 与来源字段用于保留定位信息。
+Injector 依旧仅注入重排后 top-k 条记忆，不会把完整记忆库全部塞进 Prompt。每条注入记忆携带 type、importance 与最终重排 score。本项目记忆单元本身就是精简 content，没有做长文档分块，因此没有采用 Contextual Retrieval 的 Chunk 扩写方案；保留 type 和来源字段用于问题定位追溯。
 
-## 与向量库记忆方案的边界
+## 和向量数据库记忆方案的边界
 
-第一篇已指出：不宜把向量数据库当作记忆系统本身。引入 Embedding 后，边界仍然明确：
+系列第一篇就提出一个观点：不应该直接把向量数据库当作 Agent 记忆本体。引入 Embedding 之后边界依旧清晰：
 
-- **真相源**是结构化、可用 git 管理的 `index.json`，不是向量文件。
-- 向量索引损坏后可删除重建；删除 `index.json` 才会丢失记忆。
-- Embedding 可选；巩固、脱敏、冲突处理与审计均不依赖它。
-- 召回结果进入 prompt 前已经过 type / status / importance 过滤，并非裸 ANN 结果。
+1. 真相源是结构化、可 Git 版本管理的 `index.json`，而非向量文件；
+2. 向量索引损坏可以直接删除重建；只有删除 `index.json` 才会丢失记忆；
+3. Embedding 属于可选组件；记忆巩固、脱敏、冲突处理、审计日志全部不依赖向量能力；
+4. 送入 Prompt 之前，检索结果已经经过 type/status/importance 前置过滤，不是向量 ANN 裸输出结果。
 
-向量在此只承担检索通道，不承担记忆本体。
+向量在这里只承担检索通道，记忆本体仍然保存在结构化 JSON 中。
 
-## 前后对照
+## 升级前后对比
 
-| | 升级前 | 升级后 |
+| 维度 | 升级前 | 升级后 |
 | --- | --- | --- |
-| 排序依据 | importance | 语义 + BM25 + importance + 近因 |
-| 是否需要 query | 否 | hybrid 需要；无 query 则回退 |
-| 额外依赖 | 无 | 可选本地/远程 Embedding |
-| 持久化 | 仅 index.json + memory.md | 另加可重建的 embeddings.npz / bm25.json |
+| 排序依据 | 仅 importance 重要性 | 语义向量 + BM25 关键词 + importance + 时间近因 |
+| 是否依赖查询 Query | 不需要 Query | 混合检索需要 Query；无 Query 自动回退旧逻辑 |
+| 额外依赖 | 无 | 可选本地/远程 Embedding 服务 |
+| 持久化产物 | index.json + memory.md | 在原有基础上增加可重建的 embeddings.npz / bm25.json |
 
-前两篇写清了巩固侧如何写入记忆；本篇补齐召回侧如何按当前问题选取记忆。写得克制、原文可查、错误可软修正，再加上检索可命中，才构成完整的长期记忆闭环。
+前两篇解决「如何可靠写入记忆」，本篇补齐「如何针对当前问题召回记忆」。克制的写入、完整可追溯原始记录、具备软纠错能力，再加上精准的检索召回，共同组成 Agent 完整长期记忆闭环。
 
 ## 参考资料
 
-- [dsh-dreaming-memory：给 Agent 装上离线长期记忆的 Harness 插件(1)](../dreaming-memory/)
-- [dsh-dreaming-memory：给后台记忆整理加上中断、费用熔断与审计日志(2)](../dreaming-memory-safety/)
-- [Agent 记忆架构](../agent-memory-architecture/)
-- [Anthropic《Introducing Contextual Retrieval》](https://www.anthropic.com/news/contextual-retrieval)
-- [BGE · FlagEmbedding](https://github.com/FlagOpen/FlagEmbedding)
-- [Okapi BM25](https://en.wikipedia.org/wiki/Okapi_BM25)
+1. [dsh-dreaming-memory：给 Agent 装上离线长期记忆的 Harness 插件(1)](../dreaming-memory/)
+2. [dsh-dreaming-memory：给后台记忆整理加上中断、费用熔断与审计日志(2)](../dreaming-memory-safety/)
+3. [Agent 记忆架构](../agent-memory-architecture/)
+4. [Anthropic《Introducing Contextual Retrieval》](https://www.anthropic.com/news/contextual-retrieval)
+5. [BGE · FlagEmbedding](https://github.com/FlagOpen/FlagEmbedding)
+6. [Okapi BM25](https://en.wikipedia.org/wiki/Okapi_BM25)
