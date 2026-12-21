@@ -5,6 +5,8 @@ const jobs = [
   ['assets/dreaming-memory-hybrid-recall.svg', 'assets/dreaming-memory-hybrid-recall.png'],
   ['assets/dreaming-memory-index-sync.svg', 'assets/dreaming-memory-index-sync.png'],
   ['assets/dreaming-memory-rerank.svg', 'assets/dreaming-memory-rerank.png'],
+  ['assets/dreaming-memory-injection.svg', 'assets/dreaming-memory-injection.png'],
+  ['assets/dreaming-memory-applies-when.svg', 'assets/dreaming-memory-applies-when.png'],
 ];
 
 for (const [src, dest] of jobs) {

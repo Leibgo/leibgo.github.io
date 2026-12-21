@@ -23,6 +23,10 @@
     </div>
   </header>
   <main id="main" class="topic-main"><section class="topic-stage" aria-label="DSH · Dreaming Memory 三维架构"><iframe src="../../assets/dreaming-memory-3d.html?embed=1&v=175b5668912a" title="DSH · Dreaming Memory，可拖动旋转，向下滚动阅读文章" loading="eager"></iframe><a class="topic-cue" href="#topic-reads">向下滑动，阅读文章 <span aria-hidden="true">↓</span></a></section><div class="topic-copy"><header class="page-heading" id="topic-reads"><a class="back" href="../">← 技术笔记</a><h1>DSH · Dreaming Memory</h1><p>给 DeepSeek Harness 装上离线长期记忆。先看三维架构，再读插件实现和后台安全闸门。</p></header><section aria-label="文章列表"><div class="article-list"><article class="entry">
+    <div class="entry-meta"><span class="category tech">技术笔记</span><a class="category tech" href="../../tech/dsh/">DSH</a><time datetime="2026-12-21">2026.12.21</time></div>
+    <h3 class="entry-title"><a href="../../posts/dreaming-memory-injection/">dsh-dreaming-memory：将长期记忆注入会话——双层注入、场景扩展与按需检索（4） <span aria-hidden="true">↗</span></a></h3>
+    <p>打通记忆落地会话的最后一公里：基于 agent/pre-step 实现画像层常驻与检索层自动注入，引入 scope 与 applies_when 解决隐性约束召回，并配套 memory_search 工具与会话级去重机制。</p>
+  </article><article class="entry">
     <div class="entry-meta"><span class="category tech">技术笔记</span><a class="category tech" href="../../tech/dsh/">DSH</a><time datetime="2026-12-16">2026.12.16</time></div>
     <h3 class="entry-title"><a href="../../posts/dreaming-memory-hybrid-recall/">dsh-dreaming-memory：借助本地 Embedding，将记忆召回从 importance top-k 升级为混合检索（3） <span aria-hidden="true">↗</span></a></h3>
     <p>引入本地 BGE Embedding 与 BM25 检索，融合语义相关性、关键词匹配、记忆重要性、时间近因做多维度重排，最终将记忆注入对话上下文；index.json 始终作为记忆唯一真相源。</p>

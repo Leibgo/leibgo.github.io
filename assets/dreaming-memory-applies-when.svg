@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420">
+  <defs>
+    <marker id="arrow-b" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,3.5 L0,7" fill="none" stroke="#2b6cb0" stroke-width="1.6" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arrow-c" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,3.5 L0,7" fill="none" stroke="#c86d2d" stroke-width="1.6" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="420" fill="#ffffff"/>
+
+  <!-- 标题 -->
+  <text x="36" y="40" font-family="PingFang SC, -apple-system, BlinkMacSystemFont, Helvetica Neue, sans-serif" font-size="17" font-weight="700" fill="#142947">applies_when 写入时文档扩展机制</text>
+  <text x="36" y="60" font-family="PingFang SC, -apple-system, BlinkMacSystemFont, Helvetica Neue, sans-serif" font-size="12" fill="#5c728a">在离线抽取阶段扩展适用场景，弥合 Query 与记忆正文之间的用词差异，对话时不额外调用 LLM</text>
+
+  <!-- 左侧：浅冰蓝（写入时扩展） -->
+  <rect x="36" y="80" width="548" height="304" rx="14" fill="#edf5fc" stroke="#c6ddf2" stroke-width="1.2"/>
+  <rect x="56" y="98" width="108" height="22" rx="11" fill="#2b6cb0"/>
+  <text x="110" y="113" text-anchor="middle" font-family="PingFang SC, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#ffffff">01 离线写入阶段</text>
+  <text x="176" y="113" font-family="PingFang SC, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#142947">一次 LLM 抽取顺带生成适用场景</text>
+
+  <rect x="56" y="138" width="236" height="84" rx="10" fill="#ffffff" stroke="#b9d2ea" stroke-width="1.2"/>
+  <text x="174" y="164" text-anchor="middle" font-family="PingFang SC, -apple-system, sans-serif" font-size="13" font-weight="700" fill="#142947">Extractor 抽取产物</text>
+  <text x="70" y="186" font-family="PingFang SC, -apple-system, sans-serif" font-size="11" fill="#5c728a">content：蓝灰色系，节点圆角，思源黑体</text>
+  <text x="70" y="205" font-family="PingFang SC, -apple-system, sans-serif" font-size="11" fill="#2b6cb0">applies_when：画图、流程图、架构图时</text>
+
+  <rect x="328" y="138" width="236" height="84" rx="10" fill="#ffffff" stroke="#b9d2ea" stroke-width="1.2"/>
+  <text x="446" y="164" text-anchor="middle" font-family="PingFang SC, -apple-system, sans-serif" font-size="13" font-weight="700" fill="#142947">retrieval_text() 拼接</text>
+  <text x="342" y="186" font-family="PingFang SC, -apple-system, sans-serif" font-size="11" fill="#5c728a">{content}\n适用场景：{applies_when}</text>
+  <text x="342" y="205" font-family="PingFang SC, -apple-system, sans-serif" font-size="11" fill="#5c728a">变更时触发 content_hash 更新</text>
+
+  <rect x="56" y="260" width="508" height="96" rx="10" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.4"/>
+  <text x="310" y="288" text-anchor="middle" font-family="PingFang SC, -apple-system, sans-serif" font-size="13.5" font-weight="700" fill="#142947">派生检索索引（BM25 + BGE 向量）</text>
+  <text x="310" y="311" text-anchor="middle" font-family="PingFang SC, -apple-system, sans-serif" font-size="11.5" fill="#5c728a">bm25.json（关键词词项统计）与 embeddings.npz（语义稠密向量）</text>
+  <text x="310" y="331" text-anchor="middle" font-family="PingFang SC, -apple-system, sans-serif" font-size="11.5" fill="#5c728a">均基于拼接后的 retrieval_text 构建，同时覆盖正文与同义场景词</text>
+
+  <!-- 左侧连线 -->
+  <line x1="292" y1="180" x2="326" y2="180" stroke="#2b6cb0" stroke-width="1.6" marker-end="url(#arrow-b)"/>
+  <line x1="446" y1="222" x2="446" y2="258" stroke="#2b6cb0" stroke-width="1.6" marker-end="url(#arrow-b)"/>
+
+  <!-- 右侧：浅薄荷绿（在线召回阶段） -->
+  <rect x="616" y="80" width="548" height="304" rx="14" fill="#ebf7f2" stroke="#bfe4d5" stroke-width="1.2"/>
+  <rect x="636" y="98" width="108" height="22" rx="11" fill="#1f7a5c"/>
+  <text x="690" y="113" text-anchor="middle" font-family="PingFang SC, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#ffffff">02 在线召回阶段</text>
+  <text x="756" y="113" font-family="PingFang SC, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#142947">低延迟直接命中，只注入精简正文</text>
+
+  <rect x="636" y="138" width="236" height="84" rx="10" fill="#ffffff" stroke="#b5dccd" stroke-width="1.2"/>
+  <text x="754" y="164" text-anchor="middle" font-family="PingFang SC, -apple-system, sans-serif" font-size="13" font-weight="700" fill="#142947">用户隐性 Query</text>
+  <text x="754" y="187" text-anchor="middle" font-family="PingFang SC, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#142947">「根据流程图画图」</text>
+  <text x="754" y="207" text-anchor="middle" font-family="PingFang SC, -apple-system, sans-serif" font-size="11" fill="#5c728a">字面未提「风格 / 配色 / 字体」</text>
+
+  <rect x="908" y="138" width="236" height="84" rx="10" fill="#ffffff" stroke="#b5dccd" stroke-width="1.2"/>
+  <text x="1026" y="164" text-anchor="middle" font-family="PingFang SC, -apple-system, sans-serif" font-size="13" font-weight="700" fill="#142947">_strict_gate 门槛校验</text>
+  <text x="1026" y="186" text-anchor="middle" font-family="PingFang SC, -apple-system, sans-serif" font-size="11" fill="#5c728a">命中 applies_when 中的「流程图 / 画图」</text>
+  <text x="1026" y="205" text-anchor="middle" font-family="PingFang SC, -apple-system, sans-serif" font-size="11" fill="#186048">覆盖率 4/6 ≈ 0.67 ≥ 0.5 → 放行</text>
+
+  <rect x="636" y="260" width="508" height="96" rx="10" fill="#ffffff" stroke="#1f7a5c" stroke-width="1.4"/>
+  <text x="890" y="288" text-anchor="middle" font-family="PingFang SC, -apple-system, sans-serif" font-size="13.5" font-weight="700" fill="#142947">注入会话的最终文本（仅保留 content）</text>
+  <text x="890" y="311" text-anchor="middle" font-family="PingFang SC, -apple-system, sans-serif" font-size="11.5" fill="#142947">- [user_preference] 配色用蓝灰色系，节点圆角，字体用思源黑体</text>
+  <text x="890" y="331" text-anchor="middle" font-family="PingFang SC, -apple-system, sans-serif" font-size="11.5" fill="#5c728a">applies_when 只用于检索索引，不随记忆正文发送给模型，节省上下文 Token</text>
+
+  <!-- 右侧连线 -->
+  <line x1="872" y1="180" x2="906" y2="180" stroke="#2b6cb0" stroke-width="1.6" marker-end="url(#arrow-b)"/>
+  <line x1="1026" y1="222" x2="1026" y2="258" stroke="#2b6cb0" stroke-width="1.6" marker-end="url(#arrow-b)"/>
+
+  <!-- 跨区正向连线：索引 → 门槛校验 -->
+  <path d="M564,308 L596,308 L596,198 L634,198" fill="none" stroke="#2b6cb0" stroke-width="1.8" marker-end="url(#arrow-b)"/>
+
+  <!-- 底部铜橙色虚线标注：无在线改写 -->
+  <path d="M754,222 L754,242 L596,242" fill="none" stroke="#c86d2d" stroke-width="1.5" stroke-dasharray="5,4"/>
+  <rect x="646" y="231" width="166" height="20" rx="10" fill="#fef3e8" stroke="#edc9a8" stroke-width="1"/>
+  <text x="729" y="245" text-anchor="middle" font-family="PingFang SC, -apple-system, sans-serif" font-size="10.5" font-weight="600" fill="#b3591b">零在线 LLM 改写开销</text>
+</svg>
