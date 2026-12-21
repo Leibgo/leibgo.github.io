@@ -24,47 +24,65 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/ai-storage/">← AI 存储</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><span aria-hidden="true">·</span><time datetime="2026-12-21">2026 年 12 月 21 日</time><span aria-hidden="true">·</span><span>约 6 分钟</span></p><h1>云原生 AI 存储可观测性：从 JuiceFS 到 TiKV、SeaweedFS 与物理机的指标体系</h1><p class="post-deck">沿「应用读文件到底层持久存储」的 IO 链路，梳理 JuiceFS、TiKV、SeaweedFS 与物理机四层核心监控指标、PromQL 口径及排障实践</p></header><figure class="post-cover"><a class="zoom" href="../../assets/juicefs-storage-observability.png" aria-label="查看大图"><img src="../../assets/juicefs-storage-observability.png" alt="云原生 AI 存储可观测性：从 JuiceFS 到 TiKV、SeaweedFS 与物理机的指标体系"></a></figure><div class="prose"><p>前两篇文章分别梳理了 <a href="../../posts/ai-storage-fuse-csi-alluxio/">AI 存储的整体链路与分层架构</a> 和 <a href="../../posts/kubernetes-storage-volume-csi/">Kubernetes 中的 Volume / CSI / kubelet 挂载实现</a>。但系统跑起来之后，真正决定运维和研发体验的，是第三个问题：<strong>怎么看清每一层的状态，出了问题去哪找证据？</strong></p>
-<p>这篇文章顺着同一条「从应用读文件，到底层持久存储」的 IO 链路，整理一套落地可用的存储指标体系，也顺带记录一个我们刚踩过的真实排障案例。</p>
-<hr>
-<h2 id="一-先从一个真实的-没数据-排查说起">一、先从一个真实的“没数据”排查说起<a class="heading-anchor" href="#一-先从一个真实的-没数据-排查说起" aria-label="本节链接">#</a></h2>
-<p>在搭建存储管理后台的 JuiceFS 监控页时，页面上半部分的「总容量 / 容量使用率 / 总文件数 / 文件使用率」都有数，但下半部分的「按 bucket 目录配额明细」一直显示为空。</p>
-<p>最初代码里查的是 <code>juicefs_dir_quota_used_space_bytes</code> 等四项指标。沿着链路一层层往回查：</p>
-<ol>
-<li><strong>查 VictoriaMetrics（时序库）</strong>：列出所有 <code>juicefs_*</code> 指标名，往回查 90 天，关于 <code>quota</code> 的时间序列是 0 条。</li>
-<li><strong>查 Grafana 看板</strong>：看板背后就是同一个 VM 数据源，30 多个面板全是卷容量、FUSE IO、对象存储和缓存指标，同样没有配额。</li>
-<li><strong>查源头客户端 <code>/metrics</code></strong>：直接请求某台挂载节点的 JuiceFS mount Pod 指标端口（<code>9567/metrics</code>），确认客户端本身就没有暴露 <code>juicefs_dir_quota_*</code>。</li>
-<li><strong>查元数据真身</strong>：通过 <code>kubectl exec</code> 进 mount Pod 执行 <code>juicefs quota ls &quot;$metaurl&quot;</code>，只打印了连接 TiKV 的日志，下面没有表格——<strong>这个卷压根没设置过目录配额</strong>。</li>
-</ol>
-<p>这个排查过程说明了两件事：</p>
-<ul>
-<li><strong>不是所有存储信息都在 Prometheus/VM 里</strong>。监控指标只覆盖客户端主动暴露的运行时数据；像目录配额这种写在元数据里的配置，得直接问元数据引擎（或通过 CLI 查）。</li>
-<li><strong>看指标前必须先分清组件边界</strong>。JuiceFS 本身不存数据，它把对象存储当数据盘、把 TiKV 当元数据盘，客户端只是无状态的挂载进程（mount Pod / S3 Gateway）。容量、延迟、错误，每一层都有自己的视角，不能混为一谈。</li>
-</ul>
-<hr>
-<h2 id="二-沿-io-链路拆解四层核心指标">二、沿 IO 链路拆解四层核心指标<a class="heading-anchor" href="#二-沿-io-链路拆解四层核心指标" aria-label="本节链接">#</a></h2>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/ai-storage/">← AI 存储</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><span aria-hidden="true">·</span><time datetime="2026-12-21">2026 年 12 月 21 日</time><span aria-hidden="true">·</span><span>约 5 分钟</span></p><h1>云原生 AI 存储可观测性：从 JuiceFS 到 TiKV、SeaweedFS 与物理机的指标体系</h1><p class="post-deck">沿「应用读文件到底层持久存储」的 IO 链路，梳理 JuiceFS、TiKV、SeaweedFS 与物理机四层核心监控指标、PromQL 口径及排障实践</p></header><figure class="post-cover"><a class="zoom" href="../../assets/juicefs-storage-observability.png" aria-label="查看大图"><img src="../../assets/juicefs-storage-observability.png" alt="云原生 AI 存储可观测性：从 JuiceFS 到 TiKV、SeaweedFS 与物理机的指标体系"></a></figure><div class="prose"><h2 id="前言">前言<a class="heading-anchor" href="#前言" aria-label="本节链接">#</a></h2>
+<p>前两篇文章分别梳理了 <a href="../../posts/ai-storage-fuse-csi-alluxio/">AI 存储的整体链路与分层架构</a> 和 <a href="../../posts/kubernetes-storage-volume-csi/">Kubernetes 中的 Volume / CSI / kubelet 挂载实现</a>。系统跑起来之后，还需要解决第三个问题：如何看清每一层的运行状态，并在容量、性能或错误出现异常时快速定位瓶颈。</p>
+<p>本文顺着「从业务 Pod 读写文件，到底层持久存储」的 IO 链路，把 JuiceFS、TiKV、SeaweedFS 与物理机四层的核心监控指标、PromQL 口径、工程采集边界及日常排障方法梳理清楚。</p>
+<h2 id="一-分层视角-为什么不能只看一层指标">一、分层视角：为什么不能只看一层指标<a class="heading-anchor" href="#一-分层视角-为什么不能只看一层指标" aria-label="本节链接">#</a></h2>
+<p>在这套架构中，JuiceFS 本身不持有存储介质：它把对象存储（SeaweedFS）当数据盘、把 TiKV 当元数据盘，客户端（mount Pod / S3 Gateway）只是无状态的挂载与协议翻译进程。因此，容量、延迟、错误在每一层都有不同含义。</p>
 <figure><a class="zoom" href="../../assets/juicefs-storage-observability.png" aria-label="查看大图"><img src="../../assets/juicefs-storage-observability.png" alt="JuiceFS 存储链路与分层监控"></a><figcaption>图 1 · JuiceFS 存储链路与分层监控</figcaption></figure>
-<p><em>(如果链路上还挂了 Alluxio 作为只读缓存加速层，则额外关注其缓存容量使用率、24h 命中率与预热/释放任务状态，与 JuiceFS 的本地 blockcache 区分开。)</em></p>
-<hr>
-<h3 id="①-juicefs-客户端层-mount-pod-s3-gateway">① JuiceFS 客户端层（mount Pod / S3 Gateway）<a class="heading-anchor" href="#①-juicefs-客户端层-mount-pod-s3-gateway" aria-label="本节链接">#</a></h3>
-<p>JuiceFS 客户端默认暴露 Prometheus 指标（常见端口 <code>9567</code>）。在多机房/多卷场景下，<strong>同名卷在不同机房可能是完全独立的实例</strong>（比如推理卷在机房 A 是 5 TiB、在机房 B 是 10 TiB），查询时务必按 <code>(vol_name, idc_name)</code> 双标签隔离，不能只按 <code>vol_name</code> 聚合。</p>
-<h4>1. 容量、文件数与周增速</h4>
-<pre><code class="language-promql"># 卷已用空间 / 总空间（每个客户端都会上报同一份卷级值，所以用 avg 而不是 sum）
+<table>
+<thead>
+<tr>
+<th>层级</th>
+<th>组件</th>
+<th>核心关注点</th>
+<th>典型问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>客户端层</td>
+<td>JuiceFS mount Pod / S3 Gateway</td>
+<td>卷容量、FUSE 吞吐与延迟、块缓存命中率、会话与备份</td>
+<td>缓存穿透、单节点 FUSE IO 错误、元数据未自动备份</td>
+</tr>
+<tr>
+<td>元数据层</td>
+<td>TiKV</td>
+<td>Store 容量、KV 读写 QPS 与 P99 耗时、磁盘 IO</td>
+<td>目录树操作慢、元数据事务重试升高</td>
+</tr>
+<tr>
+<td>对象存储层</td>
+<td>SeaweedFS S3</td>
+<td>桶用量与配额、热冷分层占比、Volume 槽位</td>
+<td>对象读写延迟高、Volume 槽位耗尽</td>
+</tr>
+<tr>
+<td>物理机层</td>
+<td>Node Exporter</td>
+<td>节点 CPU、内存、数据盘挂载点物理容量</td>
+<td>上层逻辑配额未满但底层物理盘已满</td>
+</tr>
+</tbody></table>
+<p>如果链路上还挂载了 Alluxio 作为只读缓存加速层，则额外关注其缓存容量使用率、24h 命中率以及预热/释放任务状态，与 JuiceFS 的本地块缓存区分看待。</p>
+<h2 id="二-juicefs-客户端层指标">二、JuiceFS 客户端层指标<a class="heading-anchor" href="#二-juicefs-客户端层指标" aria-label="本节链接">#</a></h2>
+<p>JuiceFS 客户端默认暴露 Prometheus 指标（常见端口 <code>9567</code>）。在多机房、多卷场景下，同名卷在不同机房可能是完全独立的实例（容量、文件数、客户端版本均不同），查询时必须按 <code>(vol_name, idc_name)</code> 双标签隔离，避免跨机房混算。</p>
+<h3 id="1-容量-文件数与周增速">1. 容量、文件数与周增速<a class="heading-anchor" href="#1-容量-文件数与周增速" aria-label="本节链接">#</a></h3>
+<p>卷容量与文件数是所有客户端共享的全局值，每个 mount Pod 都会上报同一份数值，聚合时必须使用 <code>avg()</code> 而不是 <code>sum()</code>。</p>
+<pre><code class="language-promql"># 卷已用空间 / 总空间
 avg by (vol_name, idc_name) (juicefs_used_space{vol_name=&quot;ai-training&quot;, idc_name=&quot;zone-a&quot;})
 avg by (vol_name, idc_name) (juicefs_total_space{vol_name=&quot;ai-training&quot;, idc_name=&quot;zone-a&quot;})
 
-# 文件数（inode）
+# 已用文件数 / 文件数上限（inode）
 avg by (vol_name, idc_name) (juicefs_used_inodes{vol_name=&quot;ai-training&quot;, idc_name=&quot;zone-a&quot;})
 avg by (vol_name, idc_name) (juicefs_total_inodes{vol_name=&quot;ai-training&quot;, idc_name=&quot;zone-a&quot;})
 
-# 7 天前基线（与当前值相减即可得近 7 天增速，用于推算剩余可用天数）
+# 7 天前基线（与当前值相减可得近 7 天增速，用于推算剩余可用周期）
 avg by (vol_name, idc_name) (juicefs_used_space{vol_name=&quot;ai-training&quot;, idc_name=&quot;zone-a&quot;} offset 7d)
 </code></pre>
-<blockquote>
-<p><strong>常见误区</strong>：卷容量是所有客户端共享的全局值，必须用 <code>avg()</code>；而下面的吞吐、缓存、内存、错误是每个客户端独立产生的，必须用 <code>sum()</code>。</p>
-</blockquote>
-<h4>2. FUSE 读写吞吐、QPS 与平均延迟（5m 窗口）</h4>
-<pre><code class="language-promql"># 读 / 写吞吐（字节/秒）
+<h3 id="2-fuse-读写吞吐-qps-与延迟">2. FUSE 读写吞吐、QPS 与延迟<a class="heading-anchor" href="#2-fuse-读写吞吐-qps-与延迟" aria-label="本节链接">#</a></h3>
+<p>吞吐、操作速率、缓存和错误由各个客户端独立产生，聚合时使用 <code>sum()</code>，速率类指标通常取 <code>5m</code> 窗口。</p>
+<pre><code class="language-promql"># FUSE 读 / 写吞吐（字节/秒）
 sum by (vol_name, idc_name) (rate(juicefs_fuse_read_size_bytes_sum{...}[5m]))
 sum by (vol_name, idc_name) (rate(juicefs_fuse_written_size_bytes_sum{...}[5m]))
 
@@ -75,7 +93,8 @@ sum by (vol_name, idc_name) (rate(juicefs_fuse_ops_durations_histogram_seconds_c
 sum by (vol_name, idc_name) (rate(juicefs_fuse_ops_durations_histogram_seconds_sum{...}[5m])) * 1000
   / sum by (vol_name, idc_name) (rate(juicefs_fuse_ops_durations_histogram_seconds_count{...}[5m]))
 </code></pre>
-<h4>3. 元数据事务与对象存储请求（从客户端视角看下游）</h4>
+<h3 id="3-元数据事务与对象存储请求">3. 元数据事务与对象存储请求<a class="heading-anchor" href="#3-元数据事务与对象存储请求" aria-label="本节链接">#</a></h3>
+<p>客户端同时暴露调用下游元数据与对象存储的视角指标，用于快速判断慢请求出在 FUSE 本身、TiKV 还是 SeaweedFS。</p>
 <pre><code class="language-promql"># 元数据事务平均延迟（毫秒）与重试率
 sum by (vol_name, idc_name) (rate(juicefs_transaction_durations_histogram_seconds_sum{...}[5m])) * 1000
   / sum by (vol_name, idc_name) (rate(juicefs_transaction_durations_histogram_seconds_count{...}[5m]))
@@ -90,46 +109,55 @@ sum by (vol_name, idc_name) (rate(juicefs_object_request_errors{...}[5m]))
 sum by (vol_name, idc_name) (rate(juicefs_object_request_durations_histogram_seconds_sum{...}[5m])) * 1000
   / sum by (vol_name, idc_name) (rate(juicefs_object_request_durations_histogram_seconds_count{...}[5m]))
 </code></pre>
-<h4>4. 本地块缓存与客户端健康</h4>
-<pre><code class="language-promql"># 块缓存字节命中率（1h 窗口，避免短时无流量抖动）
+<h3 id="4-本地块缓存与客户端健康">4. 本地块缓存与客户端健康<a class="heading-anchor" href="#4-本地块缓存与客户端健康" aria-label="本节链接">#</a></h3>
+<pre><code class="language-promql"># 块缓存字节命中率（1h 窗口，避免短时无流量导致抖动）
 sum by (vol_name, idc_name) (rate(juicefs_blockcache_hit_bytes{...}[1h]))
   / (sum by (vol_name, idc_name) (rate(juicefs_blockcache_hit_bytes{...}[1h]))
    + sum by (vol_name, idc_name) (rate(juicefs_blockcache_miss_bytes{...}[1h])))
 
-# 块缓存总量、客户端会话数、内存合计与单节点峰值、CPU 核数
+# 块缓存总量、客户端会话数、内存合计与峰值、CPU 核数
 sum by (vol_name, idc_name) (juicefs_blockcache_bytes{...})
 count by (vol_name, idc_name) (juicefs_uptime{...})
 sum by (vol_name, idc_name) (juicefs_memory{...})
 max by (vol_name, idc_name) (juicefs_memory{...})
 sum by (vol_name, idc_name) (rate(juicefs_cpu_usage{...}[5m]))
 
-# 近 1 天 FUSE IO 错误数（排障重点）
+# 近 1 天 FUSE IO 错误数
 sum by (vol_name, idc_name) (increase(juicefs_fuse_ops_io_errors{...}[1d]))
 
 # 最近一次元数据自动备份时间戳（Unix 秒；0 表示从未成功）
 max by (vol_name, idc_name) (juicefs_last_successful_backup{...})
 </code></pre>
-<p><strong>几个有意思的实战信号</strong>：</p>
+<h3 id="5-目录配额的采集边界">5. 目录配额的采集边界<a class="heading-anchor" href="#5-目录配额的采集边界" aria-label="本节链接">#</a></h3>
+<p>并非所有存储信息都存在于时序监控中。JuiceFS 的目录配额（<code>quota</code>）保存在元数据引擎里，客户端默认不暴露 <code>juicefs_dir_quota_*</code> 指标。</p>
+<table>
+<thead>
+<tr>
+<th>概念</th>
+<th>含义</th>
+<th>数据来源</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>卷总量</td>
+<td>整个文件系统的逻辑/物理总上限</td>
+<td><code>juicefs_total_space</code> / <code>juicefs_used_space</code></td>
+</tr>
+<tr>
+<td>目录配额（quota）</td>
+<td>单个子目录（S3 模式下即 bucket）的独立限额，超限返回 <code>EDQUOT</code></td>
+<td>元数据引擎，通过 <code>juicefs quota ls &lt;metaurl&gt;</code> 读取</td>
+</tr>
+</tbody></table>
+<p>因此在管理后台中，需要把监控查询与 K8s <code>pods/exec</code> 结合：时序指标查 VictoriaMetrics，目录配额在任一 Ready 的 mount Pod 内执行 <code>juicefs quota ls</code> 获取（<code>metaurl</code> 含连接凭证，不落日志，也不通过 <code>sh -c</code> 拼接执行）。</p>
+<h2 id="三-元数据层-tikv-与对象存储层-seaweedfs">三、元数据层（TiKV）与对象存储层（SeaweedFS）<a class="heading-anchor" href="#三-元数据层-tikv-与对象存储层-seaweedfs" aria-label="本节链接">#</a></h2>
+<h3 id="1-tikv-元数据层">1. TiKV 元数据层<a class="heading-anchor" href="#1-tikv-元数据层" aria-label="本节链接">#</a></h3>
+<p>当 JuiceFS 侧 <code>juicefs_transaction_durations_histogram_seconds</code> 升高时，需要对照 TiKV 服务端指标，区分是客户端网络/重试问题还是 TiKV 自身瓶颈。</p>
 <ul>
-<li><strong>缓存命中率分化</strong>：在我们的环境里，推理卷缓存命中率高达 98%+（模型权重被反复读取），而训练卷只有 ~16%（大数据集顺序扫描为主，读请求直接穿透到对象存储）。命中率低不一定代表故障，但如果要反复读同一批训练数据，这就是考虑加大本地缓存或前置预热的信号。</li>
-<li><strong>元数据备份为 0</strong>：JuiceFS 在文件数超过百万量级时，可能默认跳过客户端自动备份。如果 <code>juicefs_last_successful_backup</code> 为 0，务必核实底层 TiKV 自身是否有独立备份，或者是否配置了定时 <code>juicefs dump</code>。</li>
-<li><strong>IO 错误定位到节点</strong>：一旦 <code>juicefs_fuse_ops_io_errors</code> 飙高，立刻按 <code>instance</code> 分组 <code>topk(5, sum by (instance) (rate(juicefs_fuse_ops_io_errors{...}[1h])))</code>，通常能直接定位到某几台异常节点的 mount Pod。</li>
-</ul>
-<h4>5. 目录配额（非监控指标，直接查元数据）</h4>
-<p>目录配额（<code>quota</code>）记录在元数据引擎里，是给一级目录（在 S3 Gateway 模式下即 bucket）设定的逻辑上限。</p>
-<ul>
-<li>区别于卷总量：卷总量是整个文件系统的物理/逻辑总天花板；目录配额是子目录的独立限额，超限后写入直接返回 <code>EDQUOT</code>。</li>
-<li>获取方式：通过 K8s <code>pods/exec</code> 在任一 Ready 的 mount Pod 内执行 <code>juicefs quota ls &lt;metaurl&gt;</code> 解析输出表（注意 <code>metaurl</code> 可能含密码，<strong>绝不落日志</strong>，且不拼 <code>sh -c</code>）。</li>
-</ul>
-<hr>
-<h3 id="②-元数据层-tikv">② 元数据层（TiKV）<a class="heading-anchor" href="#②-元数据层-tikv" aria-label="本节链接">#</a></h3>
-<p>当 JuiceFS 侧看到 <code>juicefs_transaction_durations_histogram_seconds</code> 升高时，下一步就看 TiKV 自身的监控，区分是「客户端到 TiKV 的网络/重试问题」还是「TiKV 服务端本身慢了」。</p>
-<p>核心指标：</p>
-<ul>
-<li><strong>Store 容量</strong>：<code>tikv_store_size_bytes</code>（按 <code>type=&quot;used&quot; / &quot;available&quot; / &quot;capacity&quot;</code> 拆分，算使用率）。</li>
+<li><strong>Store 容量</strong>：<code>tikv_store_size_bytes</code>（按 <code>type=&quot;used&quot; / &quot;available&quot; / &quot;capacity&quot;</code> 计算使用率）。</li>
 <li><strong>KV 业务读写 QPS 与耗时</strong>（关注 <code>kv_get</code>、<code>kv_scan</code>、<code>kv_prewrite</code>、<code>kv_commit</code>）：</li>
 </ul>
-<pre><code class="language-promql"># QPS
+<pre><code class="language-promql"># 业务读写 QPS
 sum by (type) (rate(tikv_grpc_msg_duration_seconds_count{service=&quot;...&quot;, type=~&quot;kv_get|kv_scan|kv_prewrite|kv_commit&quot;}[1m]))
 
 # P99 耗时（秒）
@@ -140,58 +168,80 @@ sum by (type) (rate(tikv_grpc_msg_duration_seconds_sum{...}[1m]))
   / sum by (type) (rate(tikv_grpc_msg_duration_seconds_count{...}[1m]))
 </code></pre>
 <ul>
-<li><strong>实例资源与磁盘 IO</strong>：实例 CPU、RSS 内存，以及 <code>max by (ip) (rate(node_disk_io_time_seconds_total{...}[1m]))</code> 看 TiKV 所在盘的 IO 利用率。</li>
+<li><strong>节点磁盘 IO</strong>：<code>max by (ip) (rate(node_disk_io_time_seconds_total{...}[1m]))</code>，用于判断 TiKV 所在盘是否打满。</li>
 </ul>
-<hr>
-<h3 id="③-对象存储层-seaweedfs-s3">③ 对象存储层（SeaweedFS S3）<a class="heading-anchor" href="#③-对象存储层-seaweedfs-s3" aria-label="本节链接">#</a></h3>
-<p>JuiceFS 客户端看到的 <code>juicefs_object_request_*</code> 是调用方视角，而 SeaweedFS 侧提供存储桶与分层视角：</p>
+<h3 id="2-seaweedfs-对象存储层">2. SeaweedFS 对象存储层<a class="heading-anchor" href="#2-seaweedfs-对象存储层" aria-label="本节链接">#</a></h3>
+<p>SeaweedFS 侧提供桶级与分层视角，与 JuiceFS 的 <code>juicefs_object_request_*</code> 互相印证：</p>
 <ul>
-<li><strong>桶级容量与配额</strong>：<code>seaweedfs_s3_bucket_size_bytes</code>、<code>seaweedfs_s3_bucket_quota_bytes</code>。</li>
-<li><strong>热冷分层与成本</strong>：区分热桶（SSD）与冷桶（HDD）的用量占比、冷存储比例，以及 Volume Server 的槽位占用（<code>used / max_volumes</code>）。</li>
-<li>当 JuiceFS 侧 <code>obj_latency_ms</code> 升高或 <code>obj_errors_ps &gt; 0</code> 时，结合 SeaweedFS 侧的磁盘 IO 与 Volume 槽位，可以快速判断是对象存储瓶颈还是网络抖动。</li>
+<li><strong>桶容量与配额</strong>：<code>seaweedfs_s3_bucket_size_bytes</code>、<code>seaweedfs_s3_bucket_quota_bytes</code>；</li>
+<li><strong>热冷分层</strong>：按热桶（SSD）与冷桶（HDD）分别统计用量与冷存储占比；</li>
+<li><strong>Volume 槽位</strong>：监控各节点 Volume Server 的槽位占用（<code>used / max_volumes</code>），提前发现槽位紧张。</li>
 </ul>
-<hr>
-<h3 id="④-物理机层-node-exporter">④ 物理机层（Node Exporter）<a class="heading-anchor" href="#④-物理机层-node-exporter" aria-label="本节链接">#</a></h3>
-<p>最底层的“物理天花板”，避免上层逻辑配额还没满、底层磁盘已经打爆：</p>
-<pre><code class="language-promql"># CPU 使用率
+<h2 id="四-物理机层-node-exporter">四、物理机层（Node Exporter）<a class="heading-anchor" href="#四-物理机层-node-exporter" aria-label="本节链接">#</a></h2>
+<p>物理机指标作为最底层的安全兜底，防止上层逻辑配额尚未触发告警、底层磁盘或内存已经耗尽。</p>
+<pre><code class="language-promql"># 节点 CPU 使用率
 avg by (instance) (1 - rate(node_cpu_seconds_total{mode=&quot;idle&quot;, ip=&quot;...&quot;}[5m]))
 
-# 内存使用率
+# 节点内存使用率
 avg by (instance) (1 - node_memory_MemAvailable_bytes{ip=&quot;...&quot;} / node_memory_MemTotal_bytes{ip=&quot;...&quot;})
 
-# 数据盘使用率（按数据盘挂载点过滤）
+# 数据盘已用空间（按数据盘挂载点过滤）
 node_filesystem_size_bytes{ip=&quot;...&quot;} - node_filesystem_avail_bytes{ip=&quot;...&quot;}
 </code></pre>
-<hr>
-<h2 id="三-工程落地-怎么把指标接进自研管理看板而不打挂监控">三、工程落地：怎么把指标接进自研管理看板而不打挂监控<a class="heading-anchor" href="#三-工程落地-怎么把指标接进自研管理看板而不打挂监控" aria-label="本节链接">#</a></h2>
-<p>在 Admin 后台展示这些数据时，如果每个用户打开页面都实时发十几条 PromQL 去查 VictoriaMetrics，并发一上来很容易把 <code>vmselect</code> 队列打满。实践中有四个简单有效的约束：</p>
+<h2 id="五-工程落地与排障速查">五、工程落地与排障速查<a class="heading-anchor" href="#五-工程落地与排障速查" aria-label="本节链接">#</a></h2>
+<h3 id="1-管理看板接入监控的四条约束">1. 管理看板接入监控的四条约束<a class="heading-anchor" href="#1-管理看板接入监控的四条约束" aria-label="本节链接">#</a></h3>
 <ol>
-<li><strong>页面只读缓存，后台定时拉取</strong>：容量与目录配额按 1 小时刷新，运行态指标（吞吐/延迟/缓存/错误）按 5 分钟刷新；新样本缺失时保留上一份有效值，避免监控瞬时抖动把页面打空。</li>
-<li><strong>合并 PromQL 减少并发名额</strong>：用 <code>label_replace(..., &quot;m&quot;, &quot;&lt;kind&gt;&quot;, &quot;vol_name&quot;, &quot;.+&quot;)</code> 配合 <code>or</code>，把 10 个指标合并成 1 次查询，只占 <code>vmselect</code> 一个并发槽，同时设置短超时（如 <code>3s</code>）快速失败。</li>
-<li><strong>监控 + K8s Exec 互补</strong>：时序指标走 VM，元数据配置（如 <code>juicefs quota ls</code>）通过 K8s <code>pods/exec</code> 直接在 mount Pod 内执行，二者在后端汇总成统一视图。</li>
-<li><strong>严格区分 <code>null</code> 与 <code>0</code></strong>：无样本返回 <code>null</code>（前端显示 <code>—</code>），配额不限用 <code>0</code>（前端显示「不限」），绝不把查不到降级为 <code>0</code>。</li>
+<li><strong>后台刷新、页面只读缓存</strong>：容量与目录配额按 1 小时刷新，运行态指标（吞吐、延迟、缓存、错误）按 5 分钟刷新；页面请求不直打 VictoriaMetrics，避免并发打满 <code>vmselect</code>。</li>
+<li><strong>合并 PromQL 降低并发占用</strong>：使用 <code>label_replace(..., &quot;m&quot;, &quot;&lt;kind&gt;&quot;, &quot;vol_name&quot;, &quot;.+&quot;)</code> 与 <code>or</code> 将同类指标合并为单次查询，并配置短超时（如 <code>3s</code>）快速失败。</li>
+<li><strong>保留上一次有效快照</strong>：单次监控抖动或超时时保留上一份缓存，避免页面数据闪空。</li>
+<li><strong>严格区分 <code>null</code> 与 <code>0</code></strong>：无样本返回 <code>null</code>（前端展示 <code>—</code>），配额不限用 <code>0</code>（前端展示「不限」），不将查询失败降级为 <code>0</code>。</li>
 </ol>
-<hr>
-<h2 id="四-运维排障速查命令">四、运维排障速查命令<a class="heading-anchor" href="#四-运维排障速查命令" aria-label="本节链接">#</a></h2>
-<p>日常排查 JuiceFS 时，用 <code>kubectl</code> 配合 mount Pod 基本能覆盖 90% 的现场确认：</p>
-<pre><code class="language-bash"># 1. 找到对应卷的挂载 Pod（按节点启动，同一卷在多个节点上会有多个 mount Pod）
+<h3 id="2-常见异常信号与定位路径">2. 常见异常信号与定位路径<a class="heading-anchor" href="#2-常见异常信号与定位路径" aria-label="本节链接">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>现象 / 指标信号</th>
+<th>可能原因</th>
+<th>排查动作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>juicefs_last_successful_backup == 0</code></td>
+<td>文件数超百万跳过自动备份，或未开启备份</td>
+<td>核实 TiKV 独立备份策略或定时 <code>juicefs dump</code></td>
+</tr>
+<tr>
+<td><code>juicefs_fuse_ops_io_errors</code> 持续升高</td>
+<td>少数节点挂载异常、本地盘故障或网络抖动</td>
+<td>按 <code>instance</code> 做 <code>topk(5)</code> 定位具体节点，查看对应 mount Pod 日志</td>
+</tr>
+<tr>
+<td><code>blockcache</code> 命中率偏低（如 &lt; 20%）</td>
+<td>顺序扫描大数据集为主，或本地缓存盘偏小</td>
+<td>结合业务读写模式决定是否扩容缓存盘或前置预热</td>
+</tr>
+<tr>
+<td><code>juicefs_quota</code> 明细为空</td>
+<td>卷未设置目录配额，或采集 Pod 权限/标签不匹配</td>
+<td>进入 mount Pod 手动执行 <code>juicefs quota ls &quot;$metaurl&quot;</code> 验证</td>
+</tr>
+</tbody></table>
+<h3 id="3-日常-kubectl-排障命令">3. 日常 <code>kubectl</code> 排障命令<a class="heading-anchor" href="#3-日常-kubectl-排障命令" aria-label="本节链接">#</a></h3>
+<pre><code class="language-bash"># 1. 找到对应卷的 mount Pod（同一卷在多个节点上会各自运行一个 mount Pod）
 POD=$(kubectl get pods -n juicefs-csi -o name | grep &lt;pv-name&gt; | head -n 1 | cut -d/ -f2)
 
-# 2. 查看卷配置、容量上限、底层对象存储端点与当前客户端会话
+# 2. 查看卷配置、容量上限、底层对象存储端点与客户端会话
 kubectl exec -n juicefs-csi &quot;$POD&quot; -c jfs-mount -- sh -c &#39;juicefs status &quot;$metaurl&quot;&#39;
 
-# 3. 查看目录配额（无输出说明尚未设置配额）
+# 3. 查看目录配额（无表格输出说明该卷尚未设置配额）
 kubectl exec -n juicefs-csi &quot;$POD&quot; -c jfs-mount -- sh -c &#39;juicefs quota ls &quot;$metaurl&quot;&#39;
 
 # 4. 查看挂载点与客户端日志
 kubectl exec -n juicefs-csi &quot;$POD&quot; -c jfs-mount -- df -h
 kubectl logs -n juicefs-csi &quot;$POD&quot; -c jfs-mount --tail=100
 </code></pre>
-<blockquote>
-<p>提醒：<code>juicefs status</code> 输出里可能包含对象存储的 <code>AccessKey</code>，往外贴排查记录时记得脱敏。</p>
-</blockquote>
-<hr>
-<p><strong>小结</strong>：AI 存储的可观测性不是堆砌几百张图表，而是沿着 IO 链路回答四个问题——<strong>空间还能用多久（容量+增速）、读写快不快（FUSE/TiKV/S3 延迟）、缓存有没有帮上忙（命中率）、底层安不安全（IO 错误+备份+物理盘）</strong>。把这四类指标各归其位，日常巡检和排障就会清晰很多。</p>
+<h2 id="结语">结语<a class="heading-anchor" href="#结语" aria-label="本节链接">#</a></h2>
+<p>AI 存储的可观测性核心不在于堆砌图表，而在于沿 IO 链路把四类问题拆开看清：空间还能用多久（容量与增速）、读写慢在哪一层（FUSE / TiKV / SeaweedFS 延迟）、缓存是否生效（命中率与吞吐）、底层是否安全（IO 错误、元数据备份与物理盘天花板）。明确每一层的指标口径与采集边界，才能在容量规划与故障排查中快速做出判断。</p>
 </div></article></main>
   <footer class="shell site-footer"><a href="../../">SHENHUA</a><a href="../../about/">关于我 ↗</a></footer>
 </body>
