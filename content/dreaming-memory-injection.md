@@ -1,5 +1,5 @@
 ---
-title: dsh-dreaming-memory：长期记忆会话注入实践——双层记忆注入、场景索引扩展与按需检索（第四篇）
+title: dsh-dreaming-memory：长期记忆会话注入实践（4）
 date: 2026-12-21
 category: tech
 topic: dsh
@@ -7,7 +7,7 @@ summary: 打通记忆落地会话的最后一公里：通过 scope 划分常驻�
 cover: dreaming-memory-injection.png
 ---
 
-# dsh-dreaming-memory：长期记忆会话注入实践——双层记忆注入、场景索引扩展与按需检索（第四篇）
+# dsh-dreaming-memory：长期记忆会话注入实践（4）
 
 ## 摘要
 
