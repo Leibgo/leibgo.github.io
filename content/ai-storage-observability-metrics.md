@@ -163,7 +163,7 @@ SeaweedFS 侧提供桶级与分层视角，与 JuiceFS 的 `juicefs_object_reque
 | 超限表现 | 拒绝写入，返回 `EDQUOT` | 负载过高时返回 `ServerIsBusy` 等背压错误 | 返回 S3 4xx 错误，触发上层元数据回滚 |
 | 监控采集 | `/metrics` 不暴露，需执行 `juicefs quota ls` 间接读取 | 原生暴露 Prometheus 指标 | 原生暴露 `seaweedfs_s3_bucket_quota_bytes` 等指标 |
 
-这里的 **inode** 对应类 Unix 文件系统中单个文件或目录的元数据条目：即使每个文件体积很小、总字节数远未触顶，只要 inode 配额耗尽，依然无法新建文件。
+这里的 **inode** 是文件的元数据结构；inode 配额限制的是可占用的 inode 数量，通常表现为对文件/目录等对象数量的限制，但硬链接共享 inode 时不重复计数。即使每个文件体积很小、总字节数远未触顶，只要 inode 配额耗尽，依然无法新建文件。
 
 由于 JuiceFS 配额与 SeaweedFS 桶配额互不联动，写入链路会依次经过两道校验：业务发起写入后，JuiceFS 先从 TiKV 读取配额计数校验目录/用户/组限额，超限即直接返回 `EDQUOT`；校验通过后启动元数据事务并将对象块写入 SeaweedFS，若底层桶配额打满或集群空间不足导致 S3 返回错误，JuiceFS 会回滚元数据并向业务报错，只有对象写入成功后才会提交事务并更新 `used_space` / `used_inode`。因此线上可能出现「JuiceFS 配额已满但 SeaweedFS 仍有余量」，也可能出现「JuiceFS 配额未满但 SeaweedFS 桶已写满」的错位现象。
 
