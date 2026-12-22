@@ -219,7 +219,7 @@ sum by (type) (rate(tikv_grpc_msg_duration_seconds_sum{...}[1m]))
 <td>原生暴露 <code>seaweedfs_s3_bucket_quota_bytes</code> 等指标</td>
 </tr>
 </tbody></table>
-<p>这里的 <strong>inode</strong> 是文件的元数据结构；inode 配额限制的是可占用的 inode 数量，通常表现为对文件/目录等对象数量的限制，但硬链接共享 inode 时不重复计数。即使每个文件体积很小、总字节数远未触顶，只要 inode 配额耗尽，依然无法新建文件。</p>
+<p>这里的 <strong>inode</strong> 是文件的元数据结构，记录文件类型（普通文件、目录、符号链接等）、权限与属主/属组、文件大小、创建/修改/访问时间、链接数及数据块位置指针；inode 配额限制的是可占用的 inode 数量，通常表现为对文件/目录等对象数量的限制，但硬链接共享 inode 时不重复计数。即使每个文件体积很小、总字节数远未触顶，只要 inode 配额耗尽，依然无法新建文件。</p>
 <p>由于 JuiceFS 配额与 SeaweedFS 桶配额互不联动，写入链路会依次经过两道校验：业务发起写入后，JuiceFS 先从 TiKV 读取配额计数校验目录/用户/组限额，超限即直接返回 <code>EDQUOT</code>；校验通过后启动元数据事务并将对象块写入 SeaweedFS，若底层桶配额打满或集群空间不足导致 S3 返回错误，JuiceFS 会回滚元数据并向业务报错，只有对象写入成功后才会提交事务并更新 <code>used_space</code> / <code>used_inode</code>。因此线上可能出现「JuiceFS 配额已满但 SeaweedFS 仍有余量」，也可能出现「JuiceFS 配额未满但 SeaweedFS 桶已写满」的错位现象。</p>
 <figure><a class="zoom" href="../../assets/juicefs-write-quota-flow.png" aria-label="查看大图"><img src="../../assets/juicefs-write-quota-flow.png" alt="JuiceFS 写入与配额校验"></a><figcaption>图 2 · JuiceFS 写入与配额校验</figcaption></figure>
 <p>对应到可观测采集侧，三层的采集路径同样分化：Prometheus 可以直接拉取 SeaweedFS、TiKV 的服务端指标以及 JuiceFS mount Pod 的 <code>/metrics</code>（覆盖延迟、对象请求、缓存与事务），但目录/用户/组配额只能由外部采集脚本通过 <code>kubectl exec</code> 调用 <code>juicefs quota ls</code>，经客户端从 TiKV 读取配额 KV。</p>
