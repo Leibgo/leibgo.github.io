@@ -4,7 +4,6 @@ date: 2026-12-21
 category: tech
 topic: ai-storage
 summary: 沿「应用读文件到底层持久存储」的 IO 链路，梳理 JuiceFS、TiKV、SeaweedFS 与物理机四层核心监控指标、PromQL 口径及排障实践
-cover: juicefs-storage-observability.png
 ---
 
 # 云原生 AI 存储可观测性：从 JuiceFS 到 TiKV、SeaweedFS 与物理机的指标体系
@@ -151,6 +150,28 @@ SeaweedFS 侧提供桶级与分层视角，与 JuiceFS 的 `juicefs_object_reque
 - **桶容量与配额**：`seaweedfs_s3_bucket_size_bytes`、`seaweedfs_s3_bucket_quota_bytes`；
 - **热冷分层**：按热桶（SSD）与冷桶（HDD）分别统计用量与冷存储占比；
 - **Volume 槽位**：监控各节点 Volume Server 的槽位占用（`used / max_volumes`），提前发现槽位紧张。
+
+### 3. 三层配额边界：写入校验与采集链路
+
+在实际排查「配额满了」或「写入失败」时，最容易混淆的是 JuiceFS 目录配额与 SeaweedFS S3 桶配额。两者并非同一套机制，而是分属文件系统层与对象存储层的独立限额，TiKV 则仅承担元数据持久化角色：
+
+| 维度 | JuiceFS 配额（文件系统层） | TiKV（元数据存储层） | SeaweedFS S3 桶配额（对象存储层） |
+|---|---|---|---|
+| 管控对象 | 目录、用户（uid）、用户组（gid） | 无文件目录配额；仅实例级资源/IO/背压保护 | SeaweedFS S3 Bucket |
+| 限制内容 | 存储容量 + 文件数（inode） | 内存、CPU/IO 限流、RocksDB 堆积与磁盘自保 | 对象存储字节容量 |
+| 存储与校验 | `max_space` / `used_space` / `inode` 以普通 KV 存于 TiKV，由 JuiceFS 客户端校验 | 只负责持久化 KV，不理解文件配额语义，不主动拦截写入 | SeaweedFS 服务端配置并校验（更贴近底层占用，但不等同于裸盘上限） |
+| 超限表现 | 拒绝写入，返回 `EDQUOT` | 负载过高时返回 `ServerIsBusy` 等背压错误 | 返回 S3 4xx 错误，触发上层元数据回滚 |
+| 监控采集 | `/metrics` 不暴露，需执行 `juicefs quota ls` 间接读取 | 原生暴露 Prometheus 指标 | 原生暴露 `seaweedfs_s3_bucket_quota_bytes` 等指标 |
+
+这里的 **inode** 对应类 Unix 文件系统中单个文件或目录的元数据条目：即使每个文件体积很小、总字节数远未触顶，只要 inode 配额耗尽，依然无法新建文件。
+
+由于 JuiceFS 配额与 SeaweedFS 桶配额互不联动，写入链路会依次经过两道校验：业务发起写入后，JuiceFS 先从 TiKV 读取配额计数校验目录/用户/组限额，超限即直接返回 `EDQUOT`；校验通过后启动元数据事务并将对象块写入 SeaweedFS，若底层桶配额打满或集群空间不足导致 S3 返回错误，JuiceFS 会回滚元数据并向业务报错，只有对象写入成功后才会提交事务并更新 `used_space` / `used_inode`。因此线上可能出现「JuiceFS 配额已满但 SeaweedFS 仍有余量」，也可能出现「JuiceFS 配额未满但 SeaweedFS 桶已写满」的错位现象。
+
+![JuiceFS 写入与配额校验](../../assets/juicefs-write-quota-flow.png)
+
+对应到可观测采集侧，三层的采集路径同样分化：Prometheus 可以直接拉取 SeaweedFS、TiKV 的服务端指标以及 JuiceFS mount Pod 的 `/metrics`（覆盖延迟、对象请求、缓存与事务），但目录/用户/组配额只能由外部采集脚本通过 `kubectl exec` 调用 `juicefs quota ls`，经客户端从 TiKV 读取配额 KV。
+
+![JuiceFS 监控指标与配额采集](../../assets/juicefs-metrics-quota-collection.png)
 
 ## 四、物理机层（Node Exporter）
 

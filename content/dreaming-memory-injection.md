@@ -4,7 +4,6 @@ date: 2026-12-21
 category: tech
 topic: dsh
 summary: 打通记忆落地会话的最后一公里：通过 scope 划分常驻画像层与按需检索层，利用 applies_when 在写入阶段完成场景索引扩展，基于 agent/pre-step 实现自动注入与会话级去重，并配套 memory_search 工具按需深挖。
-cover: dreaming-memory-injection.png
 ---
 
 # dsh-dreaming-memory：长期记忆会话注入实践（4）

@@ -24,7 +24,7 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/ai-storage/">← AI 存储</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><span aria-hidden="true">·</span><time datetime="2026-12-18">2026 年 12 月 18 日</time><span aria-hidden="true">·</span><span>约 9 分钟</span></p><h1>Kubernetes 存储体系：从 Volume 到 CSI、PV、PVC 与 kubelet</h1><p class="post-deck">从 Volume、PV/PVC/StorageClass 到 CSI 与 kubelet，结合 JuiceFS 链路梳理 Kubernetes 存储抽象、供给与挂载全流程</p></header><figure class="post-cover"><a class="zoom" href="../../assets/k8s-storage-pv-mount-access.png" aria-label="查看大图"><img src="../../assets/k8s-storage-pv-mount-access.png" alt="Kubernetes 存储体系：从 Volume 到 CSI、PV、PVC 与 kubelet"></a></figure><div class="prose"><p>结合 JuiceFS + TiKV + SeaweedFS 存储架构，可以从四个层面理解 Kubernetes 存储体系。</p>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/ai-storage/">← AI 存储</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><span aria-hidden="true">·</span><time datetime="2026-12-18">2026 年 12 月 18 日</time><span aria-hidden="true">·</span><span>约 9 分钟</span></p><h1>Kubernetes 存储体系：从 Volume 到 CSI、PV、PVC 与 kubelet</h1><p class="post-deck">从 Volume、PV/PVC/StorageClass 到 CSI 与 kubelet，结合 JuiceFS 链路梳理 Kubernetes 存储抽象、供给与挂载全流程</p></header><div class="prose"><p>结合 JuiceFS + TiKV + SeaweedFS 存储架构，可以从四个层面理解 Kubernetes 存储体系。</p>
 <ul>
 <li><strong>存储抽象</strong>：Volume 解决存储与业务解耦的问题。</li>
 <li><strong>资源管理</strong>：PV、PVC、StorageClass 解决存储资源的描述、申请与分配问题。</li>

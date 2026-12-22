@@ -24,7 +24,7 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/ai-storage/">← AI 存储</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><span aria-hidden="true">·</span><time datetime="2026-12-21">2026 年 12 月 21 日</time><span aria-hidden="true">·</span><span>约 5 分钟</span></p><h1>云原生 AI 存储可观测性：从 JuiceFS 到 TiKV、SeaweedFS 与物理机的指标体系</h1><p class="post-deck">沿「应用读文件到底层持久存储」的 IO 链路，梳理 JuiceFS、TiKV、SeaweedFS 与物理机四层核心监控指标、PromQL 口径及排障实践</p></header><figure class="post-cover"><a class="zoom" href="../../assets/juicefs-storage-observability.png" aria-label="查看大图"><img src="../../assets/juicefs-storage-observability.png" alt="云原生 AI 存储可观测性：从 JuiceFS 到 TiKV、SeaweedFS 与物理机的指标体系"></a></figure><div class="prose"><h2 id="前言">前言<a class="heading-anchor" href="#前言" aria-label="本节链接">#</a></h2>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/ai-storage/">← AI 存储</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><span aria-hidden="true">·</span><time datetime="2026-12-21">2026 年 12 月 21 日</time><span aria-hidden="true">·</span><span>约 7 分钟</span></p><h1>云原生 AI 存储可观测性：从 JuiceFS 到 TiKV、SeaweedFS 与物理机的指标体系</h1><p class="post-deck">沿「应用读文件到底层持久存储」的 IO 链路，梳理 JuiceFS、TiKV、SeaweedFS 与物理机四层核心监控指标、PromQL 口径及排障实践</p></header><div class="prose"><h2 id="前言">前言<a class="heading-anchor" href="#前言" aria-label="本节链接">#</a></h2>
 <p>前两篇文章分别梳理了 <a href="../../posts/ai-storage-fuse-csi-alluxio/">AI 存储的整体链路与分层架构</a> 和 <a href="../../posts/kubernetes-storage-volume-csi/">Kubernetes 中的 Volume / CSI / kubelet 挂载实现</a>。系统跑起来之后，还需要解决第三个问题：如何看清每一层的运行状态，并在容量、性能或错误出现异常时快速定位瓶颈。</p>
 <p>本文顺着「从业务 Pod 读写文件，到底层持久存储」的 IO 链路，把 JuiceFS、TiKV、SeaweedFS 与物理机四层的核心监控指标、PromQL 口径、工程采集边界及日常排障方法梳理清楚。</p>
 <h2 id="一-分层视角-为什么不能只看一层指标">一、分层视角：为什么不能只看一层指标<a class="heading-anchor" href="#一-分层视角-为什么不能只看一层指标" aria-label="本节链接">#</a></h2>
@@ -177,6 +177,53 @@ sum by (type) (rate(tikv_grpc_msg_duration_seconds_sum{...}[1m]))
 <li><strong>热冷分层</strong>：按热桶（SSD）与冷桶（HDD）分别统计用量与冷存储占比；</li>
 <li><strong>Volume 槽位</strong>：监控各节点 Volume Server 的槽位占用（<code>used / max_volumes</code>），提前发现槽位紧张。</li>
 </ul>
+<h3 id="3-三层配额边界-写入校验与采集链路">3. 三层配额边界：写入校验与采集链路<a class="heading-anchor" href="#3-三层配额边界-写入校验与采集链路" aria-label="本节链接">#</a></h3>
+<p>在实际排查「配额满了」或「写入失败」时，最容易混淆的是 JuiceFS 目录配额与 SeaweedFS S3 桶配额。两者并非同一套机制，而是分属文件系统层与对象存储层的独立限额，TiKV 则仅承担元数据持久化角色：</p>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>JuiceFS 配额（文件系统层）</th>
+<th>TiKV（元数据存储层）</th>
+<th>SeaweedFS S3 桶配额（对象存储层）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>管控对象</td>
+<td>目录、用户（uid）、用户组（gid）</td>
+<td>无文件目录配额；仅实例级资源/IO/背压保护</td>
+<td>SeaweedFS S3 Bucket</td>
+</tr>
+<tr>
+<td>限制内容</td>
+<td>存储容量 + 文件数（inode）</td>
+<td>内存、CPU/IO 限流、RocksDB 堆积与磁盘自保</td>
+<td>对象存储字节容量</td>
+</tr>
+<tr>
+<td>存储与校验</td>
+<td><code>max_space</code> / <code>used_space</code> / <code>inode</code> 以普通 KV 存于 TiKV，由 JuiceFS 客户端校验</td>
+<td>只负责持久化 KV，不理解文件配额语义，不主动拦截写入</td>
+<td>SeaweedFS 服务端配置并校验（更贴近底层占用，但不等同于裸盘上限）</td>
+</tr>
+<tr>
+<td>超限表现</td>
+<td>拒绝写入，返回 <code>EDQUOT</code></td>
+<td>负载过高时返回 <code>ServerIsBusy</code> 等背压错误</td>
+<td>返回 S3 4xx 错误，触发上层元数据回滚</td>
+</tr>
+<tr>
+<td>监控采集</td>
+<td><code>/metrics</code> 不暴露，需执行 <code>juicefs quota ls</code> 间接读取</td>
+<td>原生暴露 Prometheus 指标</td>
+<td>原生暴露 <code>seaweedfs_s3_bucket_quota_bytes</code> 等指标</td>
+</tr>
+</tbody></table>
+<p>这里的 <strong>inode</strong> 对应类 Unix 文件系统中单个文件或目录的元数据条目：即使每个文件体积很小、总字节数远未触顶，只要 inode 配额耗尽，依然无法新建文件。</p>
+<p>由于 JuiceFS 配额与 SeaweedFS 桶配额互不联动，写入链路会依次经过两道校验：业务发起写入后，JuiceFS 先从 TiKV 读取配额计数校验目录/用户/组限额，超限即直接返回 <code>EDQUOT</code>；校验通过后启动元数据事务并将对象块写入 SeaweedFS，若底层桶配额打满或集群空间不足导致 S3 返回错误，JuiceFS 会回滚元数据并向业务报错，只有对象写入成功后才会提交事务并更新 <code>used_space</code> / <code>used_inode</code>。因此线上可能出现「JuiceFS 配额已满但 SeaweedFS 仍有余量」，也可能出现「JuiceFS 配额未满但 SeaweedFS 桶已写满」的错位现象。</p>
+<figure><a class="zoom" href="../../assets/juicefs-write-quota-flow.png" aria-label="查看大图"><img src="../../assets/juicefs-write-quota-flow.png" alt="JuiceFS 写入与配额校验"></a><figcaption>图 2 · JuiceFS 写入与配额校验</figcaption></figure>
+<p>对应到可观测采集侧，三层的采集路径同样分化：Prometheus 可以直接拉取 SeaweedFS、TiKV 的服务端指标以及 JuiceFS mount Pod 的 <code>/metrics</code>（覆盖延迟、对象请求、缓存与事务），但目录/用户/组配额只能由外部采集脚本通过 <code>kubectl exec</code> 调用 <code>juicefs quota ls</code>，经客户端从 TiKV 读取配额 KV。</p>
+<figure><a class="zoom" href="../../assets/juicefs-metrics-quota-collection.png" aria-label="查看大图"><img src="../../assets/juicefs-metrics-quota-collection.png" alt="JuiceFS 监控指标与配额采集"></a><figcaption>图 3 · JuiceFS 监控指标与配额采集</figcaption></figure>
 <h2 id="四-物理机层-node-exporter">四、物理机层（Node Exporter）<a class="heading-anchor" href="#四-物理机层-node-exporter" aria-label="本节链接">#</a></h2>
 <p>物理机指标作为最底层的安全兜底，防止上层逻辑配额尚未触发告警、底层磁盘或内存已经耗尽。</p>
 <pre><code class="language-promql"># 节点 CPU 使用率

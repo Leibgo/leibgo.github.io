@@ -4,7 +4,6 @@ date: 2026-12-18
 category: tech
 topic: ai-storage
 summary: 从 Volume、PV/PVC/StorageClass 到 CSI 与 kubelet，结合 JuiceFS 链路梳理 Kubernetes 存储抽象、供给与挂载全流程
-cover: k8s-storage-pv-mount-access.png
 ---
 
 # Kubernetes 存储体系：从 Volume 到 CSI、PV、PVC 与 kubelet

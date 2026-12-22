@@ -4,7 +4,6 @@ date: 2026-12-16
 category: tech
 topic: dsh
 summary: 引入本地 BGE Embedding 与 BM25 检索，融合语义相关性、关键词匹配、记忆重要性、时间近因做多维度重排，最终将记忆注入对话上下文；index.json 始终作为记忆唯一真相源。
-cover: dreaming-memory-hybrid-recall.png
 ---
 
 # dsh-dreaming-memory：借助本地 Embedding，将记忆召回从 importance top-k 升级为混合检索（3）

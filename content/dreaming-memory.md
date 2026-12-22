@@ -4,7 +4,6 @@ date: 2026-12-13
 category: tech
 topic: dsh
 summary: 借鉴 songe 的空闲巩固思路，不改模型权重，把对话整理成可读可回滚的结构化记忆
-cover: dreaming-memory-architecture.png
 ---
 
 > **摘要**：本地离线运行的记忆整理插件，不改模型权重。在电脑空闲时读取 DSH 聊天记录，脱敏抽取后写成 `index.json`（真相源）和 `memory.md`（可读视图），下次对话时按需注入。核心链路已完成（M1–M4），空闲调度与适配器协议尚未完成（M5–M6）。
