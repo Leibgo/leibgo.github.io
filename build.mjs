@@ -361,17 +361,7 @@ const axis = `<div class="hero-axis" role="img" style="--now: ${nowPct}%; --now-
     <div class="axis-rider">${bike}</div>
   </div>`;
 
-const pitchSlide = `<div class="hero-slide hero-slide--pitch" role="group" aria-label="彩蛋：悬浮天空球场">
-    <div class="pitch-stack" data-pitch-stage>
-      <canvas class="pitch-canvas" data-pitch role="img" aria-label="悬浮在云端的立体天空球场：小岛上有绿茵场、四座看台和顶棚，蓝队与红队进行五人制比赛，开场后蓝队二比一获胜并捧起奖杯。日夜随网页主题切换"></canvas>
-    </div>
-    <p class="pitch-champion" data-pitch-champion aria-hidden="true"><span>SHENHUA</span> IS CHAMPION!</p>
-    <div class="pitch-hud">
-      <p class="pitch-meta"><span data-pitch-clock>00:00</span><span class="pitch-state" data-pitch-state>LIVE</span></p>
-    </div>
-  </div>`;
-
-const home = `<section class="hero-stage"><div class="hero-block"><div class="hero" aria-label="网站简介与彩蛋球场" role="region">
+const home = `<section class="hero-stage"><div class="hero-block"><div class="hero" aria-label="网站简介" role="region">
   <div class="hero-track">
     <div class="hero-slide hero-slide--poster">
       <figure class="hero-photo"><img src="assets/stadium-panorama.jpg" width="2000" height="923" alt="" fetchpriority="high"></figure>
@@ -382,16 +372,14 @@ const home = `<section class="hero-stage"><div class="hero-block"><div class="he
         </div>
       </div>
     </div>
-    ${pitchSlide}
   </div>
-  <div class="hero-dots"><button type="button" data-slide="0" aria-label="回到首屏"><i></i></button><button type="button" data-slide="1" aria-label="翻到足球场"><i></i></button></div>
 </div>
     ${axis}</div>
   <div class="hero-tail" aria-hidden="true"></div>
 </section>
 <section class="recent" aria-labelledby="topics-title"><div class="section-head"><h2 id="topics-title">专题</h2><a href="tech/">技术笔记 <span aria-hidden="true">↗</span></a></div><div class="article-list">${topicEntries('./')}</div></section>`;
 
-const pages = new Map([['index.html', page({current:'home', root:'./', body:home, pitch:true})]]);
+const pages = new Map([['index.html', page({current:'home', root:'./', body:home})]]);
 for (const [key, {label, description}] of Object.entries(categories)) {
   const topicNav = key === 'tech'
     ? `<nav class="topic-nav" aria-label="技术笔记分类">${Object.keys(topics).map(topic => topicLink(topic, '../')).join('')}</nav>`
