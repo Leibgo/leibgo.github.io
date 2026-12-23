@@ -212,6 +212,9 @@ function page({title, description = site.description, current, root, body, light
   <meta name="description" content="${escape(description)}">
   <meta name="color-scheme" content="light dark">
   <title>${escape(documentTitle)}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="${root}assets/site.css?v=${stylesheetVersion}">${math ? `
   <link rel="stylesheet" href="${root}assets/katex/katex.min.css?v=${katexVersion}">` : ''}
   <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
