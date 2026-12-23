@@ -24,7 +24,7 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/dsh/">← DSH</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/dsh/">DSH</a><span aria-hidden="true">·</span><time datetime="2026-12-21">2026 年 12 月 21 日</time><span aria-hidden="true">·</span><span>约 8 分钟</span></p><h1>dsh-dreaming-memory：长期记忆会话注入实践（4）</h1><p class="post-deck">打通记忆落地会话的最后一公里：通过 scope 划分常驻画像层与按需检索层，利用 applies_when 在写入阶段完成场景索引扩展，基于 agent/pre-step 实现自动注入与会话级去重，并配套 memory_search 工具按需深挖。</p></header><div class="prose"><h2 id="摘要">摘要<a class="heading-anchor" href="#摘要" aria-label="本节链接">#</a></h2>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/dsh/">← DSH</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/dsh/">DSH</a><span aria-hidden="true">·</span><time datetime="2026-12-21">2026 年 12 月 21 日</time><span aria-hidden="true">·</span><span>约 10 分钟</span></p><h1>dsh-dreaming-memory：长期记忆会话注入实践（4）</h1><p class="post-deck">打通记忆落地会话的最后一公里：通过 scope 划分常驻画像层与按需检索层，利用 applies_when 在写入阶段完成场景索引扩展，基于 agent/pre-step 实现自动注入与会话级去重，并配套 memory_search 工具按需深挖。</p></header><div class="prose"><h2 id="摘要">摘要<a class="heading-anchor" href="#摘要" aria-label="本节链接">#</a></h2>
 <p>前面三篇文章，已经完成记忆离线巩固、后台运行期安全管控、向量 + BM25 混合检索召回。本文完成整个链路的闭环收尾：<strong>如何将检索得到的记忆，高效、低噪声地注入实时对话上下文</strong>。针对自动注入与工具调用取舍、隐性业务约束召回、会话内部记忆去重与压缩恢复三大核心问题，本文实现一套双层注入架构：通过 <code>scope</code> 字段划分常驻画像层与按需检索记忆层；利用 <code>applies_when</code> 在记忆写入阶段完成场景索引扩展；依托 DSH 的 <code>agent/pre-step</code> 钩子，设置相关性门槛自动追加折叠记忆上下文；同时提供 <code>memory_search</code> 工具，供模型主动深挖历史记忆，并配套会话去重、超时降级容错机制，打通记忆落地会话的最后一公里。</p>
 <p>系列文章回顾：</p>
 <ul>
@@ -32,7 +32,14 @@
 <li><a href="../dreaming-memory-safety/">第二篇</a>：为记忆后台增加任务中断、熔断与审计能力</li>
 <li><a href="../dreaming-memory-hybrid-recall/">第三篇</a>：升级检索策略，实现 BGE 向量 + BM25 + 多维度重排混合召回</li>
 </ul>
-<p>前三篇已经实现记忆抽取、存储与检索全链路，但记忆数据还仅停留在 CLI 的 <code>inject</code> 输出接口，并未真正融入日常 Agent 会话。本篇重点解决记忆的会话注入问题。</p>
+<p>前三篇已经实现记忆抽取、存储与检索全链路，但记忆数据还仅停留在 CLI 的 <code>inject</code> 输出接口，并未真正融入日常 Agent 会话。</p>
+<p>用个比喻：前三篇解决的是怎么「记笔记、整理笔记、查笔记」，而这一篇解决的是**「怎么把最关键的那几行笔记，不动声色地塞进 AI 当前正在看的课本里」<strong>，让它在回答时自然用上。这一篇不讲「AI 怎么做梦」，而是讲</strong>「梦醒了之后，怎么把梦里的收获，安全、精准、不打扰地用在现实对话里」**。</p>
+<p>落地到工程上，本篇重点拆解三个现实难题：</p>
+<ol>
+<li><strong>召不回（隐性规矩怎么想起来）</strong>：比如你曾说过「画流程图喜欢用蓝灰色系、圆角节点」，但下次只说「根据流程图画图」，字面没有任何词提示去回忆配色偏好，普通检索极易漏掉。我们的解法是在「记笔记」时就打好场景标签（<code>applies_when</code>），并在写入阶段提前扩展进索引，且真正发给模型的上下文不带该标签，不浪费 Token。</li>
+<li><strong>塞太多 vs 靠不住（怎么注入才又准又省）</strong>：每轮塞大量记忆会浪费 Token 并干扰当前任务；完全交给 AI 自己判断查不查，又容易漏掉隐性约束。我们的解法是 <strong><code>scope</code> 分层 + 混合模式</strong>——常驻画像层（<code>profile</code>）无条件保底，按需检索层（<code>contextual</code>）按话题推送，再配套 <code>memory_search</code> 工具供 AI 主动深挖。</li>
+<li><strong>重复给与丢失（多轮对话怎么稳住状态）</strong>：同一段记忆在多轮里反复命中会造成冗余，长对话触发上下文压缩又会把已注入的记忆截断。我们的解法是<strong>会话级去重（<code>source.memoryIds</code>）+ 压缩自动重注 + 超时降级容错</strong>，确保检索失败也不阻塞主对话。</li>
+</ol>
 <figure><a class="zoom" href="../../assets/dreaming-memory-injection.png" aria-label="查看大图"><img src="../../assets/dreaming-memory-injection.png" alt="dsh-dreaming-memory 会话注入整体架构"></a><figcaption>图 1 · dsh-dreaming-memory 会话注入整体架构</figcaption></figure>
 <h2 id="宿主注入入口选型-为什么选择-agent-pre-step">宿主注入入口选型：为什么选择 <code>agent/pre-step</code><a class="heading-anchor" href="#宿主注入入口选型-为什么选择-agent-pre-step" aria-label="本节链接">#</a></h2>
 <p>想要把记忆送入对话上下文，首先要梳理 DeepSeek Harness（DSH）宿主提供的各类上下文注入入口，明确各自能力边界与取舍：</p>
@@ -137,45 +144,66 @@ def retrieval_text(self) -&gt; str:
 <h3 id="4-超时降级-绝不阻塞主会话">4. 超时降级，绝不阻塞主会话<a class="heading-anchor" href="#4-超时降级-绝不阻塞主会话" aria-label="本节链接">#</a></h3>
 <p>检索子进程调用命令 <code>python __main__.py recall --strict</code>，输出单行 JSON；实测耗时约 100ms；设置 4 秒硬超时，和 <code>AbortSignal</code> 信号联动。
 一旦超时或子进程异常，立刻终止检索进程；本轮依旧保留画像层记忆注入，主对话链路完全不受故障影响。</p>
-<h2 id="memory-search-工具与自动注入的边界划分"><code>memory_search</code> 工具与自动注入的边界划分<a class="heading-anchor" href="#memory-search-工具与自动注入的边界划分" aria-label="本节链接">#</a></h2>
-<p><code>memory_search</code> 工具与自动注入复用同一套后端 <code>cmd_recall</code> → <code>retrieve_scored</code>，但参数策略做明确区分，职责解耦。</p>
+<h2 id="三层记忆通道全景对比">三层记忆通道全景对比<a class="heading-anchor" href="#三层记忆通道全景对比" aria-label="本节链接">#</a></h2>
+<p>常驻画像层、自动按需检索与 <code>memory_search</code> 工具分工明确，共同构成「自动注入为主、工具深挖为辅」的完整会话注入体系。以默认 <code>auto</code> 模式为例，用户发起一次对话后，三层通道协同参与回答的完整链路如下：</p>
+<figure><a class="zoom" href="../../assets/dreaming-memory-user-flow.png" aria-label="查看大图"><img src="../../assets/dreaming-memory-user-flow.png" alt="用户发起对话后，长期记忆如何参与回答"></a><figcaption>图 3 · 用户发起对话后，长期记忆如何参与回答</figcaption></figure>
+<p>三者复用同一套记忆库（<code>index.json</code> 与派生索引），但在触发时机、检索路径与边界约束上做了清晰解耦：</p>
 <table>
 <thead>
 <tr>
 <th>维度</th>
-<th>自动注入（<code>agent/pre-step</code>）</th>
-<th><code>memory_search</code> 工具调用</th>
+<th>常驻画像层（<code>scope=profile</code>）</th>
+<th>自动按需检索（<code>scope=contextual</code>）</th>
+<th>工具主动深挖（<code>memory_search</code>）</th>
 </tr>
 </thead>
 <tbody><tr>
-<td>触发时机</td>
-<td>用户每轮发言前置自动运行</td>
-<td>模型判断信息不足时主动发起调用</td>
+<td>谁发起</td>
+<td>系统，每轮第一步无条件检查</td>
+<td>系统，每轮根据本轮对话内容触发</td>
+<td>AI 自己判断信息不足时主动调用</td>
 </tr>
 <tr>
-<td>相关性过滤</td>
-<td>开启 <code>--strict</code> 严格门槛，宁缺毋滥</td>
-<td>关闭 strict，返回完整排序列表 top-k</td>
+<td>语义 / 注入什么</td>
+<td>跨任务稳定、用户不会每次重复说但默认该遵守的偏好与习惯（绘图风格、回答语言、代码风格、输出格式、常用工具）</td>
+<td>仅在讨论特定话题时有用的高相关记忆（项目约定、历史决策、客观事实、待办等）</td>
+<td>更久远、更细的全库记忆（开放 <code>fact</code>、<code>todo</code> 等全部类型，无重要度下限）</td>
 </tr>
 <tr>
-<td>记忆范围约束</td>
-<td>受 <code>injection.types</code>、<code>min_importance</code> 限制</td>
-<td>开放全部记忆类型（<code>fact</code>、<code>todo</code> 等），无重要度下限</td>
+<td>注入路径</td>
+<td>JS 在 <code>agent/pre-step</code> 直接读 <code>index.json</code>（mtime 缓存），<strong>不调 Python、不走 RAG</strong></td>
+<td>调 Python <code>recall --strict</code>，用本轮消息做向量 + BM25 混合检索</td>
+<td>调 Python <code>recall --all-types</code>（关闭 strict），查全库返回完整排序列表</td>
 </tr>
 <tr>
-<td>会话去重</td>
-<td>排除本会话已注入、画像层已加载记忆 ID</td>
-<td>不去重，允许重复查阅历史记忆</td>
+<td>与 query 的关系</td>
+<td>无关；量少、必注入，保证不忘</td>
+<td>强相关；必须过严格门槛（原始余弦 ≥ 0.5 或关键词覆盖率 ≥ 0.5）才注入</td>
+<td>由模型自行构造检索 query，按需触发</td>
 </tr>
 <tr>
-<td>默认条数与超时</td>
-<td>最多 5 条，4 秒超时</td>
-<td>默认 8 条，上限 20 条，15 秒超时</td>
+<td>取数与排序</td>
+<td>按 <code>importance</code> 降序，默认最多 12 条、1200 字</td>
+<td>按混合检索分数（语义 + BM25 + importance + recency 重排），默认最多 5 条，4 秒超时跳过</td>
+<td>默认返回 8 条、上限 20 条，15 秒超时</td>
+</tr>
+<tr>
+<td>会话中的呈现</td>
+<td><code>&lt;dreaming-memory&gt;</code> 下的 <code>## 用户长期偏好（相关时默认遵守）</code>，只输出正文</td>
+<td><code>&lt;dreaming-memory&gt;</code> 下的 <code>## 与本轮相关的历史记忆</code>，每条带 <code>[type]</code> 前缀</td>
+<td>作为工具调用结果返回给模型，不进 <code>&lt;dreaming-memory&gt;</code></td>
+</tr>
+<tr>
+<td>关键机制</td>
+<td>预算截断 + 会话级去重 + 压缩后自动重注</td>
+<td>自动推送 + 会话级去重（排除已注入与画像层 ID）+ 超时降级容错</td>
+<td>不去重，允许模型反复查阅历史细节</td>
 </tr>
 </tbody></table>
 <p>分工总结：</p>
 <ul>
-<li><strong>自动注入</strong>：无感兜底，追求低噪声，只推送高相关记忆；</li>
+<li><strong>常驻画像层</strong>：量少保底，保证跨任务稳定偏好永远不丢；</li>
+<li><strong>自动按需检索</strong>：无感兜底，追求低噪声，只推送高相关记忆；</li>
 <li><strong><code>memory_search</code> 工具</strong>：按需深挖，允许访问完整记忆库，适合复杂回溯场景。</li>
 </ul>
 <h2 id="方案升级前后对比">方案升级前后对比<a class="heading-anchor" href="#方案升级前后对比" aria-label="本节链接">#</a></h2>
