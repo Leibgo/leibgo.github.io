@@ -106,14 +106,6 @@ button { font: inherit; }
 /* On desktop the hero block (card + life axis) holds still while the thesis folds. */
 .hero-stage { display: flow-root; }
 .hero-tail { height: 0; }
-/* The stage pins long enough for the whole pan, at every width. */
-.hero-stage:has(.fold-ready) .hero-tail { height: calc(240px + 52vh); }
-.hero-stage:has(.fold-ready) .hero-block { position: sticky; top: 84px; }
-@supports (animation-timeline: scroll()) {
-  .hero-track { animation: hero-pan cubic-bezier(.25,.7,.2,1) both; animation-timeline: scroll(root block); animation-range: 180px calc(180px + 56vh); }
-}
-@keyframes hero-pan { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-
 /* Life axis: a frosted glass rail with spheres, a passing data stream and hover cards. */
 .hero-axis { position: relative; display: none; height: 8.75rem; }
 .axis-grid { position: absolute; inset: 0; z-index: 0; background-image: linear-gradient(color-mix(in srgb, var(--ink) 3.5%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--ink) 3.5%, transparent) 1px, transparent 1px); background-size: 22px 22px; -webkit-mask-image: radial-gradient(120% 90% at 50% 55%, #000 8%, transparent 72%); mask-image: radial-gradient(120% 90% at 50% 55%, #000 8%, transparent 72%); pointer-events: none; }
@@ -185,9 +177,9 @@ button { font: inherit; }
   .axis-past { animation: axis-fill linear both; animation-timeline: scroll(root block); animation-range: 40px 280px; }
 }
 @media (min-width: 900px) { .hero-axis { display: block; } }
-/* The poster and the hidden pitch are two cards on one horizontal track. */
-.hero-track { display: flex; width: 200%; }
-.hero-slide { position: relative; flex: 0 0 50%; min-height: clamp(450px, 40vw, 520px); overflow: hidden; }
+/* Single static poster card; no slide switching. */
+.hero-track { display: flex; width: 100%; }
+.hero-slide { position: relative; flex: 0 0 100%; min-height: clamp(450px, 40vw, 520px); overflow: hidden; }
 .hero-slide--pitch { background: linear-gradient(180deg, #4f9fe8 0%, #bfe2ff 48%, #f4ead8 100%); }
 :root[data-theme='dark'] .hero-slide--pitch { background: linear-gradient(180deg, #030716 0%, #172a52 55%, #0b1730 100%); }
 @media (prefers-color-scheme: dark) {
