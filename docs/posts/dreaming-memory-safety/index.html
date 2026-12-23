@@ -29,7 +29,7 @@
 </blockquote>
 <p><a href="../dreaming-memory/">上一篇</a> 我们打通了 Agent 离线记忆整理的完整执行链路。但当时的流水线有个硬伤：一旦启动就会一口气跑完，中途没有可靠的停止手段。后续这套任务要交给系统空闲调度自动运行——用户不在、后台悄悄跑、不断调用外部LLM接口、还会直接修改本地记忆文件。放任这样裸跑风险很高。</p>
 <p>想要放心把任务交给后台自动执行，必须解决三件事：<strong>任务能不能安全停下、开销能不能可控、做过什么能不能事后追溯</strong>。而这三个能力，我们全部挂载在<strong>批次处理边界</strong>上实现，并遵循同一条恢复原则：<strong>已经提交的批次不回退，停止只影响还没开始的批次</strong>。</p>
-<h2 id="从-能跑通-到-可以放心后台自动跑">从“能跑通”到“可以放心后台自动跑”<a class="heading-anchor" href="#从-能跑通-到-可以放心后台自动跑" aria-label="本节链接">#</a></h2>
+<h2 id="1-从-能跑通-到-可以放心后台自动跑">1. 从“能跑通”到“可以放心后台自动跑”<a class="heading-anchor" href="#1-从-能跑通-到-可以放心后台自动跑" aria-label="本节链接">#</a></h2>
 <p>旧流水线可以读取会话日志、抽取记忆、写入本地索引，但没有刹车机制。直接杀掉进程并不是稳妥方案：记忆索引<code>index.json</code>是覆盖重写，如果写入中途强制杀死进程，会产生损坏的半截JSON文件；同时处理到哪一批、哪些数据已经处理完成，也没有明确的记录点。</p>
 <p>后台自动运行会面临三个现实问题：</p>
 <ol>
@@ -38,7 +38,7 @@
 <li><strong>可追溯审计</strong>：当某次任务跑了很久，我们需要知道它到底做了什么。只靠终端日志不行，进程重启日志就全部丢失。</li>
 </ol>
 <p>这三个诉求，最终收敛到同一个位置：<strong>每一批次处理完成的边界点</strong>。</p>
-<h2 id="在批次边界实现安全中断">在批次边界实现安全中断<a class="heading-anchor" href="#在批次边界实现安全中断" aria-label="本节链接">#</a></h2>
+<h2 id="2-在批次边界实现安全中断">2. 在批次边界实现安全中断<a class="heading-anchor" href="#2-在批次边界实现安全中断" aria-label="本节链接">#</a></h2>
 <p>流水线的最小处理单元是批次：读取一批聊天消息、抽取记忆、写入<code>index.json</code>、向前推进读取游标cursor。这四步中间不存在安全可恢复的中间状态，所以安全校验只能放在每一批次处理完毕之后。剩下的就是一个纯粹的先后顺序问题：<strong>游标到底在校验之前推进，还是之后？</strong></p>
 <p>核心执行逻辑简化如下：</p>
 <pre><code class="language-python"># core/pipeline.py，每一批处理完成后
@@ -68,7 +68,7 @@ if self.budget:
 </ul>
 <p>真正的至少一次语义因此只保留在异常路径上，计划内停止走的是“提交即完成”。重跑之所以安全，靠的是写入侧的幂等：记忆ID由<code>类型:内容</code>做sha256哈希生成，相同内容永远得到相同ID；写入逻辑按ID做覆盖更新，只会合并来源引用，不会重复新增记忆。</p>
 <p>这样审计日志就可以清晰区分：是程序跑崩了，还是人为/预算触发主动停止。</p>
-<h2 id="停止按钮-信号文件-信号优雅终止-超时兜底">停止按钮：信号文件 + 信号优雅终止 + 超时兜底<a class="heading-anchor" href="#停止按钮-信号文件-信号优雅终止-超时兜底" aria-label="本节链接">#</a></h2>
+<h2 id="3-停止按钮-信号文件-信号优雅终止-超时兜底">3. 停止按钮：信号文件 + 信号优雅终止 + 超时兜底<a class="heading-anchor" href="#3-停止按钮-信号文件-信号优雅终止-超时兜底" aria-label="本节链接">#</a></h2>
 <p>整套停止逻辑分三层，按顺序执行：</p>
 <ol>
 <li>在共享目录<code>store/</code>生成中断信号文件<code>.interrupt</code>，写入对应子进程PID；</li>
@@ -85,7 +85,7 @@ signal.signal(signal.SIGTERM, _on_sigterm)
 </code></pre>
 <p>10秒是最大等待时间。万一LLM接口调用长时间卡住，永远走不到批次边界，就靠<code>SIGKILL</code>兜底杀掉进程。</p>
 <p>中断残留文件会被两处清理：Node启动子进程前删除一次；Python流水线run函数启动开头再删一次。防止上一次崩溃遗留信号，导致下一次任务刚启动就直接退出。</p>
-<h2 id="费用熔断-把token消耗从llm响应里捞出来统计">费用熔断：把Token消耗从LLM响应里捞出来统计<a class="heading-anchor" href="#费用熔断-把token消耗从llm响应里捞出来统计" aria-label="本节链接">#</a></h2>
+<h2 id="4-费用熔断-把token消耗从llm响应里捞出来统计">4. 费用熔断：把Token消耗从LLM响应里捞出来统计<a class="heading-anchor" href="#4-费用熔断-把token消耗从llm响应里捞出来统计" aria-label="本节链接">#</a></h2>
 <p>原先LLM客户端<code>complete()</code>只返回文本字符串，HTTP响应里的token用量直接被丢弃，完全无法统计开销。</p>
 <p>我们封装<code>LLMResponse</code>数据结构，同时返回文本内容和用量统计；重写<code>__str__</code>，老代码不用大规模改动即可兼容：</p>
 <pre><code class="language-python">@dataclass
@@ -112,7 +112,7 @@ class LLMResponse:
 </code></pre>
 <p>单价不会硬编码在代码内，需要使用者手动填写。如果单价填0，费用判断逻辑直接失效。<strong>这是一个容易踩的坑</strong>：默认配置单价为0，此时费用熔断永远不会触发。所以默认启用请求次数上限作为兜底防护，不依赖价格配置。</p>
 <p>熔断校验依然放在批次边界，这属于软限制：某一个批次调用可能会轻微超出预算阈值，最多多跑一批。如果要做到绝对不超预算，就需要在发起请求前用tokenizer预估输入长度，把检查下沉到LLM客户端。对于后台空闲任务，轻微超支的代价可以接受，没必要增加大量代码复杂度换取硬限制。</p>
-<h2 id="审计日志-用jsonl完整记录每一次任务运行">审计日志：用jsonl完整记录每一次任务运行<a class="heading-anchor" href="#审计日志-用jsonl完整记录每一次任务运行" aria-label="本节链接">#</a></h2>
+<h2 id="5-审计日志-用jsonl完整记录每一次任务运行">5. 审计日志：用jsonl完整记录每一次任务运行<a class="heading-anchor" href="#5-审计日志-用jsonl完整记录每一次任务运行" aria-label="本节链接">#</a></h2>
 <p>每次任务结束，向<code>store/audit.jsonl</code>追加一行JSON记录。示例如下：</p>
 <pre><code class="language-json">{&quot;run_id&quot;:&quot;20261214T021501-7f3a9c21&quot;,&quot;started_at&quot;:&quot;2026-12-14T02:15:01+00:00&quot;,
 &quot;duration_seconds&quot;:42.1,&quot;sessions_read&quot;:3,&quot;messages_read&quot;:120,&quot;batches_processed&quot;:8,
@@ -129,7 +129,7 @@ class LLMResponse:
 <li>UI层面按「成功 / 失败 / 被中断」三档做筛选展示。</li>
 </ul>
 <p>后台任务想要可靠，离不开三件基础能力：<strong>停得掉、算得清、查得到</strong>。补齐这些安全机制之后，记忆整理任务才可以真正交给系统空闲调度自动运行。</p>
-<h2 id="参考资料">参考资料<a class="heading-anchor" href="#参考资料" aria-label="本节链接">#</a></h2>
+<h2 id="6-参考资料">6. 参考资料<a class="heading-anchor" href="#6-参考资料" aria-label="本节链接">#</a></h2>
 <ul>
 <li><a href="../dreaming-memory/">上一篇：dsh-dreaming-memory 给 Agent 装上离线长期记忆</a></li>
 <li><a href="../dreaming-memory-hybrid-recall/">下一篇：用本地 Embedding 把记忆召回升级到混合检索</a></li>

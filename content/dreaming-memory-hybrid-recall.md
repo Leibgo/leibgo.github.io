@@ -8,7 +8,7 @@ summary: 引入本地 BGE Embedding 与 BM25 检索，融合语义相关性、�
 
 # dsh-dreaming-memory：借助本地 Embedding，将记忆召回从 importance top-k 升级为混合检索（3）
 
-## 摘要
+## 1. 摘要
 
 前两篇文章完成记忆系统的离线巩固能力与运行期安全保障。本文聚焦检索模块的升级：基于本地兼容 OpenAI 协议的 BGE Embedding 实现向量召回，叠加 BM25 关键词检索，结合记忆重要性、时间近因完成加权重排。向量索引属于派生数据；当 Embedding 服务不可用时，系统自动回退至原有的 importance top-k 检索逻辑。
 
@@ -16,7 +16,7 @@ summary: 引入本地 BGE Embedding 与 BM25 检索，融合语义相关性、�
 
 ![混合召回流程：过滤 → 向量/BM25 → 重排 → 注入](../../assets/dreaming-memory-hybrid-recall.png)
 
-## importance top-k 检索的固有局限
+## 2. importance top-k 检索的固有局限
 
 早期 MVP 版本的检索逻辑非常简单：仅保留状态为 active 的记忆条目，可按需按类型过滤，直接依据 importance 字段降序截断取 top-k；Injector 模块将筛选后的记忆格式化，以 `# Relevant Memory` 片段写入 Prompt。
 
@@ -27,7 +27,7 @@ summary: 引入本地 BGE Embedding 与 BM25 检索，融合语义相关性、�
 
 在第一篇的后续规划中，已经明确检索需要完成三层迭代：BM25 关键词检索、向量语义召回、多信号混合重排。本次版本一次性落地全部能力，同时把本地 Embedding 设计为可选项：没有安装、主动关闭或者 Embedding 服务异常时，记忆巩固流水线完全不受影响，召回逻辑自动降级为旧版行为。
 
-## 改动范围
+## 3. 改动范围
 
 设计目标概括：存在查询 Query 时，优先依据内容相关性筛选记忆；无查询或者 Embedding 能力不可用，行为与 M4 版本完全保持一致。
 
@@ -40,7 +40,7 @@ summary: 引入本地 BGE Embedding 与 BM25 检索，融合语义相关性、�
 
 提示：记忆巩固阶段的去重逻辑依旧使用 Jaccard 相似度；本次迭代仅修改召回路径，巩固与召回模块保持解耦。
 
-## 核心设计约束
+## 4. 核心设计约束
 
 | 约束目标 | 实现方案 |
 | --- | --- |
@@ -52,7 +52,7 @@ summary: 引入本地 BGE Embedding 与 BM25 检索，融合语义相关性、�
 
 记忆巩固侧继续坚持精简写入、全程可审计；召回侧则面向当前对话 Query，挑选真正相关的记忆条目。
 
-## 召回链路与索引同步
+## 5. 召回链路与索引同步
 
 检索流程：查询 Query 并行送入向量检索通道与 BM25 检索通道；同时读取 `index.json`，基于状态、类型、重要性完成前置过滤；两路检索候选集合合并去重后，执行加权混合重排，最终交由 Injector 模块处理。
 
@@ -70,7 +70,7 @@ Embedding 支持三种工作模式：
 
 enabled 状态由 mode 参数推导，设置为 `off` 即完全关闭语义能力。
 
-## 算法实现细节
+## 6. 算法实现细节
 
 ### 向量召回：BGE 模型与余弦相似度
 
@@ -118,7 +118,7 @@ recency = \exp\left(-\frac{\ln 2 \cdot age\_days}{half\_life\_days}\right)
 
 Injector 依旧仅注入重排后 top-k 条记忆，不会把完整记忆库全部塞进 Prompt。每条注入记忆携带 type、importance 与最终重排 score。本项目记忆单元本身就是精简 content，没有做长文档分块，因此没有采用 Contextual Retrieval 的 Chunk 扩写方案；保留 type 和来源字段用于问题定位追溯。
 
-## 和向量数据库记忆方案的边界
+## 7. 和向量数据库记忆方案的边界
 
 系列第一篇就提出一个观点：不应该直接把向量数据库当作 Agent 记忆本体。引入 Embedding 之后边界依旧清晰：
 
@@ -129,7 +129,7 @@ Injector 依旧仅注入重排后 top-k 条记忆，不会把完整记忆库全�
 
 向量在这里只承担检索通道，记忆本体仍然保存在结构化 JSON 中。
 
-## 升级前后对比
+## 8. 升级前后对比
 
 | 维度 | 升级前 | 升级后 |
 | --- | --- | --- |
@@ -140,7 +140,7 @@ Injector 依旧仅注入重排后 top-k 条记忆，不会把完整记忆库全�
 
 前两篇解决「如何可靠写入记忆」，本篇补齐「如何针对当前问题召回记忆」。克制的写入、完整可追溯原始记录、具备软纠错能力，再加上精准的检索召回，共同组成 Agent 完整长期记忆闭环。
 
-## 参考资料
+## 9. 参考资料
 
 1. [dsh-dreaming-memory：给 Agent 装上离线长期记忆的 Harness 插件(1)](../dreaming-memory/)
 2. [dsh-dreaming-memory：给后台记忆整理加上中断、费用熔断与审计日志(2)](../dreaming-memory-safety/)

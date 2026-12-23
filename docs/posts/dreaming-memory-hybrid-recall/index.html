@@ -25,11 +25,11 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/dsh/">← DSH</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/dsh/">DSH</a><span aria-hidden="true">·</span><time datetime="2026-12-16">2026 年 12 月 16 日</time><span aria-hidden="true">·</span><span>约 7 分钟</span></p><h1>dsh-dreaming-memory：借助本地 Embedding，将记忆召回从 importance top-k 升级为混合检索（3）</h1><p class="post-deck">引入本地 BGE Embedding 与 BM25 检索，融合语义相关性、关键词匹配、记忆重要性、时间近因做多维度重排，最终将记忆注入对话上下文；index.json 始终作为记忆唯一真相源。</p></header><div class="prose"><h2 id="摘要">摘要<a class="heading-anchor" href="#摘要" aria-label="本节链接">#</a></h2>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/dsh/">← DSH</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/dsh/">DSH</a><span aria-hidden="true">·</span><time datetime="2026-12-16">2026 年 12 月 16 日</time><span aria-hidden="true">·</span><span>约 7 分钟</span></p><h1>dsh-dreaming-memory：借助本地 Embedding，将记忆召回从 importance top-k 升级为混合检索（3）</h1><p class="post-deck">引入本地 BGE Embedding 与 BM25 检索，融合语义相关性、关键词匹配、记忆重要性、时间近因做多维度重排，最终将记忆注入对话上下文；index.json 始终作为记忆唯一真相源。</p></header><div class="prose"><h2 id="1-摘要">1. 摘要<a class="heading-anchor" href="#1-摘要" aria-label="本节链接">#</a></h2>
 <p>前两篇文章完成记忆系统的离线巩固能力与运行期安全保障。本文聚焦检索模块的升级：基于本地兼容 OpenAI 协议的 BGE Embedding 实现向量召回，叠加 BM25 关键词检索，结合记忆重要性、时间近因完成加权重排。向量索引属于派生数据；当 Embedding 服务不可用时，系统自动回退至原有的 importance top-k 检索逻辑。</p>
 <p><a href="../dreaming-memory/">本系列第一篇</a> 实现了「空闲巩固 → 结构化记忆存储 → 按需注入上下文」完整链路；<a href="../dreaming-memory-safety/">第二篇</a> 为记忆巩固流水线补充了中断恢复、熔断保护与审计日志能力。当时的检索层刻意做轻量化处理：仅依据 status、type、importance 过滤后取 top-k 结果，以此保证完全离线可用，不依赖 Embedding 组件。但该方案的短板也很明显：召回的记忆不一定匹配当前对话的实际问题。本篇将对检索层做完整的混合检索改造。</p>
 <figure><a class="zoom" href="../../assets/dreaming-memory-hybrid-recall.png" aria-label="查看大图"><img src="../../assets/dreaming-memory-hybrid-recall.png" alt="混合召回流程：过滤 → 向量/BM25 → 重排 → 注入"></a><figcaption>图 1 · 混合召回流程：过滤 → 向量/BM25 → 重排 → 注入</figcaption></figure>
-<h2 id="importance-top-k-检索的固有局限">importance top-k 检索的固有局限<a class="heading-anchor" href="#importance-top-k-检索的固有局限" aria-label="本节链接">#</a></h2>
+<h2 id="2-importance-top-k-检索的固有局限">2. importance top-k 检索的固有局限<a class="heading-anchor" href="#2-importance-top-k-检索的固有局限" aria-label="本节链接">#</a></h2>
 <p>早期 MVP 版本的检索逻辑非常简单：仅保留状态为 active 的记忆条目，可按需按类型过滤，直接依据 importance 字段降序截断取 top-k；Injector 模块将筛选后的记忆格式化，以 <code># Relevant Memory</code> 片段写入 Prompt。</p>
 <p>这套方案可以严格控制注入上下文的记忆规模，但完全不感知当前对话主题，会产生两类典型召回偏差：</p>
 <ol>
@@ -37,7 +37,7 @@
 <li>高相关性，但排序靠后：用户换表达方式询问历史约定，内容语义高度匹配，但记忆本身 importance 数值偏低，无法进入 top-k 候选集。</li>
 </ol>
 <p>在第一篇的后续规划中，已经明确检索需要完成三层迭代：BM25 关键词检索、向量语义召回、多信号混合重排。本次版本一次性落地全部能力，同时把本地 Embedding 设计为可选项：没有安装、主动关闭或者 Embedding 服务异常时，记忆巩固流水线完全不受影响，召回逻辑自动降级为旧版行为。</p>
-<h2 id="改动范围">改动范围<a class="heading-anchor" href="#改动范围" aria-label="本节链接">#</a></h2>
+<h2 id="3-改动范围">3. 改动范围<a class="heading-anchor" href="#3-改动范围" aria-label="本节链接">#</a></h2>
 <p>设计目标概括：存在查询 Query 时，优先依据内容相关性筛选记忆；无查询或者 Embedding 能力不可用，行为与 M4 版本完全保持一致。</p>
 <p>主要新增组件如下：</p>
 <ol>
@@ -47,7 +47,7 @@
 <li>索引同步机制：记忆流水线完成写入、渲染后自动增量同步索引；同时提供手动全量重建命令 <code>rebuild-index</code>。索引同步失败仅记录日志，不会阻断记忆巩固主流程。</li>
 </ol>
 <p>提示：记忆巩固阶段的去重逻辑依旧使用 Jaccard 相似度；本次迭代仅修改召回路径，巩固与召回模块保持解耦。</p>
-<h2 id="核心设计约束">核心设计约束<a class="heading-anchor" href="#核心设计约束" aria-label="本节链接">#</a></h2>
+<h2 id="4-核心设计约束">4. 核心设计约束<a class="heading-anchor" href="#4-核心设计约束" aria-label="本节链接">#</a></h2>
 <table>
 <thead>
 <tr>
@@ -77,7 +77,7 @@
 </tr>
 </tbody></table>
 <p>记忆巩固侧继续坚持精简写入、全程可审计；召回侧则面向当前对话 Query，挑选真正相关的记忆条目。</p>
-<h2 id="召回链路与索引同步">召回链路与索引同步<a class="heading-anchor" href="#召回链路与索引同步" aria-label="本节链接">#</a></h2>
+<h2 id="5-召回链路与索引同步">5. 召回链路与索引同步<a class="heading-anchor" href="#5-召回链路与索引同步" aria-label="本节链接">#</a></h2>
 <p>检索流程：查询 Query 并行送入向量检索通道与 BM25 检索通道；同时读取 <code>index.json</code>，基于状态、类型、重要性完成前置过滤；两路检索候选集合合并去重后，执行加权混合重排，最终交由 Injector 模块处理。</p>
 <p>记忆写入依旧沿用原有巩固流水线；单次运行结束之后新增索引同步步骤：</p>
 <figure><a class="zoom" href="../../assets/dreaming-memory-index-sync.png" aria-label="查看大图"><img src="../../assets/dreaming-memory-index-sync.png" alt="index.json 真相源与派生索引同步关系"></a><figcaption>图 2 · index.json 真相源与派生索引同步关系</figcaption></figure>
@@ -89,7 +89,7 @@
 <li><code>remote</code>：对接任意兼容 OpenAI 规范的远程 Embedding 接口。</li>
 </ul>
 <p>enabled 状态由 mode 参数推导，设置为 <code>off</code> 即完全关闭语义能力。</p>
-<h2 id="算法实现细节">算法实现细节<a class="heading-anchor" href="#算法实现细节" aria-label="本节链接">#</a></h2>
+<h2 id="6-算法实现细节">6. 算法实现细节<a class="heading-anchor" href="#6-算法实现细节" aria-label="本节链接">#</a></h2>
 <h3 id="向量召回-bge-模型与余弦相似度">向量召回：BGE 模型与余弦相似度<a class="heading-anchor" href="#向量召回-bge-模型与余弦相似度" aria-label="本节链接">#</a></h3>
 <p>BGE（BAAI General Embedding）将自然语言文本映射为固定维度稠密向量。本项目默认选用轻量的 <code>bge-small-zh-v1.5</code>，对硬件资源友好，适合本地设备部署。服务对外暴露标准 Embedding 接口。客户端处理文本遵循如下规则：</p>
 <p>Query 查询文本添加检索指令前缀：</p>
@@ -114,7 +114,7 @@
 <p>若两路检索均无候选结果，直接回退 importance 降序排序，对齐升级前行为，方便回归测试。</p>
 <h3 id="记忆注入逻辑">记忆注入逻辑<a class="heading-anchor" href="#记忆注入逻辑" aria-label="本节链接">#</a></h3>
 <p>Injector 依旧仅注入重排后 top-k 条记忆，不会把完整记忆库全部塞进 Prompt。每条注入记忆携带 type、importance 与最终重排 score。本项目记忆单元本身就是精简 content，没有做长文档分块，因此没有采用 Contextual Retrieval 的 Chunk 扩写方案；保留 type 和来源字段用于问题定位追溯。</p>
-<h2 id="和向量数据库记忆方案的边界">和向量数据库记忆方案的边界<a class="heading-anchor" href="#和向量数据库记忆方案的边界" aria-label="本节链接">#</a></h2>
+<h2 id="7-和向量数据库记忆方案的边界">7. 和向量数据库记忆方案的边界<a class="heading-anchor" href="#7-和向量数据库记忆方案的边界" aria-label="本节链接">#</a></h2>
 <p>系列第一篇就提出一个观点：不应该直接把向量数据库当作 Agent 记忆本体。引入 Embedding 之后边界依旧清晰：</p>
 <ol>
 <li>真相源是结构化、可 Git 版本管理的 <code>index.json</code>，而非向量文件；</li>
@@ -123,7 +123,7 @@
 <li>送入 Prompt 之前，检索结果已经经过 type/status/importance 前置过滤，不是向量 ANN 裸输出结果。</li>
 </ol>
 <p>向量在这里只承担检索通道，记忆本体仍然保存在结构化 JSON 中。</p>
-<h2 id="升级前后对比">升级前后对比<a class="heading-anchor" href="#升级前后对比" aria-label="本节链接">#</a></h2>
+<h2 id="8-升级前后对比">8. 升级前后对比<a class="heading-anchor" href="#8-升级前后对比" aria-label="本节链接">#</a></h2>
 <table>
 <thead>
 <tr>
@@ -154,7 +154,7 @@
 </tr>
 </tbody></table>
 <p>前两篇解决「如何可靠写入记忆」，本篇补齐「如何针对当前问题召回记忆」。克制的写入、完整可追溯原始记录、具备软纠错能力，再加上精准的检索召回，共同组成 Agent 完整长期记忆闭环。</p>
-<h2 id="参考资料">参考资料<a class="heading-anchor" href="#参考资料" aria-label="本节链接">#</a></h2>
+<h2 id="9-参考资料">9. 参考资料<a class="heading-anchor" href="#9-参考资料" aria-label="本节链接">#</a></h2>
 <ol>
 <li><a href="../dreaming-memory/">dsh-dreaming-memory：给 Agent 装上离线长期记忆的 Harness 插件(1)</a></li>
 <li><a href="../dreaming-memory-safety/">dsh-dreaming-memory：给后台记忆整理加上中断、费用熔断与审计日志(2)</a></li>

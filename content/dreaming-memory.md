@@ -8,13 +8,13 @@ summary: 借鉴 songe 的空闲巩固思路，不改模型权重，把对话整�
 
 > **摘要**：本地离线运行的记忆整理插件，不改模型权重。在电脑空闲时读取 DSH 聊天记录，脱敏抽取后写成 `index.json`（真相源）和 `memory.md`（可读视图），下次对话时按需注入。核心链路已完成（M1–M4），空闲调度与适配器协议尚未完成（M5–M6）。
 
-## 概述
+## 1. 概述
 
 [dsh-dreaming-memory](https://github.com/Leibgo/dsh-dreaming-memory) 是一个本地离线运行的记忆整理插件。在电脑空闲时，它增量读取 DeepSeek Harness（DSH）的聊天记录，脱敏后抽取重要信息，写进可读、可版本控制、可人工审核的文件，下次对话时按需注入上下文。
 
 它不训练模型，不改权重，不训练 LoRA。产物是两份文件：`index.json` 是唯一真相源，`memory.md` 是从它渲染出来的派生视图。两者都能用 git 追踪、diff、回滚。
 
-## 设计动机
+## 2. 设计动机
 
 上一篇 [Agent 记忆架构](../agent-memory-architecture/) 把记忆分成三层：短期记忆是工作台，长期记忆是笔记本，原始对话是底稿。三层各有用途，不能混为一谈。
 
@@ -30,7 +30,7 @@ summary: 借鉴 songe 的空闲巩固思路，不改模型权重，把对话整�
 
 dsh-dreaming-memory 正是围绕这四条设计的：不做向量检索，不做滚动摘要，在 Agent 空闲时离线读取原始对话，抽取结构化事实，写进可审计的文件。
 
-## 灵感来源：songe 的空闲巩固
+## 3. 灵感来源：songe 的空闲巩固
 
 [songe](https://github.com/sous-labs/songe) 是一个本地模型训练引擎。它在 Agent 和模型服务器之间架一层 OpenAI 兼容代理，录制所有对话；Agent 空闲时把对话变成 lessons，生成 practice 场景，自蒸馏训练一个 LoRA adapter，再用你自己的对话做校验——只有新版本比旧版本更好才会启用。
 
@@ -56,7 +56,7 @@ dsh-dreaming-memory 借了它的"空闲巩固"外壳，换了一个内核：不�
 
 收益是零 GPU 门槛、完全可读的产物、精确到单条记忆的溯源与回滚；代价是记忆不改变模型本身的能力，只改变每次对话注入的上下文。
 
-## 架构
+## 4. 架构
 
 整体是一条单向 pipeline，从原始会话日志流到注入上下文：
 
@@ -99,7 +99,7 @@ Writer 只写 `index.json`，`memory.md` 每次从它重新渲染。直接修改
 
 其中三个字段需要单独说明：`id` 用 `hash(type:content)` 生成，重复抽取同一条信息不会产生新 id，保证幂等；`source_refs` 指向原始对话消息，能溯源到具体哪一条；`conflicts_with` 让两条矛盾的记忆互相指向。
 
-## 关键设计取舍
+## 5. 关键设计取舍
 
 以下四条决定了它与"向量库 + 滚动摘要"方案的差异。
 
@@ -119,7 +119,7 @@ Writer 只写 `index.json`，`memory.md` 每次从它重新渲染。直接修改
 
 Extractor 的输出必须符合 `schemas/memory.schema.json`：type 只能是六种枚举之一，confidence 必须在 [0, 1]。不支持 JSON mode 的模型依靠 prompt 约束和容错解析（去除 fence、提取 `[...]` 片段）兜底。
 
-## 实现进度
+## 6. 实现进度
 
 核心链路已经可运行：读日志 → 脱敏 → 抽取 → 打分 → 去重 → 写入 → 注入。六个里程碑中已完成前四项。
 
@@ -143,7 +143,7 @@ Extractor 的输出必须符合 `schemas/memory.schema.json`：type 只能是六
 
 两层相互独立。pipeline 本身是 CLI，可以直接 `python -m dreaming --config config.yaml run --once` 运行，不依赖 DSH 插件机制。JS 层的存在只是因为插件体系要求：要在侧边栏提供面板、通过按钮触发、在 UI 中修改配置，就需要按 Host/Client 插件规范编写 JS。脱离 DSH 后 JS 层没有意义，但 pipeline 仍可通过命令行运行。
 
-## 后续工作
+## 7. 后续工作
 
 后续工作分为三部分：运行安全、检索质量、巩固质量。
 
@@ -172,7 +172,7 @@ Extractor 的输出必须符合 `schemas/memory.schema.json`：type 只能是六
 
 这也是上一篇"把 LLM-as-judge 当最终裁决"陷阱的边界——LLM 判断可以使用，但不能作为唯一裁决，需要与 `source_refs` 溯源、人工审核配合使用。
 
-## 参考资料
+## 8. 参考资料
 
 - [Agent 记忆架构（上一篇）](../agent-memory-architecture/)
 - [songe · A training engine for your local model](https://github.com/sous-labs/songe)
