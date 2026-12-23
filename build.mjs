@@ -425,7 +425,7 @@ for (const post of articles) {
   const back = post.topic
     ? `<a class="back" href="../../tech/${post.topic}/">← ${escape(topics[post.topic].label)}</a>`
     : `<a class="back" href="../../${post.category}/">← ${category}</a>`;
-  const body = `<article class="post">${back}<header class="post-head"><p class="post-kicker">${kicker}</p><h1>${escape(post.title)}</h1><p class="post-deck">${escape(post.summary)}</p>${post.example ? '<p class="example">这是一篇用于展示网站的示例文章。</p>' : ''}</header>${cover}<div class="prose">${post.body}</div></article>`;
+  const body = `<article class="post">${back}<header class="post-head"><p class="post-kicker">${kicker}</p><h1>${escape(post.title)}</h1>${post.hidesummary === 'true' ? '' : `<p class="post-deck">${escape(post.summary)}</p>`}${post.example ? '<p class="example">这是一篇用于展示网站的示例文章。</p>' : ''}</header>${cover}<div class="prose">${post.body}</div></article>`;
   pages.set(`posts/${post.slug}/index.html`, page({title:post.title, description:post.summary, root:'../../', body, lightbox:true, progress:true, runningHead:post.title, math:post.math}));
 }
 

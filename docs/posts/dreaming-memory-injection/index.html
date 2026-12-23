@@ -24,7 +24,7 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/dsh/">← DSH</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/dsh/">DSH</a><span aria-hidden="true">·</span><time datetime="2026-12-21">2026 年 12 月 21 日</time><span aria-hidden="true">·</span><span>约 9 分钟</span></p><h1>dsh-dreaming-memory：长期记忆会话注入实践（4）</h1><p class="post-deck">打通记忆落地会话的最后一公里：通过 scope 划分常驻画像层与按需检索层，利用 applies_when 在写入阶段完成场景索引扩展，基于 agent/pre-step 实现自动注入与会话级去重，并配套 memory_search 工具按需深挖。</p></header><div class="prose"><h2 id="把长期记忆注入对话-双层注入-场景扩展与按需检索">把长期记忆注入对话：双层注入、场景扩展与按需检索<a class="heading-anchor" href="#把长期记忆注入对话-双层注入-场景扩展与按需检索" aria-label="本节链接">#</a></h2><blockquote>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/dsh/">← DSH</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/dsh/">DSH</a><span aria-hidden="true">·</span><time datetime="2026-12-21">2026 年 12 月 21 日</time><span aria-hidden="true">·</span><span>约 9 分钟</span></p><h1>dsh-dreaming-memory：长期记忆会话注入实践（4）</h1></header><div class="prose"><blockquote>
 <p>这是「dsh-dreaming-memory」系列的第四篇。前三篇分别解决了记忆的离线巩固、后台运行的安全保障与混合检索召回；本篇补齐最后一环——<strong>如何让检索到的记忆真正进入用户眼前的这轮对话</strong>。</p>
 </blockquote>
 <h2 id="一-这篇要解决什么">一、这篇要解决什么<a class="heading-anchor" href="#一-这篇要解决什么" aria-label="本节链接">#</a></h2>
