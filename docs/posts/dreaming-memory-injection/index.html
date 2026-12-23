@@ -24,7 +24,10 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/dsh/">← DSH</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/dsh/">DSH</a><span aria-hidden="true">·</span><time datetime="2026-12-21">2026 年 12 月 21 日</time><span aria-hidden="true">·</span><span>约 9 分钟</span></p><h1>dsh-dreaming-memory：长期记忆会话注入实践（4）</h1></header><div class="prose"><h2 id="一-问题背景-记忆注入会话的最后一公里">一、问题背景：记忆注入会话的最后一公里<a class="heading-anchor" href="#一-问题背景-记忆注入会话的最后一公里" aria-label="本节链接">#</a></h2>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/dsh/">← DSH</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/dsh/">DSH</a><span aria-hidden="true">·</span><time datetime="2026-12-21">2026 年 12 月 21 日</time><span aria-hidden="true">·</span><span>约 9 分钟</span></p><h1>dsh-dreaming-memory：长期记忆会话注入实践（4）</h1></header><div class="prose"><blockquote>
+<p>这是「dsh-dreaming-memory」系列的第四篇。前三篇分别解决了记忆的离线巩固、后台运行的安全保障与混合检索召回；本篇补齐最后一环——<strong>如何让检索到的记忆真正进入用户眼前的这轮对话</strong>。</p>
+</blockquote>
+<h2 id="一-问题背景-记忆注入会话的最后一公里">一、问题背景：记忆注入会话的最后一公里<a class="heading-anchor" href="#一-问题背景-记忆注入会话的最后一公里" aria-label="本节链接">#</a></h2>
 <p>一个带长期记忆的 Agent，大致需要走完四步：把对话中的信息抽取成记忆，安全地存储下来，在需要时检索出来，最后将其注入模型正在处理的这轮对话。</p>
 <p>前三篇已经完成了前三步：记忆能够被抽取、被安全存储，也能通过语义与关键词的混合检索被召回。但至此，记忆仍然只停留在命令行工具的输出中——在终端执行一条命令即可看到，而在用户与 Agent 的正常对话中，它并未出现在任何位置。</p>
 <p>本篇处理的正是这&quot;最后一公里&quot;，核心是三个问题：</p>
