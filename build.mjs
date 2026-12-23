@@ -374,10 +374,11 @@ const home = `<section class="hero-stage"><div class="hero-block"><div class="he
     </div>
   </div>
 </div>
-    ${axis}</div>
+</div>
   <div class="hero-tail" aria-hidden="true"></div>
 </section>
-<section class="recent" aria-labelledby="topics-title"><div class="section-head"><h2 id="topics-title">专题</h2><a href="tech/">技术笔记 <span aria-hidden="true">↗</span></a></div><div class="article-list">${topicEntries('./')}</div></section>`;
+<section class="recent" aria-labelledby="topics-title"><div class="section-head"><h2 id="topics-title">专题</h2><a href="tech/">技术笔记 <span aria-hidden="true">↗</span></a></div><div class="article-list">${topicEntries('./')}</div></section>
+<div class="hero-axis-dock">${axis}</div>`;
 
 const pages = new Map([['index.html', page({current:'home', root:'./', body:home})]]);
 for (const [key, {label, description}] of Object.entries(categories)) {

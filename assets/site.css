@@ -173,10 +173,15 @@ button { font: inherit; }
 @keyframes axis-ride { from { left: 0; } to { left: calc(var(--now) - 24px); } }
 @keyframes axis-fill { from { transform: scaleX(0); } to { transform: scaleX(var(--now-ratio)); } }
 @supports (animation-timeline: scroll()) {
-  .axis-rider { animation: axis-ride linear both; animation-timeline: scroll(root block); animation-range: 40px 280px; }
-  .axis-past { animation: axis-fill linear both; animation-timeline: scroll(root block); animation-range: 40px 280px; }
+  .axis-rider { animation: axis-ride linear both; animation-timeline: scroll(root block); animation-range: 0% 100%; }
+  .axis-past { animation: axis-fill linear both; animation-timeline: scroll(root block); animation-range: 0% 100%; }
 }
-@media (min-width: 900px) { .hero-axis { display: block; } }
+.hero-axis-dock { display: none; }
+@media (min-width: 900px) {
+  .hero-axis-dock { position: fixed; right: 0; bottom: 0; left: 0; z-index: 20; display: block; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); }
+  .hero-axis-dock .hero-axis { display: block; width: min(1160px, calc(100% - 80px)); margin-inline: auto; }
+  .home-main { padding-bottom: 9.5rem; }
+}
 /* Single static poster card; no slide switching. */
 .hero-track { display: flex; width: 100%; }
 .hero-slide { position: relative; flex: 0 0 100%; min-height: clamp(450px, 40vw, 520px); overflow: hidden; }
