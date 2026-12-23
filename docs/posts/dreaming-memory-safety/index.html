@@ -27,7 +27,7 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/dsh/">← DSH</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/dsh/">DSH</a><span aria-hidden="true">·</span><time datetime="2026-12-14">2026 年 12 月 14 日</time><span aria-hidden="true">·</span><span>约 6 分钟</span></p><h1>dsh-dreaming-memory：给后台记忆整理加上中断、费用熔断与审计日志(2)</h1><p class="post-deck">给空闲跑的记忆整理任务装三道闸：批次边界中断、费用熔断和审计日志，停得下来、算得清、查得到</p></header><figure class="post-cover"><a class="zoom" href="../../assets/dreaming-memory-safety.png" aria-label="查看大图"><img src="../../assets/dreaming-memory-safety.png" alt="dsh-dreaming-memory：给后台记忆整理加上中断、费用熔断与审计日志(2)"></a></figure><div class="prose"><blockquote>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/dsh/">← DSH</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/dsh/">DSH</a><span aria-hidden="true">·</span><time datetime="2026-12-14">2026 年 12 月 14 日</time><span aria-hidden="true">·</span><span>约 6 分钟</span></p><h1>dsh-dreaming-memory：给后台记忆整理加上中断、费用熔断与审计日志(2)</h1></header><div class="prose"><blockquote>
 <p><strong>摘要</strong>：给 dreaming-memory 的 Agent 离线记忆整理流水线增加批次边界中断、Token 预算熔断、jsonl 审计日志，支持安全后台自动跑。</p>
 </blockquote>
 <p><a href="../dreaming-memory/">上一篇</a> 我们打通了 Agent 离线记忆整理的完整执行链路。但当时的流水线有个硬伤：一旦启动就会一口气跑完，中途没有可靠的停止手段。后续这套任务要交给系统空闲调度自动运行——用户不在、后台悄悄跑、不断调用外部LLM接口、还会直接修改本地记忆文件。放任这样裸跑风险很高。</p>
@@ -41,6 +41,7 @@
 <li><strong>可追溯审计</strong>：当某次任务跑了很久，我们需要知道它到底做了什么。只靠终端日志不行，进程重启日志就全部丢失。</li>
 </ol>
 <p>这三个诉求，最终收敛到同一个位置：<strong>每一批次处理完成的边界点</strong>。</p>
+<figure><a class="zoom" href="../../assets/dreaming-memory-safety.png" aria-label="查看大图"><img src="../../assets/dreaming-memory-safety.png" alt="dsh-dreaming-memory 运行安全层：中断信号、预算熔断与审计日志挂在批次边界"></a><figcaption>图 1 · dsh-dreaming-memory 运行安全层：中断信号、预算熔断与审计日志挂在批次边界</figcaption></figure>
 <h2 id="2-在批次边界实现安全中断">2. 在批次边界实现安全中断<a class="heading-anchor" href="#2-在批次边界实现安全中断" aria-label="本节链接">#</a></h2>
 <p>流水线的最小处理单元是批次：读取一批聊天消息、抽取记忆、写入<code>index.json</code>、向前推进读取游标cursor。这四步中间不存在安全可恢复的中间状态，所以安全校验只能放在每一批次处理完毕之后。剩下的就是一个纯粹的先后顺序问题：<strong>游标到底在校验之前推进，还是之后？</strong></p>
 <p>核心执行逻辑简化如下：</p>

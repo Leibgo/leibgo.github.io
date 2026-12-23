@@ -4,7 +4,7 @@ date: 2026-12-14
 category: tech
 topic: dsh
 summary: 给空闲跑的记忆整理任务装三道闸：批次边界中断、费用熔断和审计日志，停得下来、算得清、查得到
-cover: dreaming-memory-safety.png
+hidesummary: true
 ---
 
 > **摘要**：给 dreaming-memory 的 Agent 离线记忆整理流水线增加批次边界中断、Token 预算熔断、jsonl 审计日志，支持安全后台自动跑。
@@ -24,6 +24,8 @@ cover: dreaming-memory-safety.png
 3. **可追溯审计**：当某次任务跑了很久，我们需要知道它到底做了什么。只靠终端日志不行，进程重启日志就全部丢失。
 
 这三个诉求，最终收敛到同一个位置：**每一批次处理完成的边界点**。
+
+![dsh-dreaming-memory 运行安全层：中断信号、预算熔断与审计日志挂在批次边界](../../assets/dreaming-memory-safety.png)
 
 ## 2. 在批次边界实现安全中断
 
