@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="串联 PVC 绑定、CSI Node 创建 Mount Pod、FUSE 节点挂载与容器目录映射，讲清训练进程读写 JuiceFS 的完整链路与排障路径">
+  <meta name="color-scheme" content="light dark">
+  <title>从 PVC 到一次 read()：Kubernetes 里的 JuiceFS 是怎么跑起来的？ · SHENHUA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="../../assets/site.css?v=19ac38d14372">
+  <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
+  <script src="../../assets/theme.js" defer></script>
+  <script src="../../assets/lightbox.js?v=419728a3721b" defer></script>
+</head>
+<body>
+  <div class="read-progress" aria-hidden="true"></div>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <div class="header-brand"><a class="site-brand" href="../../" aria-label="LEIBGO SHENHUA 首页"><span class="brand-word" aria-hidden="true"><span class="brand-char brand-lead">L</span><span class="brand-char" data-drop style="animation-range: 250px 330px">E</span><span class="brand-char" data-drop style="animation-range: 230px 310px">I</span><span class="brand-char">B</span><span class="brand-char" data-drop style="animation-range: 190px 270px">G</span><span class="brand-char" data-drop style="animation-range: 170px 250px">O</span><span class="brand-char brand-rule">|</span><span class="brand-char">S</span><span class="brand-char">H</span><span class="brand-char" data-drop style="animation-range: 90px 170px">E</span><span class="brand-char" data-drop style="animation-range: 70px 150px">N</span><span class="brand-char" data-drop style="animation-range: 50px 130px">H</span><span class="brand-char" data-drop style="animation-range: 30px 110px">U</span><span class="brand-char" data-drop style="animation-range: 10px 90px">A</span></span></a><p class="running-head" aria-hidden="true">从 PVC 到一次 read()：Kubernetes 里的 JuiceFS 是怎么跑起来的？</p></div>
+      <nav class="site-nav" id="site-nav" aria-label="主导航"><a href="../../">首页</a><a href="../../life/">生活记录</a><a href="../../tech/">技术笔记</a><a href="../../archive/">归档</a><a href="../../about/">关于我</a></nav>
+      <div class="header-actions">
+        <button id="theme-toggle" class="icon-button" type="button" hidden>☾</button>
+        <button id="nav-toggle" class="icon-button nav-toggle" type="button" aria-label="展开导航" aria-controls="site-nav" aria-expanded="false" hidden><span aria-hidden="true">☰</span></button>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/ai-storage/">← AI 存储</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><span aria-hidden="true">·</span><time datetime="2026-12-25">2026 年 12 月 25 日</time><span aria-hidden="true">·</span><span>约 8 分钟</span></p><h1>从 PVC 到一次 read()：Kubernetes 里的 JuiceFS 是怎么跑起来的？</h1><p class="post-deck">串联 PVC 绑定、CSI Node 创建 Mount Pod、FUSE 节点挂载与容器目录映射，讲清训练进程读写 JuiceFS 的完整链路与排障路径</p></header><div class="prose"><p>训练 Pod 的 YAML 里只写了一个 PVC 名称和一个挂载路径。容器启动之后，训练程序就可以直接打开 <code>/data/model.bin</code>。翻遍业务容器的启动脚本，却找不到一行 <code>juicefs mount</code>。</p>
+<p>那谁执行了挂载？上一篇讲到的 FUSE 用户态进程又跑在哪里？</p>
+<p>在<a href="../../posts/kubernetes-storage-volume-csi/">《Kubernetes 存储：Volume、PV、PVC 与 CSI》</a>里，我们从 Kubernetes 的视角，讲到了卷如何交给容器使用。在<a href="../../posts/ai-storage-fuse-csi-alluxio/">《AI 存储中的 FUSE、CSI 与 Alluxio》</a>里，我们从一次文件访问出发，讲到了内核如何把请求交给用户态进程。</p>
+<p>这次把两条链路接起来。沿用前文的 JuiceFS + TiKV + SeaweedFS 架构，采用 JuiceFS CSI 的独立 Mount Pod 模式。训练程序直接访问 JuiceFS，暂不引入 Alluxio 缓存层。</p>
+<h2 id="一-先看全图-同一个进程-两个阶段">一、先看全图：同一个进程，两个阶段<a class="heading-anchor" href="#一-先看全图-同一个进程-两个阶段" aria-label="本节链接">#</a></h2>
+<figure><a class="zoom" href="../../assets/juicefs-pv-csi-fuse.png" aria-label="查看大图"><img src="../../assets/juicefs-pv-csi-fuse.png" alt="从 PV 与 PVC 绑定、节点 FUSE 挂载、容器目录映射，到训练进程通过内核访问 JuiceFS 的完整流程"></a><figcaption>图 1 · 从 PV 与 PVC 绑定、节点 FUSE 挂载、容器目录映射，到训练进程通过内核访问 JuiceFS 的完整流程</figcaption></figure>
+<p><em>图 1 · 橙色虚线表示资源绑定和挂载操作，蓝色实线表示文件请求与响应。</em></p>
+<p>读图时可以先找到右侧的 <strong>Mount Pod</strong>。它和业务 Pod 在同一台 Worker Node 上，里面运行着 JuiceFS 客户端。</p>
+<p>顺着橙色箭头看，JuiceFS 客户端建立了 FUSE 挂载。顺着蓝色箭头看，业务程序读写文件时，请求又回到了这个客户端。<strong>挂载完成之后，JuiceFS 进程还要继续运行，因为它负责处理这个挂载点上的文件请求。</strong></p>
+<p>接下来用一个训练任务走一遍。</p>
+<h2 id="二-pvc-已经-bound-文件系统挂在哪里">二、PVC 已经 Bound，文件系统挂在哪里？<a class="heading-anchor" href="#二-pvc-已经-bound-文件系统挂在哪里" aria-label="本节链接">#</a></h2>
+<p>假设训练任务要从 <code>/data</code> 加载模型，再把训练结果写回同一个目录。Pod 的存储配置可以简化成下面这段。</p>
+<pre><code class="language-yaml">spec:
+  containers:
+    - name: trainer
+      image: example/trainer:v1
+      volumeMounts:
+        - name: training-data
+          mountPath: /data
+  volumes:
+    - name: training-data
+      persistentVolumeClaim:
+        claimName: training-pvc
+</code></pre>
+<p>从容器往回读，<code>mountPath</code> 指定容器内的入口 <code>/data</code>，<code>training-data</code> 把这个入口关联到 Pod 声明的卷，<code>claimName</code> 再把卷关联到 PVC。</p>
+<p>假设 <code>training-pvc</code> 已经与 <code>juicefs-pv-01</code> 绑定，后者对应 JuiceFS 文件系统中的 <code>/datasets/train</code> 目录。到这里，Kubernetes 已经确定了该用哪份存储。</p>
+<p><strong>仅凭 Bound，还无法回答文件系统挂在哪台机器上。</strong> 举个例子，使用立即绑定策略时，即使训练 Pod 还没有创建，PVC 也可以处于 Bound 状态。连训练任务将在哪台机器上运行都还不知道，自然也就无法从这个状态判断节点挂载是否完成。</p>
+<p>前文介绍过的两种供给方式，在这里汇合。</p>
+<ul>
+<li><strong>静态供给</strong>。管理员提前准备存储目录并创建 PV，Kubernetes 为 PVC 匹配合适的 PV。</li>
+<li><strong>动态供给</strong>。外部供给器（external-provisioner）调用 CSI Controller 的 <code>CreateVolume</code>。在常见的 JuiceFS 子目录模式下，驱动在已有文件系统中准备卷目录，供给器根据返回结果创建 PV，随后完成绑定。</li>
+</ul>
+<p>如果 StorageClass 使用 <code>WaitForFirstConsumer</code>，绑定会结合使用该 PVC 的 Pod 的调度需求进行。无论采用哪种策略，等到 kubelet 为这个 Pod 挂载卷时，PVC 与 PV 的对应关系都已经确定。</p>
+<h2 id="三-第一次挂载-节点上的-fuse-文件系统从哪里来">三、第一次挂载：节点上的 FUSE 文件系统从哪里来？<a class="heading-anchor" href="#三-第一次挂载-节点上的-fuse-文件系统从哪里来" aria-label="本节链接">#</a></h2>
+<p>假设训练 Pod 被调度到 Node A，这台节点上还没有可以复用的挂载。</p>
+<h3 id="3-1-kubelet-找到-csi-node">3.1 kubelet 找到 CSI Node<a class="heading-anchor" href="#3-1-kubelet-找到-csi-node" aria-label="本节链接">#</a></h3>
+<p>Node A 上的 kubelet 根据 Pod 引用的 PVC 找到 PV，从 PV 的 CSI 配置中获知驱动名称和卷标识。准备把卷发布到 Pod 的目标路径时，kubelet 调用本机 JuiceFS CSI Node 的 <code>NodePublishVolume</code> 接口。</p>
+<p>这里有一个容易混淆的地方。动态供给时，CSI Controller 已经为卷准备了目录。现在 kubelet 仍然需要调用 CSI Node，因为远端文件系统里有了这个目录，Node A 上的 Linux 内核还需要一个访问它的入口。</p>
+<h3 id="3-2-csi-node-创建-mount-pod">3.2 CSI Node 创建 Mount Pod<a class="heading-anchor" href="#3-2-csi-node-创建-mount-pod" aria-label="本节链接">#</a></h3>
+<p>CSI Node 在 Node A 上创建 Mount Pod。这个 Pod 运行的 JuiceFS 客户端，就是前文讲 FUSE 时提到的用户态文件系统进程。</p>
+<p>假设暂时把 Kubernetes 放到一边，在一台 Linux 机器上手动挂载 JuiceFS，操作大致如下。</p>
+<pre><code class="language-bash">juicefs mount &lt;META-URL&gt; /jfs/volume-001
+</code></pre>
+<p>这里用示意路径说明挂载关系。实际路径、认证信息和挂载选项由驱动配置决定。</p>
+<p>客户端通过 <code>/dev/fuse</code> 与节点内核建立通信，完成 FUSE 挂载。挂载最初发生在 Mount Pod 的挂载命名空间中，借助挂载传播，宿主机也能看到这个挂载点。</p>
+<p><strong>挂载传播解决了第一个跨容器问题。</strong> Mount Pod 里执行的挂载，宿主机也能使用。接下来还要决定，业务容器能看到文件系统里的哪一部分。</p>
+<h2 id="四-第二次挂载-为什么业务容器里只看到-data">四、第二次挂载：为什么业务容器里只看到 /data？<a class="heading-anchor" href="#四-第二次挂载-为什么业务容器里只看到-data" aria-label="本节链接">#</a></h2>
+<p>沿用上面的例子，假设第一次挂载暴露的是 JuiceFS 文件系统根目录，而这个 PV 只分配了其中的 <code>/datasets/train</code> 子目录。</p>
+<p>CSI Node 等待挂载就绪后，把对应的子目录通过 Bind Mount 绑定到 kubelet 为业务 Pod 准备的卷路径。创建业务容器时，容器运行时再按照 <code>volumeMounts</code> 的声明，把这个卷路径挂到容器的 <code>/data</code>。</p>
+<p>跟踪同一个模型文件，就能看清这些路径的关系。</p>
+<table>
+<thead>
+<tr>
+<th>从哪里看</th>
+<th>同一个文件的路径</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>JuiceFS 文件系统内部</td>
+<td><code>/datasets/train/model.bin</code></td>
+</tr>
+<tr>
+<td>Node A 上的 FUSE 挂载点下</td>
+<td><code>/jfs/volume-001/datasets/train/model.bin</code></td>
+</tr>
+<tr>
+<td>kubelet 为业务 Pod 准备的卷目录下</td>
+<td><code>&lt;Pod 卷路径&gt;/model.bin</code></td>
+</tr>
+<tr>
+<td>训练容器内部</td>
+<td><code>/data/model.bin</code></td>
+</tr>
+</tbody></table>
+<p>这也解释了为什么训练代码里看不到 <code>/datasets/train</code>。容器的 <code>/data</code> 已经对应这个子目录，程序只需要写出相对它的文件名。</p>
+<p>这里说的<strong>两次挂载</strong>，是按用途划分的两个阶段。第一次通过 FUSE 建立文件系统访问能力，第二次把选定的目录交给业务容器。底层可能涉及挂载传播、Bind Mount 和容器运行时的多次挂载操作。目录映射本身不会复制模型文件，也不需要在训练容器里再启动一个 JuiceFS 客户端。</p>
+<h2 id="五-一次-read-怎么就到了另一个-pod">五、一次 read()，怎么就到了另一个 Pod？<a class="heading-anchor" href="#五-一次-read-怎么就到了另一个-pod" aria-label="本节链接">#</a></h2>
+<p>现在训练进程执行下面的代码，读取模型文件开头的 1 MiB。</p>
+<pre><code class="language-python">with open(&quot;/data/model.bin&quot;, &quot;rb&quot;) as model:
+    header = model.read(1024 * 1024)
+</code></pre>
+<p>业务 Pod 和 Mount Pod 各自看到的目录可以不同，但它们共享 Node A 的 Linux 内核。前面建立的目录映射一直指向同一个 FUSE 文件系统，内核能够据此找到对应的 FUSE 连接。</p>
+<p>以相关缓存都未命中的情况为例，忽略预读和并发请求，整个过程可以分成五步。</p>
+<ol>
+<li><strong>解析路径。</strong> 训练进程打开文件，内核的虚拟文件系统（VFS）沿着 <code>/data</code> 查找 <code>model.bin</code>，识别出它属于前面挂载的 FUSE 文件系统。</li>
+<li><strong>交给用户态。</strong> 对于需要客户端处理的查找、打开和读取操作，内核 FUSE 模块通过相应的 FUSE 连接发送请求。Mount Pod 中的 JuiceFS 进程通过 <code>/dev/fuse</code> 接收请求。</li>
+<li><strong>查询元数据。</strong> JuiceFS 从 TiKV 获取目录项、文件属性以及所需文件区间对应的数据块信息。</li>
+<li><strong>读取内容。</strong> JuiceFS 根据映射关系，从 SeaweedFS 对象存储中读取相应的数据块，取出应用需要的字节。</li>
+<li><strong>返回结果。</strong> JuiceFS 通过 FUSE 将结果交回内核，训练进程拿到读取的数据。</li>
+</ol>
+<p>这里没有业务 Pod 主动连接 Mount Pod 的网络请求。两个进程之间传递文件请求的是节点内核。真正需要通过网络访问 TiKV 和 SeaweedFS 的，是 JuiceFS 客户端。</p>
+<p>再读一次相同的数据，路径可能更短。命中内核页缓存时，内核可以直接返回数据。命中 JuiceFS 客户端的数据缓存时，客户端也可以省去相应的对象存储读取。因此，应用调用一次 <code>read()</code>，不能直接换算成一次 TiKV 查询和一次 SeaweedFS 下载。</p>
+<h2 id="六-训练完成后-写入-checkpoint-又发生了什么">六、训练完成后，写入 checkpoint 又发生了什么？<a class="heading-anchor" href="#六-训练完成后-写入-checkpoint-又发生了什么" aria-label="本节链接">#</a></h2>
+<p>假设训练程序要把已经序列化好的模型参数 <code>checkpoint_bytes</code> 写入新文件。</p>
+<pre><code class="language-python">import os
+
+with open(&quot;/data/checkpoint.bin&quot;, &quot;wb&quot;) as checkpoint:
+    checkpoint.write(checkpoint_bytes)
+    checkpoint.flush()
+    os.fsync(checkpoint.fileno())
+</code></pre>
+<p>写入与读取共用同一套挂载关系。区别在于，客户端要同时处理新产生的文件内容，以及这些内容在文件中的位置。</p>
+<p>以 JuiceFS 社区版默认未开启客户端 <code>writeback</code> 的情况为例，简化后的流程如下。</p>
+<ol>
+<li>创建文件时，JuiceFS 在 TiKV 中建立目录项和文件元数据。</li>
+<li>写请求经内核和 FUSE 到达客户端，客户端先在内存缓冲区中组织数据。</li>
+<li>刷写时，客户端将数据拆分成块并上传到 SeaweedFS，再把相应的文件区间与数据块映射更新到 TiKV。</li>
+<li>应用调用 <code>fsync()</code> 时，等待文件系统完成相应的同步操作，并检查是否有错误。</li>
+</ol>
+<p>这里特意写出了 <code>flush()</code> 和 <code>fsync()</code>。前者把 Python 自己缓冲的数据交给操作系统，后者向文件系统请求同步。<strong>单看一次 <code>write()</code> 成功返回，还无法断定 checkpoint 已经完整上传到对象存储。</strong> 如果启用了客户端 <code>writeback</code>，还需要结合本地缓存和异步上传策略判断远端持久化进度。</p>
+<h2 id="七-把流程倒过来看-为什么-pvc-正常-训练任务却读不到数据">七、把流程倒过来看：为什么 PVC 正常，训练任务却读不到数据？<a class="heading-anchor" href="#七-把流程倒过来看-为什么-pvc-正常-训练任务却读不到数据" aria-label="本节链接">#</a></h2>
+<p>假设训练任务报错，第一眼看到 PVC 仍然是 Bound。沿着前面这张图，可以继续缩小排查范围。</p>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>优先检查</th>
+<th>想确认的问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>PVC 一直 Pending</td>
+<td>PVC 事件、StorageClass、供给器</td>
+<td>在等待消费它的 Pod，还是供给或匹配失败？</td>
+</tr>
+<tr>
+<td>PVC 已 Bound，Pod 出现 FailedMount</td>
+<td>Pod 事件、对应节点的 CSI Node 和 Mount Pod 日志</td>
+<td>客户端是否启动，FUSE 挂载和卷路径绑定是否成功？</td>
+</tr>
+<tr>
+<td>容器已启动，目录里没有预期文件</td>
+<td>容器挂载信息、PV 对应子目录、应用使用的路径</td>
+<td>容器看到的是否就是训练数据所在的目录？</td>
+</tr>
+<tr>
+<td>原本读写正常，运行中突然卡住</td>
+<td>Mount Pod 状态、FUSE 连接、TiKV 和 SeaweedFS 的延迟与错误</td>
+<td>请求停在客户端、元数据查询，还是数据块访问？</td>
+</tr>
+</tbody></table>
+<p>这时再回头看开头的问题，答案就清楚了。训练容器里找不到 <code>juicefs mount</code>，因为 CSI Node 已经安排同一节点上的 Mount Pod 执行了挂载。训练程序随后每次访问 <code>/data</code>，内核都能沿着已有的挂载关系找到对应的文件系统，无须重新向 Kubernetes 查询 PVC。</p>
+<p><strong>PVC 绑定确定用哪份存储，FUSE 挂载让节点能访问它，目录映射决定容器从哪里看到它。等训练程序真正开始读写，接手请求的仍是建立挂载的那个 JuiceFS 客户端。</strong></p>
+<h2 id="参考资料">参考资料<a class="heading-anchor" href="#参考资料" aria-label="本节链接">#</a></h2>
+<ul>
+<li><a href="https://kubernetes.io/docs/concepts/storage/persistent-volumes/">Kubernetes · Persistent Volumes</a></li>
+<li><a href="https://kubernetes.io/docs/concepts/storage/storage-classes/#volume-binding-mode">Kubernetes · Storage Classes 与卷绑定模式</a></li>
+<li><a href="https://juicefs.com/docs/zh/csi/introduction/">JuiceFS CSI 驱动 · 架构与挂载方式</a></li>
+<li><a href="https://juicefs.com/docs/zh/community/internals/io_processing/">JuiceFS 社区版 · 读写请求处理流程</a></li>
+<li><a href="https://juicefs.com/docs/zh/community/guide/cache/">JuiceFS 社区版 · 缓存</a></li>
+</ul>
+</div></article></main>
+  <footer class="shell site-footer"><a href="../../">SHENHUA</a><a href="../../about/">关于我 ↗</a></footer>
+</body>
+</html>
