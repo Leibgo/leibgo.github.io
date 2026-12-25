@@ -380,6 +380,7 @@ const home = `<section class="hero-stage"><div class="hero-block"><div class="he
 </div>
   <div class="hero-tail" aria-hidden="true"></div>
 </section>
+<section class="recent" aria-labelledby="latest-title"><div class="section-head"><h2 id="latest-title">最近文章</h2><a href="archive/">全部文章 <span aria-hidden="true">↗</span></a></div>${articleList(articles.slice(0, 5), './')}</section>
 <section class="recent" aria-labelledby="topics-title"><div class="section-head"><h2 id="topics-title">专题</h2><a href="tech/">技术笔记 <span aria-hidden="true">↗</span></a></div><div class="article-list">${topicEntries('./')}</div></section>
 <div class="hero-axis-dock">${axis}</div>`;
 
