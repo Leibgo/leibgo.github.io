@@ -27,7 +27,10 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/ai-storage/">← AI 存储</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><span aria-hidden="true">·</span><time datetime="2026-12-17">2026 年 12 月 17 日</time><span aria-hidden="true">·</span><span>约 4 分钟</span></p><h1>云原生 AI 存储链路解析：FUSE、CSI、Alluxio DORA 与底层存储分层</h1><p class="post-deck">顺着「从应用读文件，到底层持久存储」的路径，厘清 FUSE、CSI、Alluxio DORA 与 JuiceFS / SeaweedFS / TiKV 的边界与 IO 链路</p></header><div class="prose"><h2 id="前言">前言<a class="heading-anchor" href="#前言" aria-label="本节链接">#</a></h2>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/ai-storage/">← AI 存储</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><span aria-hidden="true">·</span><time datetime="2026-12-17">2026 年 12 月 17 日</time><span aria-hidden="true">·</span><span>约 4 分钟</span></p><h1>云原生 AI 存储链路解析：FUSE、CSI、Alluxio DORA 与底层存储分层</h1></header><div class="prose"><blockquote>
+<p>顺着「从应用读文件，到底层持久存储」的路径，厘清 FUSE、CSI、Alluxio DORA 与 JuiceFS / SeaweedFS / TiKV 的边界与 IO 链路。</p>
+</blockquote>
+<h2 id="前言">前言<a class="heading-anchor" href="#前言" aria-label="本节链接">#</a></h2>
 <p>在大模型训练、AI 数据预处理场景中，常见一套组合：Alluxio + JuiceFS + SeaweedFS + TiKV，同时跑在 Kubernetes 上。很多人容易混淆：FUSE、CSI、Coordinator、etcd、Worker 各自在哪一层、哪些组件走 IO 链路、哪些只负责调度编排。本文顺着「从应用读文件，到底层持久存储」的路径，把边界、流程、误区梳理清楚。</p>
 <h2 id="一-fuse-posix-到用户态的翻译桥">一、FUSE：POSIX 到用户态的翻译桥<a class="heading-anchor" href="#一-fuse-posix-到用户态的翻译桥" aria-label="本节链接">#</a></h2>
 <p>FUSE（Filesystem in Userspace）是 Linux 内核能力，核心是允许在用户态进程实现文件系统逻辑，不用修改内核驱动。</p>

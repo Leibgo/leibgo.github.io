@@ -4,9 +4,12 @@ date: 2026-12-21
 category: tech
 topic: ai-storage
 summary: 沿「应用读文件到底层持久存储」的 IO 链路，梳理 JuiceFS、TiKV、SeaweedFS 与物理机四层核心监控指标、PromQL 口径及排障实践
+hidesummary: true
 ---
 
 # 云原生 AI 存储可观测性：从 JuiceFS 到 TiKV、SeaweedFS 与物理机的指标体系
+
+> 沿「应用读文件到底层持久存储」的 IO 链路，梳理 JuiceFS、TiKV、SeaweedFS 与物理机四层核心监控指标、PromQL 口径及排障实践。
 
 ## 前言
 

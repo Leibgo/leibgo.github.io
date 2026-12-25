@@ -27,7 +27,10 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/ai-storage/">← AI 存储</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><span aria-hidden="true">·</span><time datetime="2026-12-25">2026 年 12 月 25 日</time><span aria-hidden="true">·</span><span>约 8 分钟</span></p><h1>从 PVC 到一次 read()：Kubernetes 里的 JuiceFS 是怎么跑起来的？</h1><p class="post-deck">串联 PVC 绑定、CSI Node 创建 Mount Pod、FUSE 节点挂载与容器目录映射，讲清训练进程读写 JuiceFS 的完整链路与排障路径</p></header><div class="prose"><p>训练 Pod 的 YAML 里只写了一个 PVC 名称和一个挂载路径。容器启动之后，训练程序就可以直接打开 <code>/data/model.bin</code>。翻遍业务容器的启动脚本，却找不到一行 <code>juicefs mount</code>。</p>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/ai-storage/">← AI 存储</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><span aria-hidden="true">·</span><time datetime="2026-12-25">2026 年 12 月 25 日</time><span aria-hidden="true">·</span><span>约 8 分钟</span></p><h1>从 PVC 到一次 read()：Kubernetes 里的 JuiceFS 是怎么跑起来的？</h1></header><div class="prose"><blockquote>
+<p>串联 PVC 绑定、CSI Node 创建 Mount Pod、FUSE 节点挂载与容器目录映射，讲清训练进程读写 JuiceFS 的完整链路与排障路径。</p>
+</blockquote>
+<p>训练 Pod 的 YAML 里只写了一个 PVC 名称和一个挂载路径。容器启动之后，训练程序就可以直接打开 <code>/data/model.bin</code>。翻遍业务容器的启动脚本，却找不到一行 <code>juicefs mount</code>。</p>
 <p>那谁执行了挂载？上一篇讲到的 FUSE 用户态进程又跑在哪里？</p>
 <p>在<a href="../../posts/kubernetes-storage-volume-csi/">《Kubernetes 存储：Volume、PV、PVC 与 CSI》</a>里，我们从 Kubernetes 的视角，讲到了卷如何交给容器使用。在<a href="../../posts/ai-storage-fuse-csi-alluxio/">《AI 存储中的 FUSE、CSI 与 Alluxio》</a>里，我们从一次文件访问出发，讲到了内核如何把请求交给用户态进程。</p>
 <p>这次把两条链路接起来。沿用前文的 JuiceFS + TiKV + SeaweedFS 架构，采用 JuiceFS CSI 的独立 Mount Pod 模式。训练程序直接访问 JuiceFS，暂不引入 Alluxio 缓存层。</p>

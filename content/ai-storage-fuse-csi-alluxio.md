@@ -4,9 +4,12 @@ date: 2026-12-17
 category: tech
 topic: ai-storage
 summary: 顺着「从应用读文件，到底层持久存储」的路径，厘清 FUSE、CSI、Alluxio DORA 与 JuiceFS / SeaweedFS / TiKV 的边界与 IO 链路
+hidesummary: true
 ---
 
 # 云原生 AI 存储链路解析：FUSE、CSI、Alluxio DORA 与底层存储分层
+
+> 顺着「从应用读文件，到底层持久存储」的路径，厘清 FUSE、CSI、Alluxio DORA 与 JuiceFS / SeaweedFS / TiKV 的边界与 IO 链路。
 
 ## 前言
 

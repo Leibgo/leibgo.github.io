@@ -27,7 +27,10 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/ai-storage/">← AI 存储</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><span aria-hidden="true">·</span><time datetime="2026-12-21">2026 年 12 月 21 日</time><span aria-hidden="true">·</span><span>约 7 分钟</span></p><h1>云原生 AI 存储可观测性：从 JuiceFS 到 TiKV、SeaweedFS 与物理机的指标体系</h1><p class="post-deck">沿「应用读文件到底层持久存储」的 IO 链路，梳理 JuiceFS、TiKV、SeaweedFS 与物理机四层核心监控指标、PromQL 口径及排障实践</p></header><div class="prose"><h2 id="前言">前言<a class="heading-anchor" href="#前言" aria-label="本节链接">#</a></h2>
+  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/ai-storage/">← AI 存储</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><span aria-hidden="true">·</span><time datetime="2026-12-21">2026 年 12 月 21 日</time><span aria-hidden="true">·</span><span>约 7 分钟</span></p><h1>云原生 AI 存储可观测性：从 JuiceFS 到 TiKV、SeaweedFS 与物理机的指标体系</h1></header><div class="prose"><blockquote>
+<p>沿「应用读文件到底层持久存储」的 IO 链路，梳理 JuiceFS、TiKV、SeaweedFS 与物理机四层核心监控指标、PromQL 口径及排障实践。</p>
+</blockquote>
+<h2 id="前言">前言<a class="heading-anchor" href="#前言" aria-label="本节链接">#</a></h2>
 <p>前两篇文章分别梳理了 <a href="../../posts/ai-storage-fuse-csi-alluxio/">AI 存储的整体链路与分层架构</a> 和 <a href="../../posts/kubernetes-storage-volume-csi/">Kubernetes 中的 Volume / CSI / kubelet 挂载实现</a>。系统跑起来之后，还需要解决第三个问题：如何看清每一层的运行状态，并在容量、性能或错误出现异常时快速定位瓶颈。</p>
 <p>本文顺着「从业务 Pod 读写文件，到底层持久存储」的 IO 链路，把 JuiceFS、TiKV、SeaweedFS 与物理机四层的核心监控指标、PromQL 口径、工程采集边界及日常排障方法梳理清楚。</p>
 <h2 id="一-分层视角-为什么不能只看一层指标">一、分层视角：为什么不能只看一层指标<a class="heading-anchor" href="#一-分层视角-为什么不能只看一层指标" aria-label="本节链接">#</a></h2>

@@ -4,9 +4,12 @@ date: 2026-12-25
 category: tech
 topic: ai-storage
 summary: 串联 PVC 绑定、CSI Node 创建 Mount Pod、FUSE 节点挂载与容器目录映射，讲清训练进程读写 JuiceFS 的完整链路与排障路径
+hidesummary: true
 ---
 
 # 从 PVC 到一次 read()：Kubernetes 里的 JuiceFS 是怎么跑起来的？
+
+> 串联 PVC 绑定、CSI Node 创建 Mount Pod、FUSE 节点挂载与容器目录映射，讲清训练进程读写 JuiceFS 的完整链路与排障路径。
 
 训练 Pod 的 YAML 里只写了一个 PVC 名称和一个挂载路径。容器启动之后，训练程序就可以直接打开 `/data/model.bin`。翻遍业务容器的启动脚本，却找不到一行 `juicefs mount`。
 
