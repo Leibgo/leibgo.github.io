@@ -384,7 +384,18 @@ const home = `<section class="hero-stage"><div class="hero-block"><div class="he
 <section class="recent" aria-labelledby="topics-title"><div class="section-head"><h2 id="topics-title">专题</h2><a href="tech/">技术笔记 <span aria-hidden="true">↗</span></a></div><div class="article-list">${topicEntries('./')}</div></section>
 <div class="hero-axis-dock">${axis}</div>`;
 
-const pages = new Map([['index.html', page({current:'home', root:'./', body:home})]]);
+const homeTopics = Object.entries(topics).map(([key, topic], index) => `<div class="topic"><button aria-expanded="${key === 'dsh'}" aria-controls="panel${index}"><strong>${String(index + 1).padStart(2, '0')}</strong><span>${escape(topic.headline || topic.label)}</span><small>${topicCount(key)} 篇</small></button><div class="more" id="panel${index}"><div><p>${escape(topic.blurb || topic.description)}</p><a href="./tech/${key}/">进入专题　→</a></div></div></div>`).join('');
+const homePosts = articles.slice(0, 5).map((post, index) => {
+  const href = `./posts/${post.slug}/`;
+  const title = escape(post.title);
+  const label = post.topic ? topics[post.topic].label : categories[post.category].label;
+  return `<article class="paper"><time datetime="${post.date}">${post.date.replaceAll('-', '.')}</time><div><a class="headline" aria-controls="abs${index}" aria-expanded="false" href="${href}">${title}</a><button class="tap" aria-controls="abs${index}" aria-expanded="false">${title}</button><div class="more" id="abs${index}"><div><p>${escape(post.summary)}</p><a class="read" href="${href}">阅读全文 ↗</a></div></div></div><small>${escape(label)}</small></article>`;
+}).join('');
+const homePage = (await readFile('home.html', 'utf8'))
+  .replace('<!-- HOME_TOPICS -->', () => homeTopics)
+  .replace('<!-- HOME_POSTS -->', () => homePosts);
+
+const pages = new Map([['index.html', homePage]]);
 for (const [key, {label, description}] of Object.entries(categories)) {
   const topicNav = key === 'tech'
     ? `<nav class="topic-nav" aria-label="技术笔记分类">${Object.keys(topics).map(topic => topicLink(topic, '../')).join('')}</nav>`
