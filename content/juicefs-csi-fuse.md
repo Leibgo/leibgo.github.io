@@ -11,10 +11,6 @@ hidesummary: true
 
 > 串联 PVC 绑定、CSI Node 创建 Mount Pod、FUSE 节点挂载与容器目录映射，讲清训练进程读写 JuiceFS 的完整链路与排障路径。
 
-训练 Pod 的 YAML 里只写了一个 PVC 名称和一个挂载路径。容器启动之后，训练程序就可以直接打开 `/data/model.bin`。翻遍业务容器的启动脚本，却找不到一行 `juicefs mount`。
-
-那谁执行了挂载？上一篇讲到的 FUSE 用户态进程又跑在哪里？
-
 在[《Kubernetes 存储：Volume、PV、PVC 与 CSI》](../../posts/kubernetes-storage-volume-csi/)里，我们从 Kubernetes 的视角，讲到了卷如何交给容器使用。在[《AI 存储中的 FUSE、CSI 与 Alluxio》](../../posts/ai-storage-fuse-csi-alluxio/)里，我们从一次文件访问出发，讲到了内核如何把请求交给用户态进程。
 
 这次把两条链路接起来。沿用前文的 JuiceFS + TiKV + SeaweedFS 架构，采用 JuiceFS CSI 的独立 Mount Pod 模式。训练程序直接访问 JuiceFS，暂不引入 Alluxio 缓存层。
