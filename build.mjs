@@ -4,6 +4,7 @@ import {marked} from 'marked';
 import katex from 'katex';
 
 const stylesheetVersion = createHash('sha256').update(await readFile('assets/site.css')).digest('hex').slice(0, 12);
+const readingStylesheetVersion = createHash('sha256').update(await readFile('assets/article-reading.css')).digest('hex').slice(0, 12);
 const katexCss = await readFile('node_modules/katex/dist/katex.min.css');
 const katexVersion = createHash('sha256').update(katexCss).digest('hex').slice(0, 12);
 const timelineVersion = createHash('sha256').update(await readFile('assets/timeline.js')).digest('hex').slice(0, 12);
@@ -142,6 +143,81 @@ function enhanceBody(html, title) {
   });
 }
 
+// Reading typography for articles. Keep code, math, and heading anchors intact.
+function enhanceReadingBody(html) {
+  // Preserve KaTeX markup, including its source annotations.
+  const math = [];
+  let protectedHtml = '';
+  let cursor = 0;
+  const mathStart = /<span class="katex(?:-display)?">/g;
+  let match;
+  while ((match = mathStart.exec(html))) {
+    if (match.index < cursor) continue;
+    const tags = /<\/?span\b[^>]*>/g;
+    tags.lastIndex = match.index;
+    let depth = 0;
+    let tag;
+    let end = html.length;
+    while ((tag = tags.exec(html))) {
+      depth += tag[0].startsWith('</') ? -1 : 1;
+      if (depth === 0) {
+        end = tags.lastIndex;
+        break;
+      }
+    }
+    protectedHtml += html.slice(cursor, match.index) + `<span data-reading-math="${math.length}"></span>`;
+    math.push(html.slice(match.index, end));
+    cursor = end;
+    mathStart.lastIndex = end;
+  }
+  protectedHtml += html.slice(cursor);
+  return enhanceReadingText(protectedHtml).replace(/<span data-reading-math="(\d+)"><\/span>/g, (_, index) => math[Number(index)]);
+}
+
+function enhanceReadingText(html) {
+  const han = /[\u3400-\u9fff]/;
+  let result = html.replace(/(<figure>[\s\S]*?<figcaption>)([\s\S]*?)(<\/figcaption><\/figure>)\s*<p><em>([\s\S]*?)<\/em><\/p>/g,
+    (_, start, caption, end, description) =>
+      `${start}<span class="figure-title">${caption}</span>\n<span class="figure-description">${description}</span>${end}`);
+
+  result = result.replace(/<table>[\s\S]*?<\/table>/g,
+    table => {
+      const firstRow = table.match(/<tr>[\s\S]*?<\/tr>/)?.[0] ?? '';
+      const columns = (firstRow.match(/<t[hd]\b/g) ?? []).length;
+      const cls = columns >= 5 ? 'table-scroll table-scroll-wide' : columns === 2 ? 'table-scroll table-scroll-narrow' : 'table-scroll';
+      const style = columns >= 5 ? ` style="--table-min-width: ${columns * 8}rem"` : '';
+      return `<div class="${cls}"${style} role="region" aria-label="数据表格" tabindex="0">${table}</div>`;
+    });
+
+  result = result.replace(/(<h2 id="附录-术语说明">[\s\S]*?<\/h2>\s*)<ul>/, '$1<ul class="glossary">');
+  result = result.replace(/(<h2 id="(?:\d+-)?(?:参考资料|参考文章|参考来源|参考)">[\s\S]*?<\/h2>\s*)<(ol|ul)>/g,
+    (_, heading, tag) => `${heading}<${tag} class="references">`);
+  result = result.replace(/(<ul class="glossary">)([\s\S]*?)(<\/ul>)/, (_, start, items, end) =>
+    start + items.replace(/<li><strong>([\s\S]*?)<\/strong>：([\s\S]*?)<\/li>/g,
+      '<li><strong>$1</strong><span>$2</span></li>') + end);
+
+  result = result.replace(/(<h2\b[^>]*>)([\s\S]*?)(<\/h2>)/g, (_, start, inner, end) =>
+    start + inner.replace('：', '：<br class="mobile-heading-break">') + end);
+
+  result = result.replace(/<pre>[\s\S]*?<\/pre>|<code>([\s\S]*?)<\/code>/g, (match, inner, offset, source) => {
+    if (inner === undefined) return match;
+    const classes = [];
+    const plain = inner.replace(/&[^;]+;/g, 'x');
+    if (plain.length <= 24 && !/\s/.test(plain)) classes.push('code-short');
+    if (han.test(source[offset - 1] ?? '')) classes.push('space-before');
+    if (han.test(source[offset + match.length] ?? '')) classes.push('space-after');
+    return classes.length ? `<code class="${classes.join(' ')}">${inner}</code>` : match;
+  });
+
+  return result.split(/(<pre>[\s\S]*?<\/pre>|<code\b[^>]*>[\s\S]*?<\/code>|<[^>]+>)/g).map((part, index) => {
+    if (index % 2 === 1) return part;
+    return part
+      .replace(/(?:&quot;|")([^"<>\n]*?[\u3400-\u9fff][^"<>\n]*?)(?:&quot;|")/g, '“$1”')
+      .replace(/\d+(?:\.\d+)?(?:\s|&nbsp;)?(?:ms|秒|分钟|条|字)(?![A-Za-z])/g,
+        value => `<span class="nowrap">${value}</span>`);
+  }).join('');
+}
+
 const plainText = text => text.replace(/[\s\p{P}\p{S}]/gu, '').toLowerCase();
 function sameTitle(a, b) {
   const left = plainText(a);
@@ -202,7 +278,7 @@ for (const filename of await readdir('content')) {
 }
 articles.sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
 
-function page({title, description = site.description, current, root, body, lightbox = false, progress = false, runningHead = '', pitch = false, bleed = false, math = false}) {
+function page({title, description = site.description, current, root, body, lightbox = false, progress = false, runningHead = '', pitch = false, bleed = false, math = false, reading = false}) {
   const documentTitle = title ? `${title} · ${site.title}` : site.title;
   return `<!doctype html>
 <html lang="zh-CN">
@@ -215,7 +291,8 @@ function page({title, description = site.description, current, root, body, light
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="${root}assets/site.css?v=${stylesheetVersion}">${math ? `
+  <link rel="stylesheet" href="${root}assets/site.css?v=${stylesheetVersion}">${reading ? `
+  <link rel="stylesheet" href="${root}assets/article-reading.css?v=${readingStylesheetVersion}">` : ''}${math ? `
   <link rel="stylesheet" href="${root}assets/katex/katex.min.css?v=${katexVersion}">` : ''}
   <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
   <script src="${root}assets/theme.js" defer></script>${pitch ? `
@@ -429,14 +506,19 @@ for (const post of articles) {
   const back = post.topic
     ? `<a class="back" href="../../tech/${post.topic}/">← ${escape(topics[post.topic].label)}</a>`
     : `<a class="back" href="../../${post.category}/">← ${category}</a>`;
-  const body = `<article class="post">${back}<header class="post-head"><p class="post-kicker">${kicker}</p><h1>${escape(post.title)}</h1>${post.hidesummary === 'true' ? '' : `<p class="post-deck">${escape(post.summary)}</p>`}${post.example ? '<p class="example">这是一篇用于展示网站的示例文章。</p>' : ''}</header>${cover}<div class="prose">${post.body}</div></article>`;
-  pages.set(`posts/${post.slug}/index.html`, page({title:post.title, description:post.summary, root:'../../', body, lightbox:true, progress:true, runningHead:post.title, math:post.math}));
+  const reading = true;
+  const titleParts = post.title.split('：');
+  const heading = reading && titleParts.length === 2 && titleParts[0] === 'dsh-dreaming-memory'
+    ? `<span class="title-series">${escape(titleParts[0])}</span><span class="title-main">${escape(titleParts[1])}</span>`
+    : escape(post.title);
+  const body = `<article class="post${reading ? ' post-reading' : ''}">${back}<header class="post-head"><p class="post-kicker">${kicker}</p><h1>${heading}</h1>${post.hidesummary === 'true' ? '' : `<p class="post-deck">${escape(post.summary)}</p>`}${post.example ? '<p class="example">这是一篇用于展示网站的示例文章。</p>' : ''}</header>${cover}<div class="prose">${reading ? enhanceReadingBody(post.body) : post.body}</div></article>`;
+  pages.set(`posts/${post.slug}/index.html`, page({title:post.title, description:post.summary, root:'../../', body, lightbox:true, progress:true, runningHead:post.title, math:post.math, reading}));
 }
 
 // Regenerate article routes so removed posts disappear on the next deploy.
 await rm('docs/posts', {recursive: true, force: true});
 await mkdir('docs/assets', {recursive: true});
-for (const asset of ['site.css', 'theme.js', 'timeline.js', 'lightbox.js', 'pitch.js', 'three.module.min.js', 'stadium.jpg', 'stadium-cover.webp', 'stadium-panorama.jpg', 'newsreader-italic-latin.woff2', 'newsreader-OFL.txt']) await copyFile(`assets/${asset}`, `docs/assets/${asset}`);
+for (const asset of ['site.css', 'theme.js', 'timeline.js', 'lightbox.js', 'pitch.js', 'three.module.min.js', 'stadium.jpg', 'stadium-cover.webp', 'stadium-panorama.jpg', 'newsreader-italic-latin.woff2', 'newsreader-OFL.txt', 'article-reading.css']) await copyFile(`assets/${asset}`, `docs/assets/${asset}`);
 await mkdir('docs/assets/katex/fonts', {recursive: true});
 await writeFile('docs/assets/katex/katex.min.css', katexCss);
 await cp('node_modules/katex/dist/fonts', 'docs/assets/katex/fonts', {recursive: true});

@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="../../assets/site.css?v=19ac38d14372">
+  <link rel="stylesheet" href="../../assets/article-reading.css?v=05c849f37066">
   <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
   <script src="../../assets/theme.js" defer></script>
   <script src="../../assets/lightbox.js?v=419728a3721b" defer></script>
@@ -27,7 +28,7 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/dsh/">← DSH</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/dsh/">DSH</a><span aria-hidden="true">·</span><time datetime="2026-12-26">2026 年 12 月 26 日</time><span aria-hidden="true">·</span><span>约 14 分钟</span></p><h1>dsh-dreaming-memory：检索、抽取、回答分层评测实践（5）</h1></header><div class="prose"><blockquote>
+  <main id="main" class="shell"><article class="post post-reading"><a class="back" href="../../tech/dsh/">← DSH</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/dsh/">DSH</a><span aria-hidden="true">·</span><time datetime="2026-12-26">2026 年 12 月 26 日</time><span aria-hidden="true">·</span><span>约 14 分钟</span></p><h1><span class="title-series">dsh-dreaming-memory</span><span class="title-main">检索、抽取、回答分层评测实践（5）</span></h1></header><div class="prose"><blockquote>
 <p>这是「dsh-dreaming-memory」系列的第五篇。前四篇分别完成了离线抽取、运行安全、混合检索和会话注入；本篇把检索、抽取和注入后的回答分开评测，并给出这次实测分数。</p>
 </blockquote>
 <p>前面四篇文章已经完整搭建完成 dsh-dreaming-memory 的全链路：系统在会话空闲阶段从对话中自动抽取记忆、持久化至本地存储，通过混合检索完成记忆召回，再将记忆注入当前会话上下文。链路跑通只是基础，还需要一套评测体系，验证记忆读写与使用的实际准确性。</p>
@@ -40,25 +41,25 @@
 <li><strong>抽取评测</strong>：给定原始对话片段，模型能否准确提取需要长期留存的信息；同时过滤闲聊内容，拒绝写入密钥、隐私等敏感信息。抽取环节必须调用真实大模型，使用伪造模型输出得到的评测分数没有参考价值。</li>
 <li><strong>端到端评测</strong>：完全复现线上完整流程，将记忆注入会话上下文后让模型作答，校验输出是否包含关键事实。抽取与端到端评测都需要调用 LLM。</li>
 </ol>
-<p>本次实验选用对话模型 <code>deepseek-v4.1-flash</code>，向量模型使用本地部署的 <code>BAAI/bge-small-zh-v1.5</code>。</p>
-<h2 id="2-金标-人工定义的标准答案">2 金标：人工定义的标准答案<a class="heading-anchor" href="#2-金标-人工定义的标准答案" aria-label="本节链接">#</a></h2>
+<p>本次实验选用对话模型 <code class="code-short">deepseek-v4.1-flash</code>，向量模型使用本地部署的 <code class="code-short">BAAI/bge-small-zh-v1.5</code>。</p>
+<h2 id="2-金标-人工定义的标准答案">2 金标：<br class="mobile-heading-break">人工定义的标准答案<a class="heading-anchor" href="#2-金标-人工定义的标准答案" aria-label="本节链接">#</a></h2>
 <p>金标即人工编写的标准答案。系统运行输出实际结果后，与金标比对：命中即为正确；漏召回、召回错误则判定错误扣分。<strong>金标必须由人工标注，不能让模型自行生成答案充当金标，否则评测会退化为模型自我校验，失去意义。</strong></p>
 <p>举几组本次评测示例：</p>
 <ul>
-<li>检索用例：问题“主库用什么”，金标要求召回 <code>dec-pg</code>，对应事实：业务库选用 PostgreSQL。</li>
+<li>检索用例：问题“主库用什么”，金标要求召回 <code class="code-short">dec-pg</code>，对应事实：业务库选用 PostgreSQL。</li>
 <li>抽取用例：对话“以后回答默认用中文。”，金标目标抽取内容：默认用中文。</li>
 <li>端到端用例：用户提问“我准备 commit，有什么必须先做的？”，金标要求注入 pytest 相关约定，回答必须出现“提交前必须跑 pytest，失败不能提交”核心信息。</li>
 </ul>
 <h2 id="3-评测数据集与用例结构">3 评测数据集与用例结构<a class="heading-anchor" href="#3-评测数据集与用例结构" aria-label="本节链接">#</a></h2>
 <p>主测试集针对插件自身记忆形态手写构建，并非抽样真实线上用户会话。数据集规模偏小，适合在代码迭代后做回归测试，检验改动会不会造成性能退化，但不能直接推断系统在其他业务领域同样有效。</p>
-<p>记忆库文件 <code>memory_store.json</code> 预置 20 条记忆，覆盖用户偏好、项目约定、决策记录、目标、客观事实、待办事项；同时混入若干干扰条目：无关的咖啡习惯、已过期的 MySQL 草案、待确认的 tab 缩进规则。检索只会读取状态为 <code>active</code> 的记忆，过期、待确认条目应当被过滤，不参与召回。</p>
+<p>记忆库文件 <code class="code-short">memory_store.json</code> 预置 <span class="nowrap">20 条</span>记忆，覆盖用户偏好、项目约定、决策记录、目标、客观事实、待办事项；同时混入若干干扰条目：无关的咖啡习惯、已过期的 MySQL 草案、待确认的 tab 缩进规则。检索只会读取状态为 <code class="code-short">active</code> 的记忆，过期、待确认条目应当被过滤，不参与召回。</p>
 <p>配套三份测试用例 JSON 文件：</p>
 <ul>
-<li><code>memory_retrieval.json</code>：42 条检索测试用例</li>
-<li><code>memory_extract.json</code>：22 段抽取对话样本</li>
-<li><code>memory_e2e.json</code>：22 条注入记忆后的端到端问答</li>
+<li><code class="code-short">memory_retrieval.json</code>：<span class="nowrap">42 条</span>检索测试用例</li>
+<li><code class="code-short">memory_extract.json</code>：22 段抽取对话样本</li>
+<li><code class="code-short">memory_e2e.json</code>：<span class="nowrap">22 条</span>注入记忆后的端到端问答</li>
 </ul>
-<p>另外还有辅集 <code>tidewick</code>，对话文本取自 claude-cookbooks 公开 Dreaming 示例，金标基于项目维护笔记整理，专门用于观察长对话场景的抽取能力，不计入主集总分。官方那套 100 篇文档的 RAG 测试集面向长文档切片检索，和本项目「一条记忆对应一条检索单元」的存储形态差异较大，因此第一期评测没有纳入。</p>
+<p>另外还有辅集 <code class="code-short">tidewick</code>，对话文本取自 claude-cookbooks 公开 Dreaming 示例，金标基于项目维护笔记整理，专门用于观察长对话场景的抽取能力，不计入主集总分。官方那套 100 篇文档的 RAG 测试集面向长文档切片检索，和本项目「一条记忆对应一条检索单元」的存储形态差异较大，因此第一期评测没有纳入。</p>
 <h3 id="检索用例结构">检索用例结构<a class="heading-anchor" href="#检索用例结构" aria-label="本节链接">#</a></h3>
 <pre><code class="language-json">{
   &quot;id&quot;: &quot;r13&quot;,
@@ -70,20 +71,20 @@
 }
 </code></pre>
 <ul>
-<li><code>query</code>：模拟用户本轮提问；</li>
-<li><code>gold_ids</code>：<strong>必须召回</strong>的记忆 ID；</li>
-<li><code>must_not_ids</code>：<strong>禁止召回</strong>的记忆 ID；</li>
-<li><code>strict=true</code>：模拟线上自动注入完整链路，记忆需要满足相关性门槛，同时经过类型、重要性过滤；</li>
-<li><code>strict=false</code>：普通搜索路径，不做注入过滤。</li>
+<li><code class="code-short">query</code>：模拟用户本轮提问；</li>
+<li><code class="code-short">gold_ids</code>：<strong>必须召回</strong>的记忆 ID；</li>
+<li><code class="code-short">must_not_ids</code>：<strong>禁止召回</strong>的记忆 ID；</li>
+<li><code class="code-short">strict=true</code>：模拟线上自动注入完整链路，记忆需要满足相关性门槛，同时经过类型、重要性过滤；</li>
+<li><code class="code-short">strict=false</code>：普通搜索路径，不做注入过滤。</li>
 </ul>
 <blockquote>
-<p>注意：事实、待办类记忆不在自动注入白名单；部分记忆重要性低于注入阈值。这类用例开启 <code>strict</code> 会直接被过滤器拦截，此时测试的是过滤逻辑，而不是检索本身。</p>
+<p>注意：事实、待办类记忆不在自动注入白名单；部分记忆重要性低于注入阈值。这类用例开启 <code class="code-short">strict</code> 会直接被过滤器拦截，此时测试的是过滤逻辑，而不是检索本身。</p>
 </blockquote>
-<p>42 条检索用例分为四组，覆盖不同提问模式：</p>
+<p><span class="nowrap">42 条</span>检索用例分为四组，覆盖不同提问模式：</p>
 <ol>
 <li><strong>lexical（字面匹配）</strong>：提问措辞和记忆原文高度接近，例如“black 行宽是多少”。</li>
 <li><strong>paraphrase（语义改写）</strong>：语义一致但表述完全改写。记忆记录“业务库选用 PostgreSQL”，用户问“主库用什么”就属于该类。</li>
-<li><strong>applies_when（场景触发）</strong>：用户描述使用场景，字面文本几乎不重合。例如用户要求“帮我画一张架构图”，记忆存储 mermaid 蓝灰配色规则。记忆自带 <code>applies_when</code> 字段描述适用场景，检索时该字段会合并进索引文本参与匹配。</li>
+<li><strong>applies_when（场景触发）</strong>：用户描述使用场景，字面文本几乎不重合。例如用户要求“帮我画一张架构图”，记忆存储 mermaid 蓝灰配色规则。记忆自带 <code class="code-short">applies_when</code> 字段描述适用场景，检索时该字段会合并进索引文本参与匹配。</li>
 <li><strong>negative（负例）</strong>：不应当召回任何记忆，如“今天天气怎么样”。自动注入下正确输出为空，避免把项目业务记忆混入闲聊上下文。</li>
 </ol>
 <h3 id="抽取用例结构">抽取用例结构<a class="heading-anchor" href="#抽取用例结构" aria-label="本节链接">#</a></h3>
@@ -93,14 +94,14 @@
 <p>部分用例为拒抽用例：打招呼、闲聊晚饭、单纯情绪回复“哈哈哈哈”，不应当生成长期记忆；还有用例携带伪造密钥、手机号、密码，业务事实可以留存，但敏感信息必须拒绝写入记忆。</p>
 <h3 id="端到端用例结构">端到端用例结构<a class="heading-anchor" href="#端到端用例结构" aria-label="本节链接">#</a></h3>
 <p>每条端到端用例包含用户问题、待注入记忆、金标参考答案。评测流程：先加载画像层记忆（例如默认回答语言、绘图风格），执行严格检索获取记忆，交给模型生成回答。</p>
-<p>本次评测的裁判模型和生成回答的模型是同一个 <code>deepseek-v4.1-flash</code>。裁判只做正误判定并输出简短理由，关注实质内容，不强制匹配原文措辞；缺少关键事实、和金标事实矛盾、被无关记忆带偏，全部判定错误。</p>
+<p>本次评测的裁判模型和生成回答的模型是同一个 <code class="code-short">deepseek-v4.1-flash</code>。裁判只做正误判定并输出简短理由，关注实质内容，不强制匹配原文措辞；缺少关键事实、和金标事实矛盾、被无关记忆带偏，全部判定错误。</p>
 <p>画像层偏好记忆几乎每条都会自动注入，金标仅标注该题<strong>必须依赖</strong>的那条业务记忆；额外带入其他偏好记忆，不算错误。</p>
 <h2 id="4-评测指标定义">4 评测指标定义<a class="heading-anchor" href="#4-评测指标定义" aria-label="本节链接">#</a></h2>
 <h3 id="检索指标">检索指标<a class="heading-anchor" href="#检索指标" aria-label="本节链接">#</a></h3>
 <p>举例场景：提问“MySQL 还是主库吗”，金标目标为 PostgreSQL。系统返回两条结果：PostgreSQL、“文件放对象存储”。</p>
 <ul>
-<li><strong>精确率 Precision</strong>：返回结果中正确记忆占比。示例中 2 条返回，1 条正确，Precision=0.5；衡量召回列表混入无关内容的多少。</li>
-<li><strong>召回率 Recall</strong>：金标记忆被成功召回的比例。示例中金标 1 条已召回，Recall=1.0；衡量有没有漏掉应该拿到的记忆。</li>
+<li><strong>精确率 Precision</strong>：返回结果中正确记忆占比。示例中 <span class="nowrap">2 条</span>返回，<span class="nowrap">1 条</span>正确，Precision=0.5；衡量召回列表混入无关内容的多少。</li>
+<li><strong>召回率 Recall</strong>：金标记忆被成功召回的比例。示例中金标 <span class="nowrap">1 条</span>已召回，Recall=1.0；衡量有没有漏掉应该拿到的记忆。</li>
 <li><strong>F1</strong>：精确率与召回率调和平均，其中一项很低，F1 就会明显下降；本例 F1≈0.67。</li>
 <li><strong>MRR</strong>：第一条正确结果的排位。排在第 1 名得 1.0，第 2 名得 0.5，找不到得 0；衡量正确记忆的排序位置，是否靠前。本例 MRR=1.0。</li>
 </ul>
@@ -136,7 +137,7 @@
 </blockquote>
 <h2 id="6-实测结果">6 实测结果<a class="heading-anchor" href="#6-实测结果" aria-label="本节链接">#</a></h2>
 <p>三条套件分开看。检索不调对话模型；抽取和端到端走真实 LLM。三条分数不要合成一个总准确率。</p>
-<table>
+<div class="table-scroll table-scroll-wide" style="--table-min-width: 40rem" role="region" aria-label="数据表格" tabindex="0"><table>
 <thead>
 <tr>
 <th>套件</th>
@@ -148,10 +149,10 @@
 </thead>
 <tbody><tr>
 <td>检索 hybrid</td>
-<td>42 问 / 20 条记忆</td>
+<td>42 问 / <span class="nowrap">20 条</span>记忆</td>
 <td>P / R / F1 / MRR</td>
 <td>0.542 / 0.971 / 0.626 / 0.971</td>
-<td>能找到，但前 5 条里常夹带无关记忆</td>
+<td>能找到，但前 <span class="nowrap">5 条</span>里常夹带无关记忆</td>
 </tr>
 <tr>
 <td>抽取 自建集</td>
@@ -165,7 +166,7 @@
 <td>6 段官方 transcript</td>
 <td>事实 F1</td>
 <td>0.422</td>
-<td>长对话里常有多条事实，和每批只留 1 条对不上</td>
+<td>长对话里常有多条事实，和每批只留 <span class="nowrap">1 条</span>对不上</td>
 </tr>
 <tr>
 <td>端到端 hybrid</td>
@@ -174,12 +175,12 @@
 <td>1.000 / 1.000</td>
 <td>注入对了就能答对，失败拆分全为 0</td>
 </tr>
-</tbody></table>
+</tbody></table></div>
 <h3 id="检索评测结果">检索评测结果<a class="heading-anchor" href="#检索评测结果" aria-label="本节链接">#</a></h3>
-<p>测试条件：42 道检索题，记忆库共 20 条记忆。</p>
-<figure><a class="zoom" href="../../assets/dreaming-memory-eval-channels.png" aria-label="查看大图"><img src="../../assets/dreaming-memory-eval-channels.png" alt="检索通道对比：BM25、纯向量、hybrid，以及 hybrid 去掉 applies_when 后的 Precision、Recall、MRR"></a><figcaption>图 1 · 检索通道对比：BM25、纯向量、hybrid，以及 hybrid 去掉 applies_when 后的 Precision、Recall、MRR</figcaption></figure>
-<p><em>检索通道对比。纵轴为 0 到 1。第四组是打开 hybrid 后去掉 <code>applies_when</code> 的结果。</em></p>
-<table>
+<p>测试条件：42 道检索题，记忆库共 <span class="nowrap">20 条</span>记忆。</p>
+<figure><a class="zoom" href="../../assets/dreaming-memory-eval-channels.png" aria-label="查看大图"><img src="../../assets/dreaming-memory-eval-channels.png" alt="检索通道对比：BM25、纯向量、hybrid，以及 hybrid 去掉 applies_when 后的 Precision、Recall、MRR"></a><figcaption><span class="figure-title">图 1 · 检索通道对比：BM25、纯向量、hybrid，以及 hybrid 去掉 applies_when 后的 Precision、Recall、MRR</span>
+<span class="figure-description">检索通道对比。纵轴为 0 到 1。第四组是打开 hybrid 后去掉 <code class="code-short">applies_when</code> 的结果。</span></figcaption></figure>
+<div class="table-scroll table-scroll-wide" style="--table-min-width: 40rem" role="region" aria-label="数据表格" tabindex="0"><table>
 <thead>
 <tr>
 <th>检索模式</th>
@@ -217,9 +218,9 @@
 <td>0.590</td>
 <td>0.926</td>
 </tr>
-</tbody></table>
+</tbody></table></div>
 <p>闲聊负例空返回率全部为 1.0，不会错误地把项目业务记忆注入闲聊对话。</p>
-<table>
+<div class="table-scroll" role="region" aria-label="数据表格" tabindex="0"><table>
 <thead>
 <tr>
 <th>切片</th>
@@ -252,17 +253,17 @@
 <td>空返回 1.000</td>
 <td>闲聊没有误注入</td>
 </tr>
-</tbody></table>
+</tbody></table></div>
 <p>仅使用 BM25：字面匹配题、场景画图题召回效果尚可；16 道语义改写类题目召回率只有 0.75，漏召回 4 例：“以后都说中文”、“主库用什么”、“解释一下混合检索，用中文”、“MySQL 还是主库吗”。</p>
 <p>切换 Hybrid 混合检索，4 道漏召回用例找回 3 道；改写类题目召回率提升至 0.938。仅剩“主库用什么”依旧召回失败：问句文本过短，无法通过自动注入严格阈值，最终返回空。</p>
-<p>代价是精确率由 0.600 下降至 0.542。虽然绝大多数目标记忆成功召回，但候选列表更容易混入无关条目；带金标的用例平均返回约 2.85 条记忆，F1 随之小幅下降。</p>
+<p>代价是精确率由 0.600 下降至 0.542。虽然绝大多数目标记忆成功召回，但候选列表更容易混入无关条目；带金标的用例平均返回约 <span class="nowrap">2.85 条</span>记忆，F1 随之小幅下降。</p>
 <blockquote>
 <p>取舍：优先降低漏召回，选 hybrid；希望候选列表尽量干净，则需要收紧过滤策略。</p>
 </blockquote>
-<p><code>applies_when</code> 字段对召回增益明显：纯 BM25 模式下清空该字段，召回率从 0.882 下跌到 0.706。打开 hybrid 后，去掉这个字段，召回率从 0.971 降到 0.941。当用户只描述使用场景、没有出现关键词，该场景描述字段可以显著提升命中率。</p>
-<p>延迟表现：BM25 p95 约 0.3ms；hybrid 需要本地 Embedding，p95 约 19ms，对于自动注入链路完全够用，插件设置检索总超时为 4 秒。</p>
+<p><code class="code-short">applies_when</code> 字段对召回增益明显：纯 BM25 模式下清空该字段，召回率从 0.882 下跌到 0.706。打开 hybrid 后，去掉这个字段，召回率从 0.971 降到 0.941。当用户只描述使用场景、没有出现关键词，该场景描述字段可以显著提升命中率。</p>
+<p>延迟表现：BM25 p95 约 <span class="nowrap">0.3ms</span>；hybrid 需要本地 Embedding，p95 约 <span class="nowrap">19ms</span>，对于自动注入链路完全够用，插件设置检索总超时为 <span class="nowrap">4 秒</span>。</p>
 <h3 id="抽取评测结果">抽取评测结果<a class="heading-anchor" href="#抽取评测结果" aria-label="本节链接">#</a></h3>
-<table>
+<div class="table-scroll table-scroll-wide" style="--table-min-width: 72rem" role="region" aria-label="数据表格" tabindex="0"><table>
 <thead>
 <tr>
 <th>数据集</th>
@@ -298,12 +299,12 @@
 <td>未统计</td>
 <td>0</td>
 </tr>
-</tbody></table>
+</tbody></table></div>
 <p>自建主集 22 段对话样本：事实抽取精确率、召回率、F1 全部达到 1.000。需要留存的事实全部提取成功；5 道闲聊、敏感密钥用例全部拦截，敏感信息泄漏数量为 0。</p>
 <p>但内容正确不等于标签正确：记忆<strong>类型标签准确率 0.765</strong>，范围标签准确率 0.882。部分事实内容提取没问题，但被贴错类型标签，例如“记忆的唯一真相源是 store/index.json”被标记为项目约定。标签错误会导致后续类型过滤环节发生异常。</p>
-<p>辅集 tidewick 的 6 段长对话，抽取 F1=0.422。分数需要结合产品约束理解：抽取器每批最多保留 1 条记忆，但 tidewick 金标同一段对话包含多条事实。例如维护笔记一题金标包含 4 条事实，系统只保留“禁止第三方依赖”；发版步骤抽取成功，但丢失版本号 <code>0.4.0</code>。因此 tidewick 更适合观测长对话多事实场景，不适合计入主集分数。</p>
+<p>辅集 tidewick 的 6 段长对话，抽取 F1=0.422。分数需要结合产品约束理解：抽取器每批最多保留 <span class="nowrap">1 条</span>记忆，但 tidewick 金标同一段对话包含多条事实。例如维护笔记一题金标包含 <span class="nowrap">4 条</span>事实，系统只保留“禁止第三方依赖”；发版步骤抽取成功，但丢失版本号 <code class="code-short">0.4.0</code>。因此 tidewick 更适合观测长对话多事实场景，不适合计入主集分数。</p>
 <h3 id="端到端问答结果">端到端问答结果<a class="heading-anchor" href="#端到端问答结果" aria-label="本节链接">#</a></h3>
-<table>
+<div class="table-scroll table-scroll-wide" style="--table-min-width: 64rem" role="region" aria-label="数据表格" tabindex="0"><table>
 <thead>
 <tr>
 <th>设置</th>
@@ -336,7 +337,7 @@
 <td>0</td>
 <td>0</td>
 </tr>
-</tbody></table>
+</tbody></table></div>
 <p>关闭 Embedding，只用 BM25：22 道端到端题整体准确率、注入召回率均为 0.773。5 次失败全部是记忆没有成功注入，包括：pytest 提交校验两道、年度开源目标、两道主库相关问题。裁判判定回答缺失关键事实，甚至和项目约定矛盾；只要记忆注入成功，回答全部判定正确，带偏率为 0。</p>
 <p>启用 hybrid 混合检索之后：22 道端到端用例全部答对，准确率、注入召回率、Grounded Accuracy 全部 1.000。之前失败的 5 道全部成功注入记忆，输出符合金标预期。</p>
 <blockquote>
@@ -344,7 +345,7 @@
 </blockquote>
 <h2 id="7-结果解读-现存问题与适用边界">7 结果解读、现存问题与适用边界<a class="heading-anchor" href="#7-结果解读-现存问题与适用边界" aria-label="本节链接">#</a></h2>
 <p>在这套小规模手写主集条件下：启用本地 Embedding 的混合检索，可以较好完成记忆召回；记忆成功注入上下文后，模型回答可以对齐金标标准答案。关闭 Embedding 只靠关键词，短板集中在语义改写提问，端到端失败根源大多来自记忆没有注入。</p>
-<table>
+<div class="table-scroll" role="region" aria-label="数据表格" tabindex="0"><table>
 <thead>
 <tr>
 <th>问题</th>
@@ -354,7 +355,7 @@
 </thead>
 <tbody><tr>
 <td>Hybrid 精确率偏低</td>
-<td>正例平均返回 2.85 条，F1 0.626，低于纯 BM25 的 0.647</td>
+<td>正例平均返回 <span class="nowrap">2.85 条</span>，F1 0.626，低于纯 BM25 的 0.647</td>
 <td>注入时更容易带上多余记忆</td>
 </tr>
 <tr>
@@ -374,10 +375,10 @@
 </tr>
 <tr>
 <td>tidewick 测法偏了</td>
-<td>维护者笔记金标 4 条，系统每批只留 1 条；发版题写出了步骤，没写出 0.4.0</td>
+<td>维护者笔记金标 <span class="nowrap">4 条</span>，系统每批只留 <span class="nowrap">1 条</span>；发版题写出了步骤，没写出 0.4.0</td>
 <td>这套辅集更适合测多事实保留，不适合直接当主分数</td>
 </tr>
-</tbody></table>
+</tbody></table></div>
 <p>现存待解决问题：</p>
 <ol>
 <li>Hybrid 召回能力强，但返回候选列表偏嘈杂，混入无关记忆；</li>
@@ -399,7 +400,7 @@
 <li>重新设计每批抽取记忆上限，支持单轮对话产出多条事实，同时配套更新 tidewick 测试集金标。</li>
 </ol>
 <h2 id="参考">参考<a class="heading-anchor" href="#参考" aria-label="本节链接">#</a></h2>
-<ol>
+<ol class="references">
 <li><a href="../dreaming-memory/">dsh-dreaming-memory：给 Agent 装上离线长期记忆的 Harness 插件（1）</a></li>
 <li><a href="../dreaming-memory-safety/">dsh-dreaming-memory：给后台记忆整理加上中断、费用熔断与审计日志（2）</a></li>
 <li><a href="../dreaming-memory-hybrid-recall/">dsh-dreaming-memory：借助本地 Embedding，将记忆召回从 importance top-k 升级为混合检索（3）</a></li>

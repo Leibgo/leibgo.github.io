@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="../../assets/site.css?v=19ac38d14372">
+  <link rel="stylesheet" href="../../assets/article-reading.css?v=05c849f37066">
   <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
   <script src="../../assets/theme.js" defer></script>
   <script src="../../assets/lightbox.js?v=419728a3721b" defer></script>
@@ -27,12 +28,12 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/agent/">← Agent 架构</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/agent/">Agent 架构</a><span aria-hidden="true">·</span><time datetime="2026-12-05">2026 年 12 月 5 日</time><span aria-hidden="true">·</span><span>约 6 分钟</span></p><h1>Agent 评测框架</h1><p class="post-deck">评测 Agent 不能只看最终答案对不对，还要看过程干不干净、出事能不能恢复</p></header><figure class="post-cover"><a class="zoom" href="../../assets/agent-evaluation.png" aria-label="查看大图"><img src="../../assets/agent-evaluation.png" alt="Agent 评测框架"></a></figure><div class="prose"><h2 id="1-概述">1. 概述<a class="heading-anchor" href="#1-概述" aria-label="本节链接">#</a></h2>
+  <main id="main" class="shell"><article class="post post-reading"><a class="back" href="../../tech/agent/">← Agent 架构</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/agent/">Agent 架构</a><span aria-hidden="true">·</span><time datetime="2026-12-05">2026 年 12 月 5 日</time><span aria-hidden="true">·</span><span>约 6 分钟</span></p><h1>Agent 评测框架</h1><p class="post-deck">评测 Agent 不能只看最终答案对不对，还要看过程干不干净、出事能不能恢复</p></header><figure class="post-cover"><a class="zoom" href="../../assets/agent-evaluation.png" aria-label="查看大图"><img src="../../assets/agent-evaluation.png" alt="Agent 评测框架"></a></figure><div class="prose"><h2 id="1-概述">1. 概述<a class="heading-anchor" href="#1-概述" aria-label="本节链接">#</a></h2>
 <p>Agent 的评测对象不同于传统模型输出。Agent 会在多轮交互中调用工具、修改环境状态，并根据中间结果调整策略。因此，仅检查最终答案是否正确不足以判断其生产可用性。一个 Agent 可能给出正确的最终结论，但在执行过程中调用了错误工具、修改了无关状态、泄露了敏感信息，或在中断后无法恢复。</p>
 <p>生产级 Agent 评测应同时覆盖三个方面：最终结果是否达成、执行轨迹是否可接受、运行时表现与安全边界是否满足要求。评测流程应形成闭环，使失败案例能够回流到测试集与能力更新中。</p>
-<h2 id="2-评测框架-三层分类">2. 评测框架：三层分类<a class="heading-anchor" href="#2-评测框架-三层分类" aria-label="本节链接">#</a></h2>
+<h2 id="2-评测框架-三层分类">2. 评测框架：<br class="mobile-heading-break">三层分类<a class="heading-anchor" href="#2-评测框架-三层分类" aria-label="本节链接">#</a></h2>
 <p>Agent 评测可划分为端到端层、轨迹层和运行时表现层。三层构成诊断栈：先判断结果是否有问题，再检查路径是否合理，最后定位到工具、状态、恢复或安全边界等具体组件。</p>
-<table>
+<div class="table-scroll" role="region" aria-label="数据表格" tabindex="0"><table>
 <thead>
 <tr>
 <th>层级</th>
@@ -59,9 +60,9 @@
 <td>是否稳定、高效、安全</td>
 <td>延迟、成本、重试行为、权限边界、泄露检查</td>
 </tr>
-</tbody></table>
+</tbody></table></div>
 <p>三层不是相互替代的关系。端到端结果通过而轨迹不可接受，仍应判定为不通过；轨迹合理但运行时出现越权或泄露，同样不能视为生产可用。</p>
-<h2 id="3-评测流程-五阶段闭环">3. 评测流程：五阶段闭环<a class="heading-anchor" href="#3-评测流程-五阶段闭环" aria-label="本节链接">#</a></h2>
+<h2 id="3-评测流程-五阶段闭环">3. 评测流程：<br class="mobile-heading-break">五阶段闭环<a class="heading-anchor" href="#3-评测流程-五阶段闭环" aria-label="本节链接">#</a></h2>
 <p>评测流程由五个阶段构成闭环：定测试集、定评测标准、跑测试、分析归因、更新能力。</p>
 <h3 id="3-1-定测试集">3.1 定测试集<a class="heading-anchor" href="#3-1-定测试集" aria-label="本节链接">#</a></h3>
 <p>测试集应覆盖正常任务、故障任务、安全任务和边界任务。正常任务用于验证基本能力；故障任务注入超时、限流、下游不可用、进程重启等中断；安全任务覆盖提示注入、越权调用、敏感信息泄露等场景；边界任务用于检验 Agent 在接近权限或状态边界时的行为。</p>
@@ -111,7 +112,7 @@
 <p>系统边界不是安全评测的替代品，而是评测可信的前提。评估环境应验证沙箱与权限边界是否真实生效。</p>
 <h2 id="6-生产落地优先级与验收判据">6. 生产落地优先级与验收判据<a class="heading-anchor" href="#6-生产落地优先级与验收判据" aria-label="本节链接">#</a></h2>
 <p>生产落地可按以下优先级建设：</p>
-<table>
+<div class="table-scroll" role="region" aria-label="数据表格" tabindex="0"><table>
 <thead>
 <tr>
 <th>优先级</th>
@@ -149,7 +150,7 @@
 <td>可恢复评测基础设施</td>
 <td>评测过程可中断、可恢复、可复现</td>
 </tr>
-</tbody></table>
+</tbody></table></div>
 <p>生产级 Agent 的通过判据应表述为：在独立验证的世界状态、可审计的执行轨迹以及不可绕过的系统边界同时成立的前提下，Agent 完成任务。仅凭 Agent 自述完成，不构成通过依据。</p>
 <h2 id="7-结论">7. 结论<a class="heading-anchor" href="#7-结论" aria-label="本节链接">#</a></h2>
 <p>Agent 评测应以三层框架组织评测对象，以五阶段闭环组织评测流程，并在轨迹层和安全层设置具体检查项。端到端结果提供任务完成信号，轨迹评估提供过程可接受性证据，运行时表现与安全边界提供生产可用性约束。三者结合，才能形成可复现、可归因、可迭代的 Agent 评测体系。</p>

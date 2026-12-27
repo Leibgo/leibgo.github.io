@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="../../assets/site.css?v=19ac38d14372">
+  <link rel="stylesheet" href="../../assets/article-reading.css?v=05c849f37066">
   <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
   <script src="../../assets/theme.js" defer></script>
   <script src="../../assets/lightbox.js?v=419728a3721b" defer></script>
@@ -27,7 +28,7 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post"><a class="back" href="../../tech/agent/">← Agent 架构</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/agent/">Agent 架构</a><span aria-hidden="true">·</span><time datetime="2026-12-06">2026 年 12 月 6 日</time><span aria-hidden="true">·</span><span>约 7 分钟</span></p><h1>构建持续运行的Agent</h1><p class="post-deck">如何让 Agent 高效稳定的运行</p></header><figure class="post-cover"><a class="zoom" href="../../assets/agent-always-on.gif" aria-label="查看大图"><img src="../../assets/agent-always-on.gif" alt="构建持续运行的Agent"></a></figure><div class="prose"><h2 id="摘要">摘要<a class="heading-anchor" href="#摘要" aria-label="本节链接">#</a></h2>
+  <main id="main" class="shell"><article class="post post-reading"><a class="back" href="../../tech/agent/">← Agent 架构</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/agent/">Agent 架构</a><span aria-hidden="true">·</span><time datetime="2026-12-06">2026 年 12 月 6 日</time><span aria-hidden="true">·</span><span>约 7 分钟</span></p><h1>构建持续运行的Agent</h1><p class="post-deck">如何让 Agent 高效稳定的运行</p></header><figure class="post-cover"><a class="zoom" href="../../assets/agent-always-on.gif" aria-label="查看大图"><img src="../../assets/agent-always-on.gif" alt="构建持续运行的Agent"></a></figure><div class="prose"><h2 id="摘要">摘要<a class="heading-anchor" href="#摘要" aria-label="本节链接">#</a></h2>
 <p>Ahthropic的核心判断：Agent 大部分时间应当处于休眠状态，零 token 消耗，只在事件到达时被唤醒执行一个 Run，完成后再次休眠。</p>
 <p>这意味着长期运行的 Agent 的本质是通过<strong>事件触发、状态持久化和任务恢复</strong>，而不是通过模型或进程持续运转。</p>
 <h2 id="1-背景与核心问题">1 背景与核心问题<a class="heading-anchor" href="#1-背景与核心问题" aria-label="本节链接">#</a></h2>
@@ -36,14 +37,14 @@
 <p>第二，状态脆弱。进程崩溃或会话中断后，内存中的进度、已完成操作和待办事项容易丢失。</p>
 <p>第三，并发与重复执行。多个事件同时到达时，可能启动多个 Agent 实例操作同一资源；事件重复投递时，可能重复执行写操作。</p>
 <p>因此，Always-on Agent 的关键不在于“进程一直活着”，而在于建立一套机制，使 Agent 在每次被唤醒后能够可靠执行，并在执行结束后将必要状态外化，供下一次 Run 恢复。</p>
-<h2 id="2-基本概念-run-与-session">2 基本概念：Run 与 Session<a class="heading-anchor" href="#2-基本概念-run-与-session" aria-label="本节链接">#</a></h2>
+<h2 id="2-基本概念-run-与-session">2 基本概念：<br class="mobile-heading-break">Run 与 Session<a class="heading-anchor" href="#2-基本概念-run-与-session" aria-label="本节链接">#</a></h2>
 <h3 id="2-1-run">2.1 Run<a class="heading-anchor" href="#2-1-run" aria-label="本节链接">#</a></h3>
 <p>Run 指 Agent 被事件唤醒后的一次执行过程，包括接收事件、模型推理、工具调用、结果写回等步骤。Run 有明确起止边界，结束后 Agent 可进入休眠状态。</p>
 <h3 id="2-2-session">2.2 Session<a class="heading-anchor" href="#2-2-session" aria-label="本节链接">#</a></h3>
 <p>Session 是保存消息与工具调用历史的载体，一个 Session 可以包含多次 Run。Session 不应被简单理解为模型的上下文窗口，而应视为外部化的、追加式的事件日志。其持久性使 Harness 和 Sandbox 可以具备可替换性：Harness 崩溃后，新的 Harness 可通过 Session 取回事件日志并从最后一个事件恢复。</p>
 <p>Run 与 Session 的分离意味着：Agent 在两次 Run 之间不必在内存中保留状态；需要接续的信息必须写入 Runtime 组件。</p>
 <h2 id="3-runtime-核心组件">3 Runtime 核心组件<a class="heading-anchor" href="#3-runtime-核心组件" aria-label="本节链接">#</a></h2>
-<table>
+<div class="table-scroll" role="region" aria-label="数据表格" tabindex="0"><table>
 <thead>
 <tr>
 <th>组件</th>
@@ -96,7 +97,7 @@
 <td>排队并可靠投递对外动作</td>
 <td>保证通知、配置修改等外部副作用不丢失、不重复</td>
 </tr>
-</tbody></table>
+</tbody></table></div>
 <h3 id="3-1-event-inbox-事件箱">3.1 Event Inbox（事件箱）<a class="heading-anchor" href="#3-1-event-inbox-事件箱" aria-label="本节链接">#</a></h3>
 <p>事件到达后，Handler 应仅做轻量校验、写入持久化存储并立即确认，而非直接启动 Agent。Worker 从 Inbox 读取待处理事件后再启动 Run。该设计将“收事件”与“跑 Agent”解耦，并承担去重职责。工程上可从一个用户一个 Inbox、同一 Inbox 同时只有一个活跃 Worker 起步，以降低并发复杂度。</p>
 <h3 id="3-2-scheduler-与-timers-定时器">3.2 Scheduler 与 Timers（定时器）<a class="heading-anchor" href="#3-2-scheduler-与-timers-定时器" aria-label="本节链接">#</a></h3>
@@ -142,7 +143,7 @@
 <h2 id="6-结论">6 结论<a class="heading-anchor" href="#6-结论" aria-label="本节链接">#</a></h2>
 <p>长期运行 Agent Runtime 的核心不是维持进程常驻，而是建立一套围绕 Run 与 Session 的外围系统：以 Event Inbox 和 Outbox 管理事件进出，以 Scheduler/Timers 管理未来计划，以 Memory、Checkpoint 和 Session 管理状态接续，以 Harness 提供确定性结构，以 Sandbox 和 Permissions 提供隔离与授权。其设计目标是以外围系统的确定性，兜住模型推理的不确定性。</p>
 <h2 id="参考来源">参考来源<a class="heading-anchor" href="#参考来源" aria-label="本节链接">#</a></h2>
-<ul>
+<ul class="references">
 <li>Building Always-On Agents：<a href="https://claude.com/resources/articles/building-always-on-agents">https://claude.com/resources/articles/building-always-on-agents</a></li>
 <li>Effective harnesses for long-running agents</li>
 <li>Harness design for long-running application development</li>
