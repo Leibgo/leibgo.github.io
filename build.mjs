@@ -44,17 +44,6 @@ const sceneVersionByFile = Object.fromEntries(Object.entries(sceneHtmlByFile).ma
 const nav = [['首页', 'home'], ['生活记录', 'life'], ['技术笔记', 'tech'], ['归档', 'archive'], ['关于我', 'about']];
 const escape = text => String(text).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 const formatDate = date => `${date.slice(0, 4)} 年 ${Number(date.slice(5, 7))} 月 ${Number(date.slice(8, 10))} 日`;
-// Home hero: the thesis sentence folds down to its two key words on scroll.
-function heroSentence(description) {
-  return description.split(/(记忆|预测)/).map(part => {
-    if (!part) return '';
-    if (part === '记忆' || part === '预测') return `<span class="hero-keyword">${escape(part)}</span>`;
-    const [before, ...after] = part.split('，');
-    const head = `<span class="hero-fade">${escape(before)}</span>`;
-    if (!after.length) return head;
-    return `${head}<span class="hero-fade">，</span><br><span class="hero-fade">${escape(after.join('，'))}</span>`;
-  }).join('');
-}
 // Masthead wordmark: LEIBGO | SHENHUA folds down to LB | SH. Characters flagged
 // here survive the fold; everything else retracts right to left on scroll.
 const BRAND_MARK = [
@@ -383,83 +372,6 @@ const timeline = site.timeline.length ? `<aside class="life-timeline" aria-label
     <output class="timeline-count" aria-live="off">1 / ${site.timeline.length}</output>
   </div>
 </aside>` : '';
-
-// Life timeline under the hero: linear years, 1997 -> 2060 so that "now" sits in the first half.
-const axisStart = 1997;
-const axisEnd = 2060;
-const axisEvents = [
-  [1997, '出生', '宁波奉化', 'BORN', ['出生地', '奉化']],
-  [2004, '小学', '锦溪小学', 'ELEM', ['六年', '小学']],
-  [2010, '中学', '锦屏中学', 'MIDDLE', ['三年', '初中']],
-  [2013, '高中', '奉化高级中学', 'HIGH', ['三年', '高中']],
-  [2016, '大学', '中国计量大学现代科技学院', 'UNI', ['本科', '四年']],
-  [2020, '研究生', '杭州电子科技大学', 'GRAD', ['硕士', '三年']],
-  [2023, '工作', '群核科技', 'WORK', ['后端', 'AI 产品']],
-  [2026, '现在', '', 'NOW', []],
-];
-const axisPct = year => ((year - axisStart) / (axisEnd - axisStart) * 100).toFixed(2);
-const nowPct = axisPct(2026);
-const nowRatio = ((2026 - axisStart) / (axisEnd - axisStart)).toFixed(4);
-const bike = `<svg class="axis-bike" viewBox="0 0 60 38" width="60" height="38" aria-hidden="true">
-  <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-    <g class="wheel"><circle cx="11.5" cy="28.4" r="6.3" stroke-width="1.35"/><path d="M11.5 22.2v12.4M5.3 28.4h12.4M7.1 24.1l8.8 8.6M15.9 24.1l-8.8 8.6" stroke-width=".55"/></g>
-    <g class="wheel"><circle cx="45.5" cy="28.4" r="6.3" stroke-width="1.35"/><path d="M45.5 22.2v12.4M39.3 28.4h12.4M41.1 24.1l8.8 8.6M49.9 24.1l-8.8 8.6" stroke-width=".55"/></g>
-    <path d="M11.5 28.4 23 21.2 29 30.4 45.5 28.4" stroke-width="1.15"/>
-    <path d="M23 21.2 29.4 18.8 41.6 20.4" stroke-width="1.15"/>
-    <path d="M41.6 20.4 43.2 14.4 47.6 13.2" stroke-width="1.15"/>
-    <g class="crank"><circle cx="29" cy="30.4" r="2.5" stroke-width=".95"/><path d="M29 27.9 31.3 32" stroke-width="1.05"/></g>
-  </g>
-  <g class="pelican">
-    <path fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" d="M25.2 12.6C27 9.8 29.4 7.8 31.4 6.9"/>
-    <path fill="currentColor" stroke="none" d="M11.2 10.6c-1.3-3 1-6.7 4.6-7.6 2.9-.8 5.6.2 7 2.2l1.1 1.8c.5.9 1.2 1.7 2 2.3l2.4 1.6c1.6 1.1 2.5 2.8 2.6 4.4l.1 1-2.6-.6-2.9-1.5c-1.1 2.9-3.9 5-7.3 5.2-3.9.2-7-2.6-7.2-6.2-.1-1.4.3-2.7 1-3.7z"/>
-    <circle cx="33.8" cy="6.2" r="3.8" fill="currentColor" stroke="none"/>
-    <ellipse cx="16" cy="15.6" rx="3.6" ry="2.8" fill="var(--bg)" opacity=".9" transform="rotate(-14 16 15.6)"/>
-    <path fill="var(--pelican-beak)" stroke="var(--pelican-line)" stroke-width=".75" stroke-linejoin="round" d="M36 4.6 53.4 8.4 36.2 8.6z"/>
-    <path fill="none" stroke="var(--pelican-pouch)" stroke-width="1.2" stroke-linecap="round" d="M36.4 8.6c4.8 4.4 10.8 3.4 16.4-1"/>
-    <path fill="none" stroke="var(--pelican-leg)" stroke-width="1.3" stroke-linecap="round" d="M22 19.6 23.4 25.2 31.2 31.6"/>
-    <path fill="none" stroke="var(--pelican-leg)" stroke-width="1.3" stroke-linecap="round" d="M24.4 20 26.8 25.4 30.2 31.4"/>
-    <circle cx="34.4" cy="5.6" r=".95" fill="var(--bg)" stroke="none"/>
-  </g>
-</svg>`;const axisNodes = axisEvents.map(([year, label, detail, en, tags], index) => {
-  const next = axisEvents[index + 1]?.[0];
-  const span = next ? (axisPct(next) - axisPct(year)).toFixed(2) : '0.00';
-  const range = next ? `${year} — ${next}` : `${year}`;
-  const pills = tags.map(tag => `<span>${tag}</span>`).join('');
-  const tip = detail
-    ? `<span class="axis-tip"><i class="tip-hud"><b></b><b></b><b></b><b></b></i><span class="tip-meta"><em>${range}</em><i>${en}</i></span><b class="tip-title">${detail}</b>${pills ? `<span class="tip-tags">${pills}</span>` : ''}</span>`
-    : '';
-  const link = detail ? `<i class="axis-link"></i>` : '';
-  const bar = detail ? `<i class="axis-range"></i>` : '';
-  return `<div class="axis-node${label === '现在' ? ' is-now' : ''}${index === 0 ? ' is-first' : ''}" style="--at: ${axisPct(year)}%; --span: ${span}%"${detail ? ` aria-label="${year} ${label} ${detail}"` : ''}>${tip}${bar}${link}<i class="axis-dot"></i><span class="axis-en">${en}</span><span class="axis-label">${label}</span><b class="axis-year">${year}</b></div>`;
-}).join('');
-const axisSummary = axisEvents.map(([year, label, detail]) => `${year} 年${label}${detail ? ` ${detail}` : ''}`).join('，');
-const axis = `<div class="hero-axis" role="img" style="--now: ${nowPct}%; --now-ratio: ${nowRatio}" aria-label="人生时间轴：${axisSummary}；横轴向右延续">
-    <div class="axis-grid"></div>
-    <div class="axis-track"><i class="axis-past"></i><i class="axis-stream"></i></div>
-    ${axisNodes}
-    <div class="axis-tail"><b>continue...</b></div>
-    <div class="axis-rider">${bike}</div>
-  </div>`;
-
-const home = `<section class="hero-stage"><div class="hero-block"><div class="hero" aria-label="网站简介" role="region">
-  <div class="hero-track">
-    <div class="hero-slide hero-slide--poster">
-      <figure class="hero-photo"><img src="assets/stadium-panorama.jpg" width="2000" height="923" alt="" fetchpriority="high"></figure>
-      <div class="hero-feature">
-        <div class="hero-copy">
-          <h1 class="hero-title"><span class="hero-sentence">${heroSentence(site.description)}</span></h1>
-          <p class="hero-profile">Backend Engineer<br>Learning AI &amp; Agent<br>ShenHua &amp; Family</p>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-</div>
-  <div class="hero-tail" aria-hidden="true"></div>
-</section>
-<section class="recent" aria-labelledby="latest-title"><div class="section-head"><h2 id="latest-title">最近文章</h2><a href="archive/">全部文章 <span aria-hidden="true">↗</span></a></div>${articleList(articles.slice(0, 5), './')}</section>
-<section class="recent" aria-labelledby="topics-title"><div class="section-head"><h2 id="topics-title">专题</h2><a href="tech/">技术笔记 <span aria-hidden="true">↗</span></a></div><div class="article-list">${topicEntries('./')}</div></section>
-<div class="hero-axis-dock">${axis}</div>`;
 
 const homeTopics = Object.entries(topics).map(([key, topic], index) => `<a class="topic${key === 'dsh' ? ' is-active' : ''}" href="./tech/${key}/"><div class="topic-heading"><strong>${String(index + 1).padStart(2, '0')}</strong><span>${escape(topic.headline || topic.label)}</span><small>${topicCount(key)} 篇</small></div><div class="more" id="panel${index}"><div><p>${escape(topic.blurb || topic.description)}</p></div></div></a>`).join('');
 const homePosts = articles.slice(0, 5).map((post, index) => {
