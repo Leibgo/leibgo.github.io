@@ -292,6 +292,11 @@ a.category:hover { color: var(--ink); text-decoration: underline; text-underline
 .topic-copy { width: min(1160px, calc(100% - 80px)); margin-inline: auto; }
 #topic-reads { scroll-margin-top: 5.5rem; }
 .entry-title { margin: .55rem 0 .25rem; font-size: clamp(1.2rem, 2.5vw, 1.5rem); line-height: 1.5; }
+.topic-entry { position: relative; }
+.topic-entry .entry-title a::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; }
+.topic-entry:hover .entry-title a { color: var(--accent); }
+.topic-entry .entry-title a:focus-visible { outline: none; }
+.topic-entry .entry-title a:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 4px; }
 .entry-title span { color: var(--accent); font-size: .78em; display: inline-block; transition: transform .18s ease; }
 .entry-title a:hover span, .entry-title a:focus-visible span { transform: translate(.14rem, -.14rem); }
 .entry p, .page-heading p, .page-heading time, .muted { color: var(--muted); margin: 0; }

@@ -334,7 +334,7 @@ function topicCount(key) {
 function topicEntries(root) {
   return Object.entries(topics).map(([key, topic]) => {
     const count = topicCount(key);
-    return `<article class="entry">
+    return `<article class="entry topic-entry">
     <div class="entry-meta"><span class="category tech">专题</span><span>${count} 篇</span></div>
     <h3 class="entry-title"><a href="${root}tech/${key}/">${escape(topic.headline || topic.label)} <span aria-hidden="true">↗</span></a></h3>
     <p>${escape(topic.blurb || topic.description)}</p>
@@ -461,7 +461,7 @@ const home = `<section class="hero-stage"><div class="hero-block"><div class="he
 <section class="recent" aria-labelledby="topics-title"><div class="section-head"><h2 id="topics-title">专题</h2><a href="tech/">技术笔记 <span aria-hidden="true">↗</span></a></div><div class="article-list">${topicEntries('./')}</div></section>
 <div class="hero-axis-dock">${axis}</div>`;
 
-const homeTopics = Object.entries(topics).map(([key, topic], index) => `<div class="topic"><button aria-expanded="${key === 'dsh'}" aria-controls="panel${index}"><strong>${String(index + 1).padStart(2, '0')}</strong><span>${escape(topic.headline || topic.label)}</span><small>${topicCount(key)} 篇</small></button><div class="more" id="panel${index}"><div><p>${escape(topic.blurb || topic.description)}</p><a href="./tech/${key}/">进入专题　→</a></div></div></div>`).join('');
+const homeTopics = Object.entries(topics).map(([key, topic], index) => `<a class="topic${key === 'dsh' ? ' is-active' : ''}" href="./tech/${key}/"><div class="topic-heading"><strong>${String(index + 1).padStart(2, '0')}</strong><span>${escape(topic.headline || topic.label)}</span><small>${topicCount(key)} 篇</small></div><div class="more" id="panel${index}"><div><p>${escape(topic.blurb || topic.description)}</p></div></div></a>`).join('');
 const homePosts = articles.slice(0, 5).map((post, index) => {
   const href = `./posts/${post.slug}/`;
   const title = escape(post.title);
