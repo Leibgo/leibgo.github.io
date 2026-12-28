@@ -32,8 +32,7 @@
 <p>从客户端收到 FUSE 请求讲起，梳理 JuiceFS 的 Chunk / Slice / Block 拆分、TiKV 元数据与 SeaweedFS 数据对象的映射、读写流程、随机写与 Compaction 以及关键性能参数。</p>
 </blockquote>
 <h2 id="一-整体架构">一、整体架构<a class="heading-anchor" href="#一-整体架构" aria-label="本节链接">#</a></h2>
-<p>JuiceFS 的核心设计是<strong>元数据与文件数据分离存储，由客户端负责组织和协调两者</strong>。</p>
-<p>以 TiKV 作为元数据引擎、SeaweedFS 通过 S3 接口提供对象存储为例，暂不考虑额外的 Alluxio 缓存层。</p>
+<p>JuiceFS 的核心设计是<strong>元数据与文件数据分离存储，由客户端负责组织和协调两者</strong>。下面以 TiKV 作为元数据引擎、SeaweedFS 通过 S3 接口提供对象存储为例，暂不考虑额外的 Alluxio 缓存层。</p>
 <figure><a class="zoom" href="../../assets/juicefs-io-architecture.png" aria-label="查看大图"><img src="../../assets/juicefs-io-architecture.png" alt="JuiceFS 整体架构"></a><figcaption>图 1 · JuiceFS 整体架构</figcaption></figure>
 <div class="table-scroll table-scroll-narrow" role="region" aria-label="数据表格" tabindex="0"><table>
 <thead>
@@ -68,11 +67,9 @@
 </tr>
 </tbody></table></div>
 <p>JuiceFS Client 基于 <code class="code-short">go-fuse</code> 实现 low-level FUSE 接口，直接使用 inode 操作文件，减少路径与 inode 之间的重复转换。</p>
-<p>这里需要特别注意：</p>
-<p><strong>TiKV 和 SeaweedFS 是由 JuiceFS Client 分别访问的两个独立后端。文件内容不需要经过 TiKV 转发。</strong></p>
+<p>这里需要特别注意：<strong>TiKV 和 SeaweedFS 是由 JuiceFS Client 分别访问的两个独立后端。文件内容不需要经过 TiKV 转发。</strong></p>
 <h2 id="二-juicefs-如何拆分文件">二、JuiceFS 如何拆分文件<a class="heading-anchor" href="#二-juicefs-如何拆分文件" aria-label="本节链接">#</a></h2>
-<p>这是理解 JuiceFS 的关键。</p>
-<p>JuiceFS 将文件划分为三个层级。</p>
+<p>这是理解 JuiceFS 的关键。JuiceFS 将文件划分为三个层级。</p>
 <div class="table-scroll" role="region" aria-label="数据表格" tabindex="0"><table>
 <thead>
 <tr>
@@ -110,8 +107,7 @@
 <p>一个 Chunk 可以包含多个 Slice，一个 Slice 可以包含多个 Block。</p>
 <figure><a class="zoom" href="../../assets/juicefs-io-split.png" aria-label="查看大图"><img src="../../assets/juicefs-io-split.png" alt="File、Chunk、Slice、Block"></a><figcaption>图 2 · File、Chunk、Slice、Block</figcaption></figure>
 <h3 id="2-1-chunk-负责定位">2.1 Chunk：负责定位<a class="heading-anchor" href="#2-1-chunk-负责定位" aria-label="本节链接">#</a></h3>
-<p>Chunk 按照文件偏移量，以固定的 64 MiB 进行逻辑划分。</p>
-<p>例如，一个 256 MiB 的文件。</p>
+<p>Chunk 按照文件偏移量，以固定的 64 MiB 进行逻辑划分。例如，一个 256 MiB 的文件会划分为四个 Chunk。</p>
 <div class="table-scroll table-scroll-narrow" role="region" aria-label="数据表格" tabindex="0"><table>
 <thead>
 <tr>
@@ -141,11 +137,9 @@
 
 Chunk Offset = 150 % 64 = 22 MiB
 </code></pre>
-<p>因此，直接查找 Chunk 2 内偏移 22 MiB 的数据即可。</p>
-<p>Chunk 的主要作用是<strong>缩小元数据查找范围</strong>。</p>
+<p>因此，直接查找 Chunk 2 内偏移 22 MiB 的数据即可。Chunk 的主要作用是<strong>缩小元数据查找范围</strong>。</p>
 <h3 id="2-2-slice-负责管理写入">2.2 Slice：负责管理写入<a class="heading-anchor" href="#2-2-slice-负责管理写入" aria-label="本节链接">#</a></h3>
-<p>Slice 是 JuiceFS 最值得理解的设计。</p>
-<p>它具有以下特点：</p>
+<p>Slice 是 JuiceFS 最值得理解的设计，它具有以下特点：</p>
 <ul>
 <li>大小不固定。</li>
 <li>一个 Chunk 可以包含多个 Slice。</li>
@@ -156,9 +150,7 @@ Chunk Offset = 150 % 64 = 22 MiB
 </ul>
 <p>Slice 的存在使 JuiceFS 能够在底层对象不可变的情况下，支持文件的随机修改。</p>
 <h3 id="2-3-block-负责实际存储">2.3 Block：负责实际存储<a class="heading-anchor" href="#2-3-block-负责实际存储" aria-label="本节链接">#</a></h3>
-<p>Block 是 JuiceFS 上传到对象存储的基本单位。</p>
-<p>默认最大为 4 MiB，不足 4 MiB 时按照实际大小存储。</p>
-<p>例如，一个 10 MiB 的 Slice 会被拆分为：</p>
+<p>Block 是 JuiceFS 上传到对象存储的基本单位，默认最大为 4 MiB，不足 4 MiB 时按照实际大小存储。例如，一个 10 MiB 的 Slice 会被拆分为三个 Block，最终形成三个独立的对象。</p>
 <div class="table-scroll table-scroll-narrow" role="region" aria-label="数据表格" tabindex="0"><table>
 <thead>
 <tr>
@@ -179,17 +171,11 @@ Chunk Offset = 150 % 64 = 22 MiB
 <td align="right">2 MiB</td>
 </tr>
 </tbody></table></div>
-<p>最终形成三个独立的对象。</p>
 <p><strong>Chunk 负责定位，Slice 负责描述写入，Block 负责存储数据。</strong></p>
 <h2 id="三-元数据到底存储了什么">三、元数据到底存储了什么<a class="heading-anchor" href="#三-元数据到底存储了什么" aria-label="本节链接">#</a></h2>
-<p>假设业务 Pod 中存在一个文件：</p>
-<pre><code class="language-text">/data/train/model.bin
-</code></pre>
-<p>文件大小为 128 MiB。</p>
-<p>那么 TiKV 和 SeaweedFS 分别保存什么？</p>
+<p>假设业务 Pod 中存在一个 128 MiB 的文件 <code class="code-short">/data/train/model.bin</code>，那么 TiKV 和 SeaweedFS 分别保存什么？</p>
 <h3 id="3-1-tikv-保存文件的组织关系">3.1 TiKV 保存文件的组织关系<a class="heading-anchor" href="#3-1-tikv-保存文件的组织关系" aria-label="本节链接">#</a></h3>
-<p>JuiceFS 使用 inode 作为文件的内部标识。</p>
-<p>其中最核心的三种元数据结构是：</p>
+<p>JuiceFS 使用 inode 作为文件的内部标识，其中最核心的三种元数据结构是：</p>
 <div class="table-scroll" role="region" aria-label="数据表格" tabindex="0"><table>
 <thead>
 <tr>
@@ -328,19 +314,16 @@ Chunk Offset = 150 % 64 = 22 MiB
 <td>当前有效数据长度</td>
 </tr>
 </tbody></table></div>
-<p>每条 Slice 元数据编码后占用 <span class="nowrap">24 字</span>节。</p>
-<p>其中 <code class="code-short">Pos</code> 和 <code class="code-short">Off</code> 是两个容易混淆的概念：</p>
+<p>每条 Slice 元数据编码后占用 <span class="nowrap">24 字</span>节，其中 <code class="code-short">Pos</code> 和 <code class="code-short">Off</code> 是两个容易混淆的概念：</p>
 <ul>
 <li><code class="code-short">Pos</code> 面向逻辑文件，表示数据应该放在哪里。</li>
 <li><code class="code-short">Off</code> 面向已有 Slice，表示从该 Slice 的哪里开始取数据。</li>
 </ul>
 <p>这两个字段是实现覆盖写的重要基础。</p>
 <h3 id="3-3-seaweedfs-保存实际数据">3.3 SeaweedFS 保存实际数据<a class="heading-anchor" href="#3-3-seaweedfs-保存实际数据" aria-label="本节链接">#</a></h3>
-<p>SeaweedFS 中保存的是 Block 对应的数据对象。</p>
-<p>整体映射关系如下：</p>
+<p>SeaweedFS 中保存的是 Block 对应的数据对象，整体映射关系如下：</p>
 <figure><a class="zoom" href="../../assets/juicefs-io-layout.png" aria-label="查看大图"><img src="../../assets/juicefs-io-layout.png" alt="TiKV 与 SeaweedFS 的映射关系"></a><figcaption>图 3 · TiKV 与 SeaweedFS 的映射关系</figcaption></figure>
-<p>图中的虚线表示逻辑映射，由 JuiceFS Client 负责解析。</p>
-<p>这也解释了为什么直接进入对象存储，通常看不到原始的文件目录和文件名。</p>
+<p>图中的虚线表示逻辑映射，由 JuiceFS Client 负责解析。这也解释了为什么直接进入对象存储，通常看不到原始的文件目录和文件名。</p>
 <h2 id="四-文件写入流程">四、文件写入流程<a class="heading-anchor" href="#四-文件写入流程" aria-label="本节链接">#</a></h2>
 <p>以业务 Pod 顺序写入一个 1 GiB 的模型文件为例。</p>
 <h3 id="4-1-完整写入过程">4.1 完整写入过程<a class="heading-anchor" href="#4-1-完整写入过程" aria-label="本节链接">#</a></h3>
@@ -358,9 +341,7 @@ Chunk Offset = 150 % 64 = 22 MiB
 <li>将数据写入客户端内存缓冲区。</li>
 <li>返回写入结果。</li>
 </ol>
-<p>因此，应用感知到的 <code class="code-short">write()</code> 延迟通常非常低。</p>
-<p>但需要注意：</p>
-<p><strong>write() 返回成功，并不意味着数据已经上传到 SeaweedFS。</strong></p>
+<p>因此，应用感知到的 <code class="code-short">write()</code> 延迟通常非常低。但需要注意：<strong><code class="code-short">write()</code> 返回成功，并不意味着数据已经上传到 SeaweedFS。</strong></p>
 <h3 id="4-3-第二步-触发-flush">4.3 第二步，触发 Flush<a class="heading-anchor" href="#4-3-第二步-触发-flush" aria-label="本节链接">#</a></h3>
 <p>以下情况可能触发数据持久化：</p>
 <ul>
@@ -371,10 +352,8 @@ Chunk Offset = 150 % 64 = 22 MiB
 <li>应用关闭文件。</li>
 </ul>
 <h3 id="4-4-第三步-上传-block">4.4 第三步，上传 Block<a class="heading-anchor" href="#4-4-第三步-上传-block" aria-label="本节链接">#</a></h3>
-<p>默认模式下，客户端将 Slice 拆分为多个 Block，并发上传到对象存储。</p>
-<p>当相关 Block 上传成功后，再向元数据引擎提交对应的 Slice 映射。</p>
-<p>这一顺序非常重要：</p>
-<p><strong>先完成数据对象上传，再提交指向这些对象的文件数据索引。</strong></p>
+<p>默认模式下，客户端将 Slice 拆分为多个 Block，并发上传到对象存储。当相关 Block 上传成功后，再向元数据引擎提交对应的 Slice 映射。</p>
+<p>这一顺序非常重要：<strong>先完成数据对象上传，再提交指向这些对象的文件数据索引。</strong></p>
 <h3 id="4-5-写入一个-1-gib-文件会发生什么">4.5 写入一个 1 GiB 文件会发生什么<a class="heading-anchor" href="#4-5-写入一个-1-gib-文件会发生什么" aria-label="本节链接">#</a></h3>
 <p>假设采用理想顺序写入，每个 Chunk 形成一个完整 Slice，没有提前 Flush、压缩及加密。</p>
 <div class="table-scroll" role="region" aria-label="数据表格" tabindex="0"><table>
@@ -475,15 +454,11 @@ Chunk Offset = 6 MiB
 </tbody></table></div>
 <p>缓存命中时，可以减少对后端存储的访问。</p>
 <h3 id="5-3-预读机制">5.3 预读机制<a class="heading-anchor" href="#5-3-预读机制" aria-label="本节链接">#</a></h3>
-<p>在顺序读取大文件时，客户端可以提前获取后续可能访问的数据。</p>
-<p>例如：</p>
+<p>在顺序读取大文件时，客户端可以提前获取后续可能访问的数据，例如：</p>
 <figure><a class="zoom" href="../../assets/juicefs-io-readahead.png" aria-label="查看大图"><img src="../../assets/juicefs-io-readahead.png" alt="顺序预读"></a><figcaption>图 6 · 顺序预读</figcaption></figure>
-<p>这样应用下一次读取时，数据可能已经位于缓存中。</p>
-<p>但是对于高度随机的读取，提前下载整个 Block 可能造成读放大以及缓存频繁淘汰。</p>
+<p>这样应用下一次读取时，数据可能已经位于缓存中。但是对于高度随机的读取，提前下载整个 Block 可能造成读放大以及缓存频繁淘汰。</p>
 <h2 id="六-随机写如何实现">六、随机写如何实现<a class="heading-anchor" href="#六-随机写如何实现" aria-label="本节链接">#</a></h2>
-<p><strong>这是 JuiceFS 内部设计中最精妙的部分之一。</strong></p>
-<p>底层对象存储通常无法直接修改一个对象中间的部分字节，而文件系统必须支持随机覆盖写。</p>
-<p>JuiceFS 通过新增 Slice 和更新元数据映射来解决这个问题。</p>
+<p><strong>这是 JuiceFS 内部设计中最精妙的部分之一</strong>。底层对象存储通常无法直接修改一个对象中间的部分字节，而文件系统必须支持随机覆盖写。JuiceFS 通过新增 Slice 和更新元数据映射来解决这个问题。</p>
 <h3 id="6-1-初始状态">6.1 初始状态<a class="heading-anchor" href="#6-1-初始状态" aria-label="本节链接">#</a></h3>
 <p>假设一个文件大小为 12 MiB，已经完成持久化。</p>
 <div class="table-scroll" role="region" aria-label="数据表格" tabindex="0"><table>
@@ -511,8 +486,7 @@ Chunk Offset = 6 MiB
 </tr>
 </tbody></table></div>
 <h3 id="6-2-修改文件中间的-2-mib">6.2 修改文件中间的 2 MiB<a class="heading-anchor" href="#6-2-修改文件中间的-2-mib" aria-label="本节链接">#</a></h3>
-<p>现在应用需要覆盖文件的 4～6 MiB。</p>
-<p>JuiceFS 可以创建一个新的 Slice 101，将这 2 MiB 数据作为新对象上传，然后追加 Slice 元数据。</p>
+<p>现在应用需要覆盖文件的 4～6 MiB。JuiceFS 可以创建一个新的 Slice 101，将这 2 MiB 数据作为新对象上传，然后追加 Slice 元数据。</p>
 <figure><a class="zoom" href="../../assets/juicefs-io-overwrite.png" aria-label="查看大图"><img src="../../assets/juicefs-io-overwrite.png" alt="随机覆盖写"></a><figcaption>图 7 · 随机覆盖写</figcaption></figure>
 <p>读取时，客户端根据新旧 Slice 的覆盖关系计算出最终有效范围。</p>
 <div class="table-scroll table-scroll-wide" style="--table-min-width: 40rem" role="region" aria-label="数据表格" tabindex="0"><table>
@@ -547,9 +521,7 @@ Chunk Offset = 6 MiB
 <td align="right">6</td>
 </tr>
 </tbody></table></div>
-<p>以上单位为 MiB，表中展示的是合并后的有效读取视图。</p>
-<p>原来的三个 Block 仍然存在，本次覆盖写只需要新增一个 2 MiB 的对象。</p>
-<p>这样便避免了下载旧对象、局部修改、重新上传整个旧对象所产生的额外开销。</p>
+<p>以上单位为 MiB，表中展示的是合并后的有效读取视图。原来的三个 Block 仍然存在，本次覆盖写只需要新增一个 2 MiB 的对象。这样便避免了下载旧对象、局部修改、重新上传整个旧对象所产生的额外开销。</p>
 <h3 id="6-3-随机写带来的问题">6.3 随机写带来的问题<a class="heading-anchor" href="#6-3-随机写带来的问题" aria-label="本节链接">#</a></h3>
 <p>如果频繁进行随机覆盖写，就会产生：</p>
 <ul>
@@ -599,8 +571,7 @@ Chunk Offset = 6 MiB
 <td>合并时增加</td>
 </tr>
 </tbody></table></div>
-<p>Compaction 本身也会消耗对象存储带宽和计算资源。</p>
-<p>对于大量随机写场景，还需要关注后台合并产生的额外 IO。</p>
+<p>Compaction 本身也会消耗对象存储带宽和计算资源，对于大量随机写场景，还需要关注后台合并产生的额外 IO。</p>
 <h2 id="八-默认写入模式与-writeback-模式">八、默认写入模式与 Writeback 模式<a class="heading-anchor" href="#八-默认写入模式与-writeback-模式" aria-label="本节链接">#</a></h2>
 <p>JuiceFS 有两种值得区分的写入方式。</p>
 <h3 id="8-1-默认模式">8.1 默认模式<a class="heading-anchor" href="#8-1-默认模式" aria-label="本节链接">#</a></h3>
@@ -652,8 +623,7 @@ Chunk Offset = 6 MiB
 <td>可能暂时无法读取新对象</td>
 </tr>
 </tbody></table></div>
-<p>回写模式通过放宽数据上传的完成时机来换取写入性能。</p>
-<p>对于 Kubernetes 环境，尤其要注意节点故障、缓存目录生命周期以及未上传数据的可靠性。</p>
+<p>回写模式通过放宽数据上传的完成时机来换取写入性能。对于 Kubernetes 环境，尤其要注意节点故障、缓存目录生命周期以及未上传数据的可靠性。</p>
 <h2 id="九-为什么不同-io-模式的性能差异很大">九、为什么不同 IO 模式的性能差异很大<a class="heading-anchor" href="#九-为什么不同-io-模式的性能差异很大" aria-label="本节链接">#</a></h2>
 <div class="table-scroll" role="region" aria-label="数据表格" tabindex="0"><table>
 <thead>
@@ -734,8 +704,7 @@ Chunk Offset = 6 MiB
 <td align="right">8192</td>
 </tr>
 </tbody></table></div>
-<p>相同的数据量，小文件场景的对象 PUT 次数可以达到大文件场景的 <strong>32 倍</strong>。</p>
-<p>这也是 AI 数据集包含海量小图片、小文本文件时，存储系统容易遇到性能瓶颈的原因之一。</p>
+<p>相同的数据量，小文件场景的对象 PUT 次数可以达到大文件场景的 <strong>32 倍</strong>。这也是 AI 数据集包含海量小图片、小文本文件时，存储系统容易遇到性能瓶颈的原因之一。</p>
 <h2 id="十-核心性能参数">十、核心性能参数<a class="heading-anchor" href="#十-核心性能参数" aria-label="本节链接">#</a></h2>
 <p>以下默认值引用自 JuiceFS 官方文档，实际部署需要结合 JuiceFS 版本确认。</p>
 <div class="table-scroll" role="region" aria-label="数据表格" tabindex="0"><table>
@@ -779,8 +748,7 @@ Chunk Offset = 6 MiB
 <li>对象存储上传速度为 500 MiB/s。</li>
 <li>客户端持续接收写请求。</li>
 </ul>
-<p>那么未完成上传的数据就会不断积压。</p>
-<p>当 Buffer 使用量达到一定阈值后，JuiceFS 会主动降低写入速度，甚至暂停写入，等待缓冲区释放。</p>
+<p>那么未完成上传的数据就会不断积压。当 Buffer 使用量达到一定阈值后，JuiceFS 会主动降低写入速度，甚至暂停写入，等待缓冲区释放。</p>
 <p>增加 Buffer 可以吸收短时间的突发写入，但持续写入的吞吐量最终仍然受后端上传能力限制。</p>
 <h2 id="十一-结合-kubernetes-理解完整链路">十一、结合 Kubernetes 理解完整链路<a class="heading-anchor" href="#十一-结合-kubernetes-理解完整链路" aria-label="本节链接">#</a></h2>
 <p>将之前讨论的 CSI、PV、PVC、FUSE 与这次的内部实现串联起来，可以划分为三个阶段。</p>
