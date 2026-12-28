@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="从 Volume、PV/PVC/StorageClass 到 CSI 与 kubelet，结合 JuiceFS 链路梳理 Kubernetes 存储抽象、供给与挂载全流程">
   <meta name="color-scheme" content="light dark">
-  <title>Kubernetes 存储体系：从 Volume 到 CSI、PV、PVC 与 kubelet · SHENHUA</title>
+  <title>Kubernetes 如何把存储挂载进容器：从 PVC 到 kubelet 挂载链路 · SHENHUA</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="../../assets/site.css?v=5cf7dec17445">
+  <link rel="stylesheet" href="../../assets/site.css?v=58fbe7f1edc9">
   <link rel="stylesheet" href="../../assets/article-reading.css?v=05c849f37066">
   <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
   <script src="../../assets/theme.js" defer></script>
@@ -20,7 +20,7 @@
   <a class="skip" href="#main">跳到正文</a>
   <header class="site-header">
     <div class="shell header-inner">
-      <div class="header-brand"><a class="site-brand" href="../../" aria-label="LEIBGO SHENHUA 首页"><span class="brand-word" aria-hidden="true"><span class="brand-char brand-lead">L</span><span class="brand-char" data-drop style="animation-range: 250px 330px">E</span><span class="brand-char" data-drop style="animation-range: 230px 310px">I</span><span class="brand-char">B</span><span class="brand-char" data-drop style="animation-range: 190px 270px">G</span><span class="brand-char" data-drop style="animation-range: 170px 250px">O</span><span class="brand-char brand-rule">|</span><span class="brand-char">S</span><span class="brand-char">H</span><span class="brand-char" data-drop style="animation-range: 90px 170px">E</span><span class="brand-char" data-drop style="animation-range: 70px 150px">N</span><span class="brand-char" data-drop style="animation-range: 50px 130px">H</span><span class="brand-char" data-drop style="animation-range: 30px 110px">U</span><span class="brand-char" data-drop style="animation-range: 10px 90px">A</span></span></a><p class="running-head" aria-hidden="true">Kubernetes 存储体系：从 Volume 到 CSI、PV、PVC 与 kubelet</p></div>
+      <div class="header-brand"><a class="site-brand" href="../../" aria-label="LEIBGO SHENHUA 首页"><span class="brand-word" aria-hidden="true"><span class="brand-char brand-lead">L</span><span class="brand-char" data-drop style="animation-range: 250px 330px">E</span><span class="brand-char" data-drop style="animation-range: 230px 310px">I</span><span class="brand-char">B</span><span class="brand-char" data-drop style="animation-range: 190px 270px">G</span><span class="brand-char" data-drop style="animation-range: 170px 250px">O</span><span class="brand-char brand-rule">|</span><span class="brand-char">S</span><span class="brand-char">H</span><span class="brand-char" data-drop style="animation-range: 90px 170px">E</span><span class="brand-char" data-drop style="animation-range: 70px 150px">N</span><span class="brand-char" data-drop style="animation-range: 50px 130px">H</span><span class="brand-char" data-drop style="animation-range: 30px 110px">U</span><span class="brand-char" data-drop style="animation-range: 10px 90px">A</span></span></a><p class="running-head" aria-hidden="true">Kubernetes 如何把存储挂载进容器：从 PVC 到 kubelet 挂载链路</p></div>
       <nav class="site-nav" id="site-nav" aria-label="主导航"><a href="../../">首页</a><a href="../../life/">生活记录</a><a href="../../tech/">技术笔记</a><a href="../../archive/">归档</a><a href="../../about/">关于我</a></nav>
       <div class="header-actions">
         <button id="theme-toggle" class="icon-button" type="button" hidden>☾</button>
@@ -28,7 +28,7 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post post-reading"><a class="back" href="../../tech/ai-storage/">← AI 存储</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><span aria-hidden="true">·</span><time datetime="2026-12-18">2026 年 12 月 18 日</time><span aria-hidden="true">·</span><span>约 9 分钟</span></p><h1>Kubernetes 存储体系：从 Volume 到 CSI、PV、PVC 与 kubelet</h1></header><div class="prose"><blockquote>
+  <main id="main" class="shell"><article class="post post-reading"><a class="back" href="../../tech/ai-storage/">← AI 存储</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><span aria-hidden="true">·</span><time datetime="2026-12-18">2026 年 12 月 18 日</time><span aria-hidden="true">·</span><span>约 9 分钟</span></p><h1>Kubernetes 如何把存储挂载进容器：从 PVC 到 kubelet 挂载链路</h1></header><div class="prose"><blockquote>
 <p>从 Volume、PV/PVC/StorageClass 到 CSI 与 kubelet，结合 JuiceFS 链路梳理 Kubernetes 存储抽象、供给与挂载全流程。</p>
 </blockquote>
 <p>结合 JuiceFS + TiKV + SeaweedFS 存储架构，可以从四个层面理解 Kubernetes 存储体系。</p>

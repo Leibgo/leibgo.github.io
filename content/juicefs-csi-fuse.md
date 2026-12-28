@@ -11,7 +11,7 @@ hidesummary: true
 
 > CSI 与 FUSE 是同一套存储架构的两个阶段：CSI 负责启动 Mount Pod 并把目录挂进业务容器，FUSE 负责把容器里的文件读写交给 Mount Pod 中的 JuiceFS 进程。
 
-[《Kubernetes 存储：Volume、PV、PVC 与 CSI》](../../posts/kubernetes-storage-volume-csi/)和[《AI 存储中的 FUSE、CSI 与 Alluxio》](../../posts/ai-storage-fuse-csi-alluxio/)这两篇文章，其实讲的是**同一套存储架构的两个阶段**。
+[《Kubernetes 如何把存储挂载进容器：从 PVC 到 kubelet 挂载链路》](../../posts/kubernetes-storage-volume-csi/)和[《AI 存储中的 FUSE、CSI 与 Alluxio》](../../posts/ai-storage-fuse-csi-alluxio/)这两篇文章，其实讲的是**同一套存储架构的两个阶段**。
 
 - **Kubernetes CSI** 解决的是：业务 Pod 启动时，如何获得一个可以访问 JuiceFS 的目录。
 - **JuiceFS FUSE** 解决的是：业务进程访问这个目录时，如何真正读写底层存储。

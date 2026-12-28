@@ -324,17 +324,17 @@ function topicEntries(root) {
   return Object.entries(topics).map(([key, topic]) => {
     const count = topicCount(key);
     return `<article class="entry topic-entry">
-    <div class="entry-meta"><span class="category tech">专题</span><span>${count} 篇</span></div>
+    <div class="entry-meta"><span class="entry-kind">专题</span><span>${count} 篇</span></div>
     <h3 class="entry-title"><a href="${root}tech/${key}/">${escape(topic.headline || topic.label)} <span aria-hidden="true">↗</span></a></h3>
     <p>${escape(topic.blurb || topic.description)}</p>
   </article>`;
   }).join('');
 }
 
-function articleList(posts, root) {
+function articleList(posts, root, {hideCategory = false} = {}) {
   if (!posts.length) return '<p class="muted">这里还没有文章。</p>';
   return `<div class="article-list">${posts.map(post => `<article class="entry">
-    <div class="entry-meta"><span class="category ${post.category}">${categories[post.category].label}</span>${post.topic ? topicLink(post.topic, root) : ''}<time datetime="${post.date}">${post.date.replaceAll('-', '.')}</time>${post.example ? '<span>示例</span>' : ''}</div>
+    <div class="entry-meta">${hideCategory ? '' : `<span class="entry-kind">${categories[post.category].label}</span>`}${post.topic ? topicLink(post.topic, root) : ''}<time datetime="${post.date}">${post.date.replaceAll('-', '.')}</time>${post.example ? '<span>示例</span>' : ''}</div>
     <h3 class="entry-title"><a href="${root}posts/${post.slug}/">${escape(post.title)} <span aria-hidden="true">↗</span></a></h3>
     <p>${escape(post.summary)}</p>
   </article>`).join('')}</div>`;
@@ -395,7 +395,7 @@ for (const [key, {label, description}] of Object.entries(categories)) {
   pages.set(`${key}/index.html`, page({title:label, description, current:key, root:'../', body}));
 }
 for (const [key, topic] of Object.entries(topics)) {
-  const heading = `<header class="page-heading" id="topic-reads"><a class="back" href="../">← 技术笔记</a><h1>${escape(topic.headline || topic.label)}</h1><p>${escape(topic.description)}</p></header><section aria-label="文章列表">${articleList(articles.filter(post => post.topic === key), '../../')}</section>`;
+  const heading = `<header class="page-heading" id="topic-reads"><a class="back" href="../">← 技术笔记</a><h1>${escape(topic.headline || topic.label)}</h1><p>${escape(topic.description)}</p></header><section aria-label="文章列表">${articleList(articles.filter(post => post.topic === key), '../../', {hideCategory: true})}</section>`;
   const scene = topic.scene
     ? `<section class="topic-stage" aria-label="${escape(topic.headline || topic.label)} 三维架构"><iframe src="../../assets/${topic.scene}?embed=1&v=${sceneVersionByFile[topic.scene]}" title="${escape(topic.headline || topic.label)}，可拖动旋转，向下滚动阅读文章" loading="eager"></iframe><a class="topic-cue" href="#topic-reads">向下滑动，阅读文章 <span aria-hidden="true">↓</span></a></section><div class="topic-copy">${heading}</div>`
     : heading;
