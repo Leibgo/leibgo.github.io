@@ -31,8 +31,8 @@
     <p>从客户端收到 FUSE 请求讲起，梳理 JuiceFS 的 Chunk / Slice / Block 拆分、TiKV 元数据与 SeaweedFS 数据对象的映射、读写流程、随机写与 Compaction 以及关键性能参数</p>
   </article><article class="entry">
     <div class="entry-meta"><span class="category tech">技术笔记</span><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><time datetime="2026-12-25">2026.12.25</time></div>
-    <h3 class="entry-title"><a href="../../posts/juicefs-csi-fuse/">从 PVC 到一次 read()：Kubernetes 里的 JuiceFS 是怎么跑起来的？ <span aria-hidden="true">↗</span></a></h3>
-    <p>串联 PVC 绑定、CSI Node 创建 Mount Pod、FUSE 节点挂载与容器目录映射，讲清训练进程读写 JuiceFS 的完整链路与排障路径</p>
+    <h3 class="entry-title"><a href="../../posts/juicefs-csi-fuse/">JuiceFS CSI 挂载链路：从 PVC 绑定到 FUSE 读写 <span aria-hidden="true">↗</span></a></h3>
+    <p>CSI 与 FUSE 是同一套存储架构的两个阶段：CSI 负责启动 Mount Pod 并把目录挂进业务容器，FUSE 负责把容器里的文件读写交给 Mount Pod 中的 JuiceFS 进程</p>
   </article><article class="entry">
     <div class="entry-meta"><span class="category tech">技术笔记</span><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><time datetime="2026-12-21">2026.12.21</time></div>
     <h3 class="entry-title"><a href="../../posts/ai-storage-observability-metrics/">云原生 AI 存储可观测性：从 JuiceFS 到 TiKV、SeaweedFS 与物理机的指标体系 <span aria-hidden="true">↗</span></a></h3>
