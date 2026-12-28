@@ -28,10 +28,9 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post post-reading"><a class="back" href="../../tech/ai-storage/">← AI 存储</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><span aria-hidden="true">·</span><time datetime="2026-12-28">2026 年 12 月 28 日</time><span aria-hidden="true">·</span><span>约 12 分钟</span></p><h1>JuiceFS 内部实现与读写原理</h1></header><div class="prose"><blockquote>
+  <main id="main" class="shell"><article class="post post-reading"><a class="back" href="../../tech/ai-storage/">← AI 存储</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><span aria-hidden="true">·</span><time datetime="2026-12-28">2026 年 12 月 28 日</time><span aria-hidden="true">·</span><span>约 11 分钟</span></p><h1>JuiceFS 内部实现与读写原理</h1></header><div class="prose"><blockquote>
 <p>从客户端收到 FUSE 请求讲起，梳理 JuiceFS 的 Chunk / Slice / Block 拆分、TiKV 元数据与 SeaweedFS 数据对象的映射、读写流程、随机写与 Compaction 以及关键性能参数。</p>
 </blockquote>
-<p>在<a href="../../posts/juicefs-csi-fuse/">《从 PVC 到一次 read()：Kubernetes 里的 JuiceFS 是怎么跑起来的？》</a>中，我们沿训练 Pod 访问 <code class="code-short">/data/model.bin</code> 的路径，梳理了 CSI 的卷挂载流程，以及 Linux 内核如何通过 FUSE 将读写请求交给 Mount Pod 中的 JuiceFS 客户端。本文从客户端收到请求讲起，说明它如何按 Chunk/Slice/Block 组织文件，在 TiKV 中记录数据块与文件位置的映射，再从 SeaweedFS 读回应用所需的数据段。</p>
 <h2 id="一-整体架构">一、整体架构<a class="heading-anchor" href="#一-整体架构" aria-label="本节链接">#</a></h2>
 <p>JuiceFS 的核心设计是<strong>元数据与文件数据分离存储，由客户端负责组织和协调两者</strong>。</p>
 <p>以 TiKV 作为元数据引擎、SeaweedFS 通过 S3 接口提供对象存储为例，暂不考虑额外的 Alluxio 缓存层。</p>

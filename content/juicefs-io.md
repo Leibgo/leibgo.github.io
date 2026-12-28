@@ -11,8 +11,6 @@ hidesummary: true
 
 > 从客户端收到 FUSE 请求讲起，梳理 JuiceFS 的 Chunk / Slice / Block 拆分、TiKV 元数据与 SeaweedFS 数据对象的映射、读写流程、随机写与 Compaction 以及关键性能参数。
 
-在[《从 PVC 到一次 read()：Kubernetes 里的 JuiceFS 是怎么跑起来的？》](../../posts/juicefs-csi-fuse/)中，我们沿训练 Pod 访问 `/data/model.bin` 的路径，梳理了 CSI 的卷挂载流程，以及 Linux 内核如何通过 FUSE 将读写请求交给 Mount Pod 中的 JuiceFS 客户端。本文从客户端收到请求讲起，说明它如何按 Chunk/Slice/Block 组织文件，在 TiKV 中记录数据块与文件位置的映射，再从 SeaweedFS 读回应用所需的数据段。
-
 ## 一、整体架构
 
 JuiceFS 的核心设计是**元数据与文件数据分离存储，由客户端负责组织和协调两者**。
