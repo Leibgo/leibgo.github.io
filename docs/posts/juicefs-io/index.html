@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="../../assets/site.css?v=58fbe7f1edc9">
+  <link rel="stylesheet" href="../../assets/site.css?v=8d24f447e27b">
   <link rel="stylesheet" href="../../assets/article-reading.css?v=05c849f37066">
   <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
   <script src="../../assets/theme.js" defer></script>
@@ -28,7 +28,7 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post post-reading"><a class="back" href="../../tech/ai-storage/">← AI 存储</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><span aria-hidden="true">·</span><time datetime="2026-12-28">2026 年 12 月 28 日</time><span aria-hidden="true">·</span><span>约 11 分钟</span></p><h1>JuiceFS 内部实现与读写原理</h1></header><div class="prose"><blockquote>
+  <main id="main" class="shell"><article class="post post-reading"><a class="back" href="../../tech/ai-storage/">← AI 存储</a><header class="post-head"><p class="post-kicker"><time datetime="2026-12-28">2026 年 12 月 28 日</time><span aria-hidden="true">·</span><span>约 12 分钟</span></p><h1>JuiceFS 内部实现与读写原理</h1></header><div class="prose"><blockquote>
 <p>从客户端收到 FUSE 请求讲起，梳理 JuiceFS 的 Chunk / Slice / Block 拆分、TiKV 元数据与 SeaweedFS 数据对象的映射、读写流程、随机写与 Compaction 以及关键性能参数。</p>
 </blockquote>
 <h2 id="一-整体架构">一、整体架构<a class="heading-anchor" href="#一-整体架构" aria-label="本节链接">#</a></h2>
@@ -453,6 +453,26 @@ Chunk Offset = 6 MiB
 </tr>
 </tbody></table></div>
 <p>缓存命中时，可以减少对后端存储的访问。</p>
+<p>其中，客户端内存中的 Buffer 同时服务于写入和读取两个方向。</p>
+<p><strong>1. 写缓冲（Write Buffer）：攒批合并，异步上传</strong></p>
+<ul>
+<li>矛盾点：应用程序通常喜欢频繁地写小数据（比如写几 KB），但底层的对象存储（如 S3、OSS，以及本文中的 SeaweedFS）适合一次传大文件块（JuiceFS 默认以 4 MiB 为一个 Block），且每次请求延迟很高。</li>
+<li>Buffer 的作用：<ul>
+<li>应用写下来的小数据先放进客户端内存的 Buffer 里，不立刻发给对象存储。</li>
+<li>等攒够了一个完整的块（或达到刷盘条件），再合并成一个大块异步上传。</li>
+<li>网络慢或上传失败时，Buffer 也能暂存数据，配合重试，避免拖慢应用写入速度。</li>
+</ul>
+</li>
+</ul>
+<p><strong>2. 读缓冲和预读（Read Buffer &amp; Prefetch）：掩盖网络延迟</strong></p>
+<ul>
+<li>矛盾点：从远端对象存储读数据很慢，如果应用读一点、等一点，会非常卡。</li>
+<li>Buffer 的作用：<ul>
+<li>预读（Prefetch）：当客户端发现应用在顺序读取文件时，会提前猜到应用接下来要读后面的内容，直接从对象存储把一大块数据拉进内存的 Buffer 备着。</li>
+<li>读缓冲：应用来读数据时，如果数据已经在 Buffer 里，直接内存命中返回；如果没命中，则缓冲远端的读取流，平滑突发读取。</li>
+</ul>
+</li>
+</ul>
 <h3 id="5-3-预读机制">5.3 预读机制<a class="heading-anchor" href="#5-3-预读机制" aria-label="本节链接">#</a></h3>
 <p>在顺序读取大文件时，客户端可以提前获取后续可能访问的数据，例如：</p>
 <figure><a class="zoom" href="../../assets/juicefs-io-readahead.png" aria-label="查看大图"><img src="../../assets/juicefs-io-readahead.png" alt="顺序预读"></a><figcaption>图 6 · 顺序预读</figcaption></figure>

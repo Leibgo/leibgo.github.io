@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="对照一次 juicefs bench -p 4 的实时指标，说明带宽、请求数和延迟怎么读，以及大文件和小文件的表现为什么差这么多">
+  <meta name="color-scheme" content="light dark">
+  <title>读懂 juicefs stats：用一次基准测试拆解读写性能 · SHENHUA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="../../assets/site.css?v=8d24f447e27b">
+  <link rel="stylesheet" href="../../assets/article-reading.css?v=05c849f37066">
+  <link rel="stylesheet" href="../../assets/katex/katex.min.css?v=f787891b550d">
+  <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
+  <script src="../../assets/theme.js" defer></script>
+  <script src="../../assets/lightbox.js?v=419728a3721b" defer></script>
+</head>
+<body>
+  <div class="read-progress" aria-hidden="true"></div>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <div class="header-brand"><a class="site-brand" href="../../" aria-label="LEIBGO SHENHUA 首页"><span class="brand-word" aria-hidden="true"><span class="brand-char brand-lead">L</span><span class="brand-char" data-drop style="animation-range: 250px 330px">E</span><span class="brand-char" data-drop style="animation-range: 230px 310px">I</span><span class="brand-char">B</span><span class="brand-char" data-drop style="animation-range: 190px 270px">G</span><span class="brand-char" data-drop style="animation-range: 170px 250px">O</span><span class="brand-char brand-rule">|</span><span class="brand-char">S</span><span class="brand-char">H</span><span class="brand-char" data-drop style="animation-range: 90px 170px">E</span><span class="brand-char" data-drop style="animation-range: 70px 150px">N</span><span class="brand-char" data-drop style="animation-range: 50px 130px">H</span><span class="brand-char" data-drop style="animation-range: 30px 110px">U</span><span class="brand-char" data-drop style="animation-range: 10px 90px">A</span></span></a><p class="running-head" aria-hidden="true">读懂 juicefs stats：用一次基准测试拆解读写性能</p></div>
+      <nav class="site-nav" id="site-nav" aria-label="主导航"><a href="../../">首页</a><a href="../../life/">生活记录</a><a href="../../tech/">技术笔记</a><a href="../../archive/">归档</a><a href="../../about/">关于我</a></nav>
+      <div class="header-actions">
+        <button id="theme-toggle" class="icon-button" type="button" hidden>☾</button>
+        <button id="nav-toggle" class="icon-button nav-toggle" type="button" aria-label="展开导航" aria-controls="site-nav" aria-expanded="false" hidden><span aria-hidden="true">☰</span></button>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="shell"><article class="post post-reading"><a class="back" href="../../tech/ai-storage/">← AI 存储</a><header class="post-head"><p class="post-kicker"><time datetime="2026-12-29">2026 年 12 月 29 日</time><span aria-hidden="true">·</span><span>约 6 分钟</span></p><h1>读懂 juicefs stats：用一次基准测试拆解读写性能</h1></header><div class="prose"><blockquote>
+<p>对照一次 <code>juicefs bench -p 4</code> 的实时指标，说明带宽、请求数和延迟怎么读，以及大文件和小文件的表现为什么差这么多。</p>
+</blockquote>
+<h2 id="一-常用的-juicefs-命令">一、常用的 JuiceFS 命令<a class="heading-anchor" href="#一-常用的-juicefs-命令" aria-label="本节链接">#</a></h2>
+<p>以下是社区版的常用命令，<code class="code-short">META-URL</code> 是元数据引擎的连接地址。</p>
+<div class="table-scroll table-scroll-narrow" role="region" aria-label="数据表格" tabindex="0"><table>
+<thead>
+<tr>
+<th>命令</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>juicefs format META-URL NAME --storage s3 --bucket URL</code></td>
+<td>创建文件系统</td>
+</tr>
+<tr>
+<td><code>juicefs mount META-URL /mnt/jfs -d</code>、<code>juicefs umount /mnt/jfs</code></td>
+<td>后台挂载、卸载</td>
+</tr>
+<tr>
+<td><code>juicefs config META-URL</code></td>
+<td>查看或修改配置</td>
+</tr>
+<tr>
+<td><code>juicefs status META-URL</code></td>
+<td>查看文件系统状态和客户端会话</td>
+</tr>
+<tr>
+<td><code>juicefs stats /mnt/jfs -l 1</code></td>
+<td>每秒输出一行性能指标</td>
+</tr>
+<tr>
+<td><code>juicefs profile /mnt/jfs</code></td>
+<td>按操作类型统计次数和耗时</td>
+</tr>
+<tr>
+<td><code>juicefs info PATH</code>、<code>juicefs summary PATH</code></td>
+<td>查看文件信息和目录占用</td>
+</tr>
+<tr>
+<td><code>juicefs quota list META-URL</code></td>
+<td>查看配额，配合 <code class="code-short">set</code>、<code class="code-short">delete</code> 管理</td>
+</tr>
+<tr>
+<td><code>juicefs warmup PATH</code></td>
+<td>把数据预热到本地缓存</td>
+</tr>
+<tr>
+<td><code>juicefs rmr PATH</code></td>
+<td>快速递归删除目录</td>
+</tr>
+<tr>
+<td><code>juicefs clone SRC DST</code></td>
+<td>只复制元数据，克隆文件或目录</td>
+</tr>
+<tr>
+<td><code>juicefs sync SRC DST</code></td>
+<td>在不同存储之间同步数据</td>
+</tr>
+<tr>
+<td><code>juicefs fsck META-URL</code>、<code>juicefs gc META-URL</code></td>
+<td>检查一致性、扫描泄漏对象</td>
+</tr>
+<tr>
+<td><code>juicefs dump META-URL FILE</code>、<code>juicefs load META-URL FILE</code></td>
+<td>导出、导入元数据</td>
+</tr>
+<tr>
+<td><code>juicefs bench /mnt/jfs -p 4</code></td>
+<td>测试大文件和小文件的读写</td>
+</tr>
+</tbody></table></div>
+<h2 id="二-怎么看-juicefs-stats">二、怎么看 juicefs stats<a class="heading-anchor" href="#二-怎么看-juicefs-stats" aria-label="本节链接">#</a></h2>
+<figure><a class="zoom" href="../../assets/juicefs-bench-stats.png" aria-label="查看大图"><img src="../../assets/juicefs-bench-stats.png" alt="juicefs bench 期间的 juicefs stats 输出，来源：JuiceFS 官方文档"></a><figcaption>图 1 · juicefs bench 期间的 juicefs stats 输出，来源：JuiceFS 官方文档</figcaption></figure>
+<p>运行 <code>juicefs bench /mnt/jfs -p 4</code> 的同时执行 <code>juicefs stats /mnt/jfs -l 1</code>，得到上图。每一行对应一秒，橙色框标出四个阶段。</p>
+<div class="table-scroll" role="region" aria-label="数据表格" tabindex="0"><table>
+<thead>
+<tr>
+<th>区域</th>
+<th>列</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>usage</td>
+<td><code class="code-short">cpu</code>、<code class="code-short">mem</code>、<code class="code-short">buf</code></td>
+<td>客户端的 CPU、内存和读写缓冲区占用。缓冲区默认 300 MiB。<code class="code-short">cache</code> 是内部指标，可以忽略</td>
+</tr>
+<tr>
+<td>fuse</td>
+<td><code class="code-short">ops</code>、<code class="code-short">read</code>、<code class="code-short">write</code></td>
+<td>FUSE 请求数和读写带宽</td>
+</tr>
+<tr>
+<td>meta</td>
+<td><code class="code-short">ops</code>、<code class="code-short">txn</code>、<code class="code-short">retry</code></td>
+<td>元数据请求数、写事务数和写事务重试数</td>
+</tr>
+<tr>
+<td>blockcache</td>
+<td><code class="code-short">read</code>、<code class="code-short">write</code></td>
+<td>本地数据缓存的读写带宽</td>
+</tr>
+<tr>
+<td>object</td>
+<td><code class="code-short">get</code>、<code class="code-short">get_c</code>、<code class="code-short">put</code>、<code class="code-short">put_c</code>、<code class="code-short">del_c</code></td>
+<td>对象存储读写带宽和请求次数</td>
+</tr>
+</tbody></table></div>
+<h3 id="2-1-带宽和流量">2.1 带宽和流量<a class="heading-anchor" href="#2-1-带宽和流量" aria-label="本节链接">#</a></h3>
+<p>流量是传了多少数据，单位是字节；带宽是单位时间传了多少数据，单位是 MiB/s 这类速率。<code>juicefs stats</code> 里的 <code class="code-short">read</code>、<code class="code-short">write</code>、<code class="code-short">get</code>、<code class="code-short">put</code> 都是每秒的数据量，所以看到 <code class="code-short">631M</code> 就读作这一秒约 631 MiB/s。官方文档里 blockcache 写作“每秒读写流量”，意思和带宽一样。想知道一段时间总共传了多少，把这几行加起来就行。</p>
+<h3 id="2-2-get-和-get-c">2.2 get 和 get_c<a class="heading-anchor" href="#2-2-get-和-get-c" aria-label="本节链接">#</a></h3>
+<p><code class="code-short">get</code> 是 GET 请求这一秒取回的数据量，<code class="code-short">get_c</code> 是 GET 请求这一秒的次数，<code class="code-short">_c</code> 指 count。<code class="code-short">put</code> 和 <code class="code-short">put_c</code> 同理。</p>
+<p>两者相除就是平均每次请求的大小。阶段 2 有一行 <code>get = 776M</code>、<code>get_c = 194</code>，平均每次约 4 MiB，正好是一个完整的 Block。如果数据量不大而次数很多，说明请求偏小，性能容易被单次请求的固定开销拖住。</p>
+<h3 id="2-3-lat">2.3 lat<a class="heading-anchor" href="#2-3-lat" aria-label="本节链接">#</a></h3>
+<p><code class="code-short">lat</code> 是 latency，表示左邻那一列请求在这一秒内的平均耗时，单位毫秒。<code>get_c = 194</code> 后面的 <code class="code-short">62.4</code>，就是这 194 次 GET 平均每次耗时 <span class="nowrap">62.4 ms</span>。</p>
+<p>颜色用来区分快慢：<span class="nowrap">10 ms</span> 以下为绿色，10～<span class="nowrap">100 ms</span> 为黄色，<span class="nowrap">100 ms</span> 以上为红色。它只是平均值，偶发的慢请求会被摊平，排查长尾时还要看监控系统里的 P99。</p>
+<h3 id="2-4-用请求数和延迟估算并发">2.4 用请求数和延迟估算并发<a class="heading-anchor" href="#2-4-用请求数和延迟估算并发" aria-label="本节链接">#</a></h3>
+<span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mtext>平均并发数</mtext><mo>≈</mo><mtext>每秒请求数</mtext><mo>×</mo><mtext>平均延迟（秒）</mtext></mrow><annotation encoding="application/x-tex">\text{平均并发数} \approx \text{每秒请求数} \times \text{平均延迟（秒）}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord cjk_fallback">平均并发数</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord text"><span class="mord cjk_fallback">每秒请求数</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord cjk_fallback">平均延迟（秒）</span></span></span></span></span></span>
+<p>这是利特尔定律（Little&#39;s law）。阶段 1 有一行 <code>put_c = 163</code>、<code>lat = 128</code>，PUT 并发就是 <code>163 × 0.128 ≈ 21</code>。</p>
+<p>这里算出的一路并发，是对应那一层的一个尚未返回的请求。PUT 的一路就是一个正在上传的对象。一次用户请求可能拆成多个 FUSE 请求，多个 FUSE 请求又会合成一个 PUT，所以各层的并发数要分开看。这个估算依赖平均值，适合判断通道是否占满，不能代替对峰值排队的观察。</p>
+<h2 id="三-juicefs-bench-做了什么">三、juicefs bench 做了什么<a class="heading-anchor" href="#三-juicefs-bench-做了什么" aria-label="本节链接">#</a></h2>
+<p><code>-p 4</code> 表示 4 个线程并发，一共 4 个大文件和 400 个小文件。每个线程依次：</p>
+<ol>
+<li>写 1 个 1 GiB 大文件，再读回来。</li>
+<li>写 100 个 128 KiB 小文件，读回来，再逐个 <code class="code-short">stat</code>。</li>
+</ol>
+<p>最后删除测试目录。每次读取前，bench 会清理内核页缓存。</p>
+<p>大文件每次读写 1 MiB，由 bench 的 <code class="code-short">--block-size</code> 决定。这个参数只管测试程序的调用粒度，和 <code>juicefs format --block-size=4M</code> 设置的对象存储块大小是两回事。小文件只有 128 KiB，一次就写完。</p>
+<h2 id="四-阶段-1-大文件写入">四、阶段 1：<br class="mobile-heading-break">大文件写入<a class="heading-anchor" href="#四-阶段-1-大文件写入" aria-label="本节链接">#</a></h2>
+<p>写入带宽约 600 MiB/s。其中一行为 FUSE 5055 次/s、631 MiB/s、平均 <span class="nowrap">0.04 ms</span>；PUT 163 次/s、652 MiB/s、平均 <span class="nowrap">128 ms</span>；元数据 <code class="code-short">txn</code> 9 次/s。</p>
+<pre><code class="language-text">应用 write()        1 MiB
+内核 FUSE           拆成每个最多 128 KiB
+JuiceFS 客户端      在缓冲区里按偏移合并
+对象存储 PUT        4 MiB
+</code></pre>
+<p>FUSE 单次请求默认最多 128 KiB，<code>631M / 5055</code> 正好约 128 KiB。客户端收到后按偏移填进缓冲区，攒满 4 MiB 再上传，所以 <code>652M / 163 = 4M</code>。数据进了缓冲区 FUSE 就返回，延迟只有几十微秒。</p>
+<p>创建文件时，客户端先在元数据引擎里建立文件记录。一段连续数据（Slice）的 Block 全部上传后，客户端再提交一次元数据，记录数据位置并更新文件大小。顺序写时，每个 64 MiB 的 Chunk 通常是一个 Slice，含 16 个 Block，所以 <code class="code-short">txn</code> 和 <code class="code-short">put_c</code> 接近 1:16。详见<a href="../../posts/juicefs-io/">《JuiceFS 内部实现与读写原理》</a>。</p>
+<p>PUT 并发是 <code>163 × 0.128 ≈ 21</code>，接近默认上限 <code class="code-short">--max-uploads=20</code>，上传通道基本占满。要继续提高带宽，可以调大上传并发或降低 PUT 延迟。</p>
+<h2 id="五-阶段-2-大文件读取">五、阶段 2：<br class="mobile-heading-break">大文件读取<a class="heading-anchor" href="#五-阶段-2-大文件读取" aria-label="本节链接">#</a></h2>
+<p>读取带宽约 750 MiB/s，GET 带宽与之接近。完整的 4 MiB 数据块在写入时默认不进本地缓存，第一次读取只能回源，因此 blockcache <code class="code-short">read</code> 为 0。客户端一边读一边把数据写进缓存，blockcache <code class="code-short">write</code> 有几百 MiB/s。</p>
+<p>FUSE 延迟约 <span class="nowrap">0.2 ms</span>，而 GET 要 <span class="nowrap">60 ms</span> 左右，差距由顺序预读抹平。这一段 <code class="code-short">txn</code> 为 0，只有每秒 20 次左右的元数据读取。</p>
+<h2 id="六-阶段-3-小文件写入">六、阶段 3：<br class="mobile-heading-break">小文件写入<a class="heading-anchor" href="#六-阶段-3-小文件写入" aria-label="本节链接">#</a></h2>
+<p>去掉前后交接的行，稳定时每秒写入约 13 MiB，CPU 约 20%。以其中一行为例：</p>
+<div class="table-scroll" role="region" aria-label="数据表格" tabindex="0"><table>
+<thead>
+<tr>
+<th>FUSE <code class="code-short">ops</code> / <code class="code-short">lat</code></th>
+<th>元数据 <code class="code-short">txn</code></th>
+<th><code class="code-short">put_c</code> / <code class="code-short">lat</code></th>
+<th>blockcache <code class="code-short">write</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>674 / <span class="nowrap">6.06 ms</span></td>
+<td>224</td>
+<td>112 / <span class="nowrap">35.7 ms</span></td>
+<td>14M</td>
+</tr>
+</tbody></table></div>
+<p><code>14M / 112 = 128 KiB</code>，每个文件单独成为一个对象。平均每个文件对应 1 次 PUT、2 次元数据写事务（创建文件和提交写入）和约 6 次 FUSE 操作。</p>
+<p>缓冲区只合并同一个文件里的连续写入，不同文件的数据不会拼成一个对象。bench 写完就关闭文件，关闭会触发 <code class="code-short">flush</code>，客户端要把数据传完并提交元数据后才返回，保证 <code class="code-short">close()</code> 成功时数据已经存进对象存储。FUSE 平均延迟升到 <span class="nowrap">6 ms</span> 以上，主要是 <code class="code-short">flush</code> 在全部操作里的占比变高了。官方对这次测试的 <code class="code-short">profile</code> 统计里，<code class="code-short">write</code> 平均 45 微秒，<code class="code-short">flush</code> 平均约 <span class="nowrap">19 ms</span>。</p>
+<p>PUT 并发是 <code>112 × 0.0357 ≈ 4</code>，和 4 个测试线程对得上：每个线程要等当前文件关闭，才会写下一个。这时客户端和上传通道都有余量，吞吐量卡在每个文件的往返耗时上，增加并发通常能提速。</p>
+<p>开启 <code class="code-short">--writeback</code> 也能缩短 <code class="code-short">flush</code> 的等待，数据写进本地缓存就返回，代价是节点故障可能丢失未上传的数据。</p>
+<p>blockcache <code class="code-short">write</code> 和写入带宽一致。小于一个 Block 的数据上传时，JuiceFS 默认会同时写入本地缓存。</p>
+<h2 id="七-阶段-4-小文件读取和清理">七、阶段 4：<br class="mobile-heading-break">小文件读取和清理<a class="heading-anchor" href="#七-阶段-4-小文件读取和清理" aria-label="本节链接">#</a></h2>
+<p>FUSE 读取 50M，其中 47M 来自本地缓存，400 个小文件在一秒内读完。随后测试目录被删除，元数据先清理掉，对象存储上的数据块由后台慢慢删除，<code class="code-short">del_c</code> 因此持续了十几秒，每秒约 120 次。</p>
+<p><code>juicefs stats</code> 只给各层的聚合值。想确认具体是哪个操作慢，可以保存挂载点下的 <code class="code-short">.accesslog</code>，再用 <code>juicefs profile FILE --interval 0</code> 汇总。</p>
+<h2 id="参考资料">参考资料<a class="heading-anchor" href="#参考资料" aria-label="本节链接">#</a></h2>
+<ul class="references">
+<li><a href="https://juicefs.com/docs/zh/community/command_reference/">JuiceFS 社区版 · 命令参考</a></li>
+<li><a href="https://juicefs.com/docs/zh/community/internals/io_processing/">JuiceFS 社区版 · 读写请求处理流程</a></li>
+<li><a href="https://juicefs.com/docs/zh/community/performance_evaluation_guide/">JuiceFS 社区版 · 性能评估指南</a></li>
+<li><a href="https://juicefs.com/docs/zh/community/fault_diagnosis_and_analysis/">JuiceFS 社区版 · 问题排查方法</a></li>
+</ul>
+</div></article></main>
+  <footer class="shell site-footer"><a href="../../">SHENHUA</a><a href="../../about/">关于我 ↗</a></footer>
+</body>
+</html>

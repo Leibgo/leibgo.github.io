@@ -313,7 +313,6 @@ a.category:hover { color: var(--accent); background: color-mix(in srgb, var(--ac
 .post-head { margin-top: 2.1rem; padding-bottom: 1.6rem; border-bottom: 1px solid var(--line); }
 .post-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 1.05rem; color: var(--muted); font: 400 .79rem/1.5 "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace; letter-spacing: .01em; }
 .post-kicker time { font-variant-numeric: tabular-nums; }
-.post-kicker .category { font-family: inherit; font-size: .79rem; }
 .post-head h1 { margin: 0; font-family: var(--article-font); font-size: clamp(1.6rem, 3vw, 2.2rem); font-weight: 700; line-height: 1.38; letter-spacing: normal; }
 .post-deck { margin: 1rem 0 0; color: var(--muted); font-size: 1.02rem; line-height: 1.75; letter-spacing: normal; }
 .post-head .example { margin: .9rem 0 0; color: var(--muted); font-size: .85rem; }

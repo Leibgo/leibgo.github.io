@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="../../assets/site.css?v=58fbe7f1edc9">
+  <link rel="stylesheet" href="../../assets/site.css?v=8d24f447e27b">
   <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
   <script src="../../assets/theme.js" defer></script>
 </head>
@@ -26,6 +26,10 @@
     </div>
   </header>
   <main id="main" class="topic-main"><section class="topic-stage" aria-label="AI 存储 三维架构"><iframe src="../../assets/fuse-storage-3d.html?embed=1&v=3e83f5d05d45" title="AI 存储，可拖动旋转，向下滚动阅读文章" loading="eager"></iframe><a class="topic-cue" href="#topic-reads">向下滑动，阅读文章 <span aria-hidden="true">↓</span></a></section><div class="topic-copy"><header class="page-heading" id="topic-reads"><a class="back" href="../">← 技术笔记</a><h1>AI 存储</h1><p>云原生训练数据链路：FUSE、CSI、Alluxio 缓存与底层对象存储分层。</p></header><section aria-label="文章列表"><div class="article-list"><article class="entry">
+    <div class="entry-meta"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><time datetime="2026-12-29">2026.12.29</time></div>
+    <h3 class="entry-title"><a href="../../posts/juicefs-stats-bench/">读懂 juicefs stats：用一次基准测试拆解读写性能 <span aria-hidden="true">↗</span></a></h3>
+    <p>对照一次 juicefs bench -p 4 的实时指标，说明带宽、请求数和延迟怎么读，以及大文件和小文件的表现为什么差这么多</p>
+  </article><article class="entry">
     <div class="entry-meta"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><time datetime="2026-12-28">2026.12.28</time></div>
     <h3 class="entry-title"><a href="../../posts/juicefs-io/">JuiceFS 内部实现与读写原理 <span aria-hidden="true">↗</span></a></h3>
     <p>从客户端收到 FUSE 请求讲起，梳理 JuiceFS 的 Chunk / Slice / Block 拆分、TiKV 元数据与 SeaweedFS 数据对象的映射、读写流程、随机写与 Compaction 以及关键性能参数</p>

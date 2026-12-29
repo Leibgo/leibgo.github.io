@@ -408,7 +408,6 @@ pages.set('about/index.html', page({title:'关于我', current:'about', root:'..
 for (const post of articles) {
   const category = categories[post.category].label;
   const kicker = [
-    post.topic ? topicLink(post.topic, '../../') : '',
     `<time datetime="${post.date}">${formatDate(post.date)}</time>`,
     `<span>约 ${post.minutes} 分钟</span>`,
   ].filter(Boolean).join('<span aria-hidden="true">·</span>');

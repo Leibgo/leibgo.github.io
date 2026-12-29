@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="../../assets/site.css?v=58fbe7f1edc9">
+  <link rel="stylesheet" href="../../assets/site.css?v=8d24f447e27b">
   <link rel="stylesheet" href="../../assets/article-reading.css?v=05c849f37066">
   <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
   <script src="../../assets/theme.js" defer></script>
@@ -28,7 +28,7 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post post-reading"><a class="back" href="../../tech/dsh/">← DSH</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/dsh/">DSH</a><span aria-hidden="true">·</span><time datetime="2026-12-26">2026 年 12 月 26 日</time><span aria-hidden="true">·</span><span>约 14 分钟</span></p><h1><span class="title-series">dsh-dreaming-memory</span><span class="title-main">检索、抽取、回答分层评测实践（5）</span></h1></header><div class="prose"><blockquote>
+  <main id="main" class="shell"><article class="post post-reading"><a class="back" href="../../tech/dsh/">← DSH</a><header class="post-head"><p class="post-kicker"><time datetime="2026-12-26">2026 年 12 月 26 日</time><span aria-hidden="true">·</span><span>约 14 分钟</span></p><h1><span class="title-series">dsh-dreaming-memory</span><span class="title-main">检索、抽取、回答分层评测实践（5）</span></h1></header><div class="prose"><blockquote>
 <p>这是「dsh-dreaming-memory」系列的第五篇。前四篇分别完成了离线抽取、运行安全、混合检索和会话注入；本篇把检索、抽取和注入后的回答分开评测，并给出这次实测分数。</p>
 </blockquote>
 <p>前面四篇文章已经完整搭建完成 dsh-dreaming-memory 的全链路：系统在会话空闲阶段从对话中自动抽取记忆、持久化至本地存储，通过混合检索完成记忆召回，再将记忆注入当前会话上下文。链路跑通只是基础，还需要一套评测体系，验证记忆读写与使用的实际准确性。</p>

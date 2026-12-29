@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="../../assets/site.css?v=58fbe7f1edc9">
+  <link rel="stylesheet" href="../../assets/site.css?v=8d24f447e27b">
   <link rel="stylesheet" href="../../assets/article-reading.css?v=05c849f37066">
   <link rel="stylesheet" href="../../assets/katex/katex.min.css?v=f787891b550d">
   <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
@@ -29,7 +29,7 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post post-reading"><a class="back" href="../../tech/dsh/">← DSH</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/dsh/">DSH</a><span aria-hidden="true">·</span><time datetime="2026-12-16">2026 年 12 月 16 日</time><span aria-hidden="true">·</span><span>约 7 分钟</span></p><h1><span class="title-series">dsh-dreaming-memory</span><span class="title-main">借助本地Embedding，将记忆召回从 importance top-k 升级为混合检索（三）</span></h1></header><div class="prose"><blockquote>
+  <main id="main" class="shell"><article class="post post-reading"><a class="back" href="../../tech/dsh/">← DSH</a><header class="post-head"><p class="post-kicker"><time datetime="2026-12-16">2026 年 12 月 16 日</time><span aria-hidden="true">·</span><span>约 7 分钟</span></p><h1><span class="title-series">dsh-dreaming-memory</span><span class="title-main">借助本地Embedding，将记忆召回从 importance top-k 升级为混合检索（三）</span></h1></header><div class="prose"><blockquote>
 <p>引入本地BGE Embedding与BM25检索，融合语义相关度、关键词匹配、记忆重要性、时间近因做多维度重排，再将筛选后的记忆注入上下文；<code class="code-short space-after">index.json</code>始终作为记忆唯一真相源。</p>
 </blockquote>
 <h2 id="1-背景">1、背景<a class="heading-anchor" href="#1-背景" aria-label="本节链接">#</a></h2>

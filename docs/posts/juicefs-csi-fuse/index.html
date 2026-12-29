@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="../../assets/site.css?v=58fbe7f1edc9">
+  <link rel="stylesheet" href="../../assets/site.css?v=8d24f447e27b">
   <link rel="stylesheet" href="../../assets/article-reading.css?v=05c849f37066">
   <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
   <script src="../../assets/theme.js" defer></script>
@@ -28,7 +28,7 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post post-reading"><a class="back" href="../../tech/ai-storage/">← AI 存储</a><header class="post-head"><p class="post-kicker"><a class="category tech" href="../../tech/ai-storage/">AI 存储</a><span aria-hidden="true">·</span><time datetime="2026-12-25">2026 年 12 月 25 日</time><span aria-hidden="true">·</span><span>约 5 分钟</span></p><h1>JuiceFS CSI 挂载链路：从 PVC 绑定到 FUSE 读写</h1></header><div class="prose"><blockquote>
+  <main id="main" class="shell"><article class="post post-reading"><a class="back" href="../../tech/ai-storage/">← AI 存储</a><header class="post-head"><p class="post-kicker"><time datetime="2026-12-25">2026 年 12 月 25 日</time><span aria-hidden="true">·</span><span>约 5 分钟</span></p><h1>JuiceFS CSI 挂载链路：从 PVC 绑定到 FUSE 读写</h1></header><div class="prose"><blockquote>
 <p>CSI 与 FUSE 是同一套存储架构的两个阶段：CSI 负责启动 Mount Pod 并把目录挂进业务容器，FUSE 负责把容器里的文件读写交给 Mount Pod 中的 JuiceFS 进程。</p>
 </blockquote>
 <p><a href="../../posts/kubernetes-storage-volume-csi/">《Kubernetes 如何把存储挂载进容器：从 PVC 到 kubelet 挂载链路》</a>和<a href="../../posts/ai-storage-fuse-csi-alluxio/">《AI 存储中的 FUSE、CSI 与 Alluxio》</a>这两篇文章，其实讲的是<strong>同一套存储架构的两个阶段</strong>。</p>
