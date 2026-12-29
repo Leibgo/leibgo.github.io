@@ -62,7 +62,7 @@ button { font: inherit; }
 .skip:focus { transform: none; }
 .site-header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 78%, transparent); border-bottom: 1px solid var(--line); backdrop-filter: blur(18px) saturate(1.25); -webkit-backdrop-filter: blur(18px) saturate(1.25); }
 .header-inner { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 72px; gap: 1rem; }
-.site-nav { grid-column: 2; display: flex; align-items: center; gap: .25rem; font-size: .91rem; }
+.site-nav { grid-column: 2; display: flex; align-items: center; gap: .25rem; font-family: var(--display); font-size: .91rem; font-weight: 700; }
 .site-nav a { display: flex; min-height: 44px; align-items: center; padding: .45rem .8rem; border-radius: .35rem; white-space: nowrap; transition: color .25s cubic-bezier(.16, 1, .3, 1), background-color .25s cubic-bezier(.16, 1, .3, 1); }
 .site-nav a:hover, .site-nav a[aria-current='page'] { color: var(--ink); background: var(--soft); }
 .site-nav a[aria-current='page'] { text-decoration: underline; text-underline-offset: .3em; }
@@ -292,7 +292,6 @@ button { font: inherit; }
 .category { padding: .16rem .55rem; border-radius: 99px; background: var(--soft); color: var(--ink); }
 .category.tech { background: var(--highlight); }
 a.category:hover { color: var(--ink); text-decoration: underline; text-underline-offset: .2em; }
-.topic-nav { display: flex; gap: .6rem; margin-top: 1rem; font-size: .9rem; }
 .topic-main { width: 100%; }
 .topic-stage { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: calc(100svh - 72px); background: var(--bg); border-bottom: 1px solid var(--line); }
 .topic-stage iframe { width: 100%; height: 100%; border: 0; background: #f4f8fd; }
@@ -378,6 +377,14 @@ html.lightbox-open { overflow: hidden; }
   .home-main, .home-footer { width: min(128rem, calc(100% - 6rem)); }
   .hero-photo img { object-position: center 32%; }
 }
+@media (min-width: 761px) and (max-width: 960px) {
+  .header-inner { grid-template-columns: auto 1fr auto; gap: 1rem; }
+  .header-brand { min-width: auto; }
+  .site-brand { font-size: 1.2rem; }
+  .running-head { display: none; }
+  .site-nav { justify-self: center; gap: 0; }
+  .site-nav a { padding-inline: .55rem; }
+}
 @media (max-width: 760px) {
   .shell { width: calc(100% - 32px); }
   .header-inner { grid-template-columns: 1fr auto; min-height: 64px; gap: 0 .5rem; }
@@ -417,12 +424,13 @@ html.lightbox-open { overflow: hidden; }
 .recent{margin-top:48px;padding-top:30px}
 .recent .section-head{align-items:center;margin-bottom:26px}
 .recent h2 small{font:italic 21px Newsreader,Georgia,serif;margin-left:16px;color:var(--muted)}
-.recent button{cursor:pointer;background:none;color:inherit;font:inherit;border:0;padding:0}
-.paper{display:grid;grid-template-columns:120px 1fr 72px;gap:16px;align-items:start;padding:17px 12px;border-top:1px solid var(--line);transition:background .23s}
-.paper time,.paper small,.topic small{font:14px/40px Arial,sans-serif;color:var(--muted);font-variant-numeric:tabular-nums}
-.paper a{display:block;font:600 19px/1.55 var(--display);padding:5px 0;transition:color .2s}
-.paper small{text-align:right}
-.paper:has([aria-expanded=true]){background:color-mix(in srgb,var(--soft) 65%,transparent)}
+.paper{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:baseline;padding:17px 12px;border-top:1px solid var(--line);transition:background .23s}
+.topic small{font:14px/40px Arial,sans-serif;color:var(--muted);font-variant-numeric:tabular-nums}
+.paper time{font-size:.8rem;letter-spacing:.04em;color:color-mix(in srgb,var(--muted) 82%,var(--bg));font-variant-numeric:tabular-nums;white-space:nowrap}
+.paper a{display:block;min-height:40px;font:600 19px/1.55 var(--display);padding:5px 0;transition:color .2s}
+.paper a::after{content:"";position:absolute;inset:0}
+.paper:has(a:focus-visible){background:color-mix(in srgb,var(--soft) 65%,transparent)}
+@media(hover:hover){.paper:hover{background:color-mix(in srgb,var(--soft) 65%,transparent)}}
 .more{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .35s,opacity .3s,visibility .35s}
 .more>div{overflow:hidden}
 .more p{font:15px/1.85 system-ui;color:var(--muted);margin:6px 0 10px}
@@ -445,9 +453,10 @@ html.lightbox-open { overflow: hidden; }
 .topic p{margin:0 0 4px}.paper a:hover{color:var(--accent)}
 @media(hover:hover){.reel .orbit .topic:hover .topic-heading,.reel .orbit .topic:hover .topic-heading span{color:var(--accent)}}
 @media(max-width:850px){
-.paper{grid-template-columns:auto 1fr;gap:0 15px;padding:12px 4px}.paper small{grid-area:1/2;text-align:left}.paper time,.paper small{line-height:24px;font-size:13px}.paper>div{grid-area:2/1/3/3}.paper a{font-size:17px}
+.paper{gap:20px;padding:12px 4px}.paper a{font-size:17px;min-height:0}
 .orbit{grid-template-rows:repeat(3,170px)}.orbit svg{width:48px}.topic,.topic:nth-of-type(3){padding:0 2px 0 55px}.topic:before{left:20px}.topic:nth-of-type(3):before{left:36px}.topic .topic-heading{grid-template-columns:52px 1fr auto;gap:4px}.topic strong{font-size:36px;letter-spacing:-2px}.topic span{font-size:19px}.topic .more{margin-left:56px}.topic p{font-size:14px;line-height:1.6}.star{font-size:26px;left:36px}.recent h2 small{font-size:16px;margin-left:8px}.topic small{font-size:12px}
 }
+@media(max-width:640px){.paper{grid-template-columns:minmax(0,1fr);gap:0;align-items:start}}
 @media(prefers-reduced-motion:reduce){.recent *{transition:none!important}}
 .topic:focus-visible{outline:none}
 .topic:focus-visible .topic-heading span{text-decoration:underline;text-underline-offset:5px;text-decoration-color:var(--accent)}
@@ -476,28 +485,6 @@ html.lightbox-open { overflow: hidden; }
 @media(min-width:851px){
  .reel .orbit .topic .topic-heading{width:100%;transform:none}
  .reel .orbit .topic .topic-heading :is(strong,span){transform:scale(var(--zoom));transform-origin:left center}
-}
-
-.paper{position:relative;overflow-anchor:none}
-.paper .more{transition:grid-template-rows .42s cubic-bezier(.22,.68,.24,1),opacity .22s ease,visibility 0s linear .42s}
-.paper:has([aria-expanded=true]) .more{visibility:visible;opacity:1;grid-template-rows:1fr;transition-delay:0s,.055s,0s}
-.paper .more p{margin-top:0;padding-top:6px}
-.paper .tap,.paper .read{display:none}
-@media(hover:none),(pointer:coarse){
- .paper .headline{display:none}
- .paper .tap{display:block;width:100%;text-align:left;font:600 19px/1.55 var(--display);color:inherit;padding:5px 0;border:none;background:none;cursor:pointer}
- .paper .tap::after{content:"";position:absolute;inset:0}
- .paper .read{display:inline-block;position:relative;z-index:1;color:var(--accent);font:14px/1.7 system-ui;padding:8px 0 12px}
-}
-@media(max-width:850px){.paper .tap{font-size:17px}}
-@media(prefers-reduced-motion:reduce){.paper .more,.paper:has([aria-expanded=true]) .more{transition:none}}
-
-@media (hover:hover) and (pointer:fine){
- .papers .paper .more,.papers .paper:has([aria-expanded=true]) .more{
-  display:block;overflow:hidden;height:var(--portion,0px);opacity:var(--alpha,0);
-  visibility:visible;transition:none
- }
- .papers .headline{min-height:40px}
 }
 
 .hero-axis .axis-rider,.hero-axis .axis-past,.axis-bike .wheel,.axis-bike .pelican{animation:none!important}
@@ -579,7 +566,7 @@ html.lightbox-open { overflow: hidden; }
   <header class="site-header">
     <div class="shell header-inner">
       <div class="header-brand"><a class="site-brand" href="./" aria-label="LEIBGO SHENHUA 首页"><span class="brand-word" aria-hidden="true"><span class="brand-char brand-lead">L</span><span class="brand-char" data-drop style="animation-range: 250px 330px">E</span><span class="brand-char" data-drop style="animation-range: 230px 310px">I</span><span class="brand-char">B</span><span class="brand-char" data-drop style="animation-range: 190px 270px">G</span><span class="brand-char" data-drop style="animation-range: 170px 250px">O</span><span class="brand-char brand-rule">|</span><span class="brand-char">S</span><span class="brand-char">H</span><span class="brand-char" data-drop style="animation-range: 90px 170px">E</span><span class="brand-char" data-drop style="animation-range: 70px 150px">N</span><span class="brand-char" data-drop style="animation-range: 50px 130px">H</span><span class="brand-char" data-drop style="animation-range: 30px 110px">U</span><span class="brand-char" data-drop style="animation-range: 10px 90px">A</span></span></a></div>
-      <nav class="site-nav" id="site-nav" aria-label="主导航"><a href="./" aria-current="page">首页</a><a href="./life/">生活记录</a><a href="./tech/">技术笔记</a><a href="./archive/">归档</a><a href="./about/">关于我</a></nav>
+      <nav class="site-nav" id="site-nav" aria-label="主导航"><a href="./" aria-current="page">首页</a><a href="./tech/">技术专题</a><a href="./archive/">全部文章</a><a href="./about/">关于我</a></nav>
       <div class="header-actions">
         <button id="theme-toggle" class="icon-button" type="button" hidden>☾</button>
         <button id="nav-toggle" class="icon-button nav-toggle" type="button" aria-label="展开导航" aria-controls="site-nav" aria-expanded="false" hidden><span aria-hidden="true">☰</span></button>
@@ -602,8 +589,8 @@ html.lightbox-open { overflow: hidden; }
 </div>
   <div class="hero-tail" aria-hidden="true"></div>
 </section>
-<section class="recent reel" aria-labelledby="topics-title"><div class="pin"><div class="section-head"><h2 id="topics-title">专题<small>Topics.</small></h2><a href="./tech/">技术笔记 <span aria-hidden="true">↗</span></a></div><div class="orbit"><svg viewBox="0 0 160 420" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0 Q240 210 0 420" fill="none" stroke="var(--line)"/></svg><div class="star" aria-hidden="true">✦</div><a class="topic" href="./tech/agent/"><div class="topic-heading"><strong>01</strong><span>Agent 架构</span><small>5 篇</small></div><div class="more" id="panel0"><div><p>记忆分层、工具栈、评测与 always-on 实践。</p></div></div></a><a class="topic is-active" href="./tech/dsh/"><div class="topic-heading"><strong>02</strong><span>DSH · Dreaming Memory</span><small>5 篇</small></div><div class="more" id="panel1"><div><p>记忆系统的三维架构，以及离线整理、中断和熔断。</p></div></div></a><a class="topic" href="./tech/ai-storage/"><div class="topic-heading"><strong>03</strong><span>AI 存储</span><small>6 篇</small></div><div class="more" id="panel2"><div><p>从应用读文件到底层持久化，理清 IO 与调度边界。</p></div></div></a></div></div></section>
-<section class="recent" aria-labelledby="latest-title"><div class="section-head"><h2 id="latest-title">最近文章<small>Recent Posts.</small></h2><a href="./archive/">全部文章 <span aria-hidden="true">↗</span></a></div><div class="papers"><article class="paper"><time datetime="2026-12-29">2026.12.29</time><div><a class="headline" aria-controls="abs0" aria-expanded="false" href="./posts/juicefs-stats-bench/">读懂 juicefs stats：用一次基准测试拆解读写性能</a><button class="tap" aria-controls="abs0" aria-expanded="false">读懂 juicefs stats：用一次基准测试拆解读写性能</button><div class="more" id="abs0"><div><p>对照一次 juicefs bench -p 4 的实时指标，说明带宽、请求数和延迟怎么读，以及大文件和小文件的表现为什么差这么多</p><a class="read" href="./posts/juicefs-stats-bench/">阅读全文 ↗</a></div></div></div><small>AI 存储</small></article><article class="paper"><time datetime="2026-12-28">2026.12.28</time><div><a class="headline" aria-controls="abs1" aria-expanded="false" href="./posts/juicefs-io/">JuiceFS 内部实现与读写原理</a><button class="tap" aria-controls="abs1" aria-expanded="false">JuiceFS 内部实现与读写原理</button><div class="more" id="abs1"><div><p>从客户端收到 FUSE 请求讲起，梳理 JuiceFS 的 Chunk / Slice / Block 拆分、TiKV 元数据与 SeaweedFS 数据对象的映射、读写流程、随机写与 Compaction 以及关键性能参数</p><a class="read" href="./posts/juicefs-io/">阅读全文 ↗</a></div></div></div><small>AI 存储</small></article><article class="paper"><time datetime="2026-12-26">2026.12.26</time><div><a class="headline" aria-controls="abs2" aria-expanded="false" href="./posts/dreaming-memory-eval/">dsh-dreaming-memory：检索、抽取、回答分层评测实践（5）</a><button class="tap" aria-controls="abs2" aria-expanded="false">dsh-dreaming-memory：检索、抽取、回答分层评测实践（5）</button><div class="more" id="abs2"><div><p>把检索、抽取和注入后的回答拆成三套独立评测，用金标对照打分，并给出这次实测分数。</p><a class="read" href="./posts/dreaming-memory-eval/">阅读全文 ↗</a></div></div></div><small>DSH</small></article><article class="paper"><time datetime="2026-12-25">2026.12.25</time><div><a class="headline" aria-controls="abs3" aria-expanded="false" href="./posts/juicefs-csi-fuse/">JuiceFS CSI 挂载链路：从 PVC 绑定到 FUSE 读写</a><button class="tap" aria-controls="abs3" aria-expanded="false">JuiceFS CSI 挂载链路：从 PVC 绑定到 FUSE 读写</button><div class="more" id="abs3"><div><p>CSI 与 FUSE 是同一套存储架构的两个阶段：CSI 负责启动 Mount Pod 并把目录挂进业务容器，FUSE 负责把容器里的文件读写交给 Mount Pod 中的 JuiceFS 进程</p><a class="read" href="./posts/juicefs-csi-fuse/">阅读全文 ↗</a></div></div></div><small>AI 存储</small></article><article class="paper"><time datetime="2026-12-21">2026.12.21</time><div><a class="headline" aria-controls="abs4" aria-expanded="false" href="./posts/ai-storage-observability-metrics/">云原生 AI 存储可观测性：从 JuiceFS 到 TiKV、SeaweedFS 与物理机的指标体系</a><button class="tap" aria-controls="abs4" aria-expanded="false">云原生 AI 存储可观测性：从 JuiceFS 到 TiKV、SeaweedFS 与物理机的指标体系</button><div class="more" id="abs4"><div><p>沿「应用读文件到底层持久存储」的 IO 链路，梳理 JuiceFS、TiKV、SeaweedFS 与物理机四层核心监控指标、PromQL 口径及排障实践</p><a class="read" href="./posts/ai-storage-observability-metrics/">阅读全文 ↗</a></div></div></div><small>AI 存储</small></article></div></section>
+<section class="recent reel" aria-labelledby="topics-title"><div class="pin"><div class="section-head"><h2 id="topics-title">专题<small>Topics.</small></h2><a href="./tech/">技术专题 <span aria-hidden="true">↗</span></a></div><div class="orbit"><svg viewBox="0 0 160 420" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0 Q240 210 0 420" fill="none" stroke="var(--line)"/></svg><div class="star" aria-hidden="true">✦</div><a class="topic" href="./tech/agent/"><div class="topic-heading"><strong>01</strong><span>Agent 架构</span><small>5 篇</small></div><div class="more" id="panel0"><div><p>记忆分层、工具栈、评测与 always-on 实践。</p></div></div></a><a class="topic is-active" href="./tech/dsh/"><div class="topic-heading"><strong>02</strong><span>DSH · Dreaming Memory</span><small>5 篇</small></div><div class="more" id="panel1"><div><p>记忆系统的三维架构，以及离线整理、中断和熔断。</p></div></div></a><a class="topic" href="./tech/ai-storage/"><div class="topic-heading"><strong>03</strong><span>AI 存储</span><small>6 篇</small></div><div class="more" id="panel2"><div><p>从应用读文件到底层持久化，理清 IO 与调度边界。</p></div></div></a></div></div></section>
+<section class="recent" aria-labelledby="latest-title"><div class="section-head"><h2 id="latest-title">最近文章<small>Recent Posts.</small></h2><a href="./archive/">全部文章 <span aria-hidden="true">↗</span></a></div><div class="papers"><article class="paper"><a class="headline" href="./posts/juicefs-stats-bench/">读懂 juicefs stats：用一次基准测试拆解读写性能</a><time datetime="2026-12-29">2026.12.29</time></article><article class="paper"><a class="headline" href="./posts/juicefs-io/">JuiceFS 内部实现与读写原理</a><time datetime="2026-12-28">2026.12.28</time></article><article class="paper"><a class="headline" href="./posts/dreaming-memory-eval/">dsh-dreaming-memory：检索、抽取、回答分层评测实践（5）</a><time datetime="2026-12-26">2026.12.26</time></article><article class="paper"><a class="headline" href="./posts/juicefs-csi-fuse/">JuiceFS CSI 挂载链路：从 PVC 绑定到 FUSE 读写</a><time datetime="2026-12-25">2026.12.25</time></article><article class="paper"><a class="headline" href="./posts/ai-storage-observability-metrics/">云原生 AI 存储可观测性：从 JuiceFS 到 TiKV、SeaweedFS 与物理机的指标体系</a><time datetime="2026-12-21">2026.12.21</time></article></div></section>
 
 <div class="hero-axis-dock"><div class="hero-axis" role="img" style="--now: 72%; --now-ratio: 0.72" aria-label="人生时间轴：1997 年出生 宁波奉化，2004 年小学 锦溪小学，2010 年中学 锦屏中学，2013 年高中 奉化高级中学，2016 年大学 中国计量大学现代科技学院，2020 年研究生 杭州电子科技大学，2023 年工作 群核科技，2026 年现在；横轴向右延续">
     <div class="axis-grid"></div>
@@ -714,67 +701,6 @@ if (postHead) {
 }
 
 </script><script>(()=>{
- const touch=matchMedia('(hover:none),(pointer:coarse)');
- const reduce=matchMedia('(prefers-reduced-motion: reduce)');
- const list=document.querySelector('.papers'),rows=[...list.querySelectorAll('.paper')];
- const titles=rows.map(r=>r.querySelector('.headline')),panels=rows.map(r=>r.querySelector('.more'));
- let active=-1,delay,frame,space=0,weights=rows.map(()=>0);
- function draw(){
-  panels.forEach((panel,i)=>{
-   const v=weights[i];
-   panel.style.setProperty('--portion',space*v+'px');
-   panel.style.setProperty('--alpha',Math.max(0,Math.min(1,(v-.13)/.78)));
-  })
- }
- function measure(){
-  if(touch.matches)return;
-  space=Math.max(...panels.map(panel=>panel.firstElementChild.scrollHeight));
-  draw()
- }
- function show(index){
-  clearTimeout(delay);
-  if(touch.matches||index===active)return;
-  cancelAnimationFrame(frame);
-  const previous=active,from=weights.slice(),start=performance.now();
-  active=index;
-  titles.forEach((title,i)=>title.setAttribute('aria-expanded',i===index));
-  const duration=reduce.matches?0:(previous<0?330:index<0?290:365);
-  // 同一个进度分配展开高度。中途换行时，从当前画面继续。
-  function animate(now){
-   const t=duration?Math.min(1,Math.max(0,(now-start)/duration)):1;
-   const k=t*t*(3-2*t);
-   weights=from.map((v,i)=>v*(1-k)+(i===index?k:0));
-   draw();
-   if(t<1)frame=requestAnimationFrame(animate)
-  }
-  animate(start)
- }
- function queue(i,ms){
-  clearTimeout(delay);
-  if(i!==active)delay=setTimeout(()=>show(i),ms)
- }
- rows.forEach((row,i)=>{
-  const button=row.querySelector('.tap'),title=titles[i];
-  row.addEventListener('pointerenter',e=>{
-   if(touch.matches||e.pointerType==='touch')return;
-   queue(i,active<0?45:76)
-  });
-  title.onfocus=()=>{if(title.matches(':focus-visible'))show(i)};
-  title.onblur=()=>queue(-1,85);
-  button.onclick=()=>button.setAttribute('aria-expanded',button.getAttribute('aria-expanded')!=='true')
- });
- list.addEventListener('pointerleave',()=>queue(-1,85));
- function reset(){
-  clearTimeout(delay);cancelAnimationFrame(frame);active=-1;weights.fill(0);
-  list.querySelectorAll('[aria-expanded]').forEach(el=>el.setAttribute('aria-expanded','false'));
-  measure()
- }
- touch.addEventListener('change',reset);
- new ResizeObserver(measure).observe(titles[0]);
- document.fonts.ready.then(measure);measure()
-})();
-
-;(()=>{
 const reel=document.querySelector('.reel'),pin=reel.querySelector('.pin'),orbit=pin.querySelector('.orbit'),arc=orbit.querySelector('svg'),topics=[...orbit.querySelectorAll('.topic')],buttons=topics,header=document.querySelector('.site-header'),dock=document.querySelector('.hero-axis-dock');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const clamp=x=>Math.max(0,Math.min(1,x));
@@ -877,10 +803,9 @@ addEventListener('resize',layout);addEventListener('load',layout);reduced.addEve
  let x=0,target=0,speed=0,face=1,turn=1,roll=0,phase=0,wind=0,tilt=0,clock=0,frame=0,previous=0,travel=0,limit=0,lastStop=-1;
  function measure(){
   travel=one('.axis-track').offsetWidth;
-  limit=Math.max(1,document.documentElement.scrollHeight-innerHeight-allOutside());
+  limit=Math.max(1,document.documentElement.scrollHeight-innerHeight);
   drive()
  }
- function allOutside(){return [...document.querySelectorAll('.paper .more')].reduce((h,el)=>h+el.getBoundingClientRect().height,0)}
  function drive(){
   if(!travel){
    footer.classList.toggle('arrived',scrollY+innerHeight>=document.documentElement.scrollHeight-36);

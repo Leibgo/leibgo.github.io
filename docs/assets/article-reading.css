@@ -69,6 +69,11 @@
   letter-spacing: 0;
 }
 .post-reading .title-main { display: block; }
+.post-reading .title-lead,
+.post-reading .title-rest {
+  display: block;
+  text-wrap: balance;
+}
 
 .post-reading .prose {
   font-family: var(--reading-font);
@@ -387,6 +392,16 @@
 
 @media (max-width: 360px) {
   .post-reading .post-head h1 { font-size: 1.625rem; }
+}
+
+/* Shrink split titles slightly on phones so the prefix stays on one line. */
+@media (max-width: 760px) {
+  .post-reading .post-head h1.title-split {
+    font-size: min(var(--title-size, 1.875rem), max(1.5rem, calc((100vw - 32px) / var(--title-lead-width))));
+  }
+}
+@media (max-width: 360px) {
+  .post-reading .post-head h1.title-split { --title-size: 1.625rem; }
 }
 
 @media print {

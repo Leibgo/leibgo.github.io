@@ -14,7 +14,7 @@ const pitchVersion = createHash('sha256').update(await readFile('assets/pitch.js
 const site = JSON.parse(await readFile('site.json', 'utf8'));
 const categories = {
   life: {label: '生活记录', description: '随笔、散步和日常观察。'},
-  tech: {label: '技术笔记', description: '开发实践、问题排查和技术总结。'},
+  tech: {label: '技术专题', description: '开发实践、问题排查和技术总结。'},
 };
 const topics = {
   agent: {
@@ -41,8 +41,11 @@ const topics = {
 const sceneFiles = [...new Set(Object.values(topics).map(topic => topic.scene).filter(Boolean))];
 const sceneHtmlByFile = Object.fromEntries(await Promise.all(sceneFiles.map(async file => [file, await readFile(file)])));
 const sceneVersionByFile = Object.fromEntries(Object.entries(sceneHtmlByFile).map(([file, html]) => [file, createHash('sha256').update(html).digest('hex').slice(0, 12)]));
-const nav = [['首页', 'home'], ['生活记录', 'life'], ['技术笔记', 'tech'], ['归档', 'archive'], ['关于我', 'about']];
+const nav = [['首页', 'home'], ['技术专题', 'tech'], ['全部文章', 'archive'], ['关于我', 'about']];
 const escape = text => String(text).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
+// Approximate rendered width in em, used to decide whether a title prefix fits on one line.
+const titleWidth = text => [...text].reduce((width, char) =>
+  width + (char === ' ' ? .25 : /[Ifijlrt.,:;'|]/.test(char) ? .35 : /[A-Zmw]/.test(char) ? .75 : /[\x21-\x7e]/.test(char) ? .52 : 1), 0);
 const formatDate = date => `${date.slice(0, 4)} 年 ${Number(date.slice(5, 7))} 月 ${Number(date.slice(8, 10))} 日`;
 // Masthead wordmark: LEIBGO | SHENHUA folds down to LB | SH. Characters flagged
 // here survive the fold; everything else retracts right to left on scroll.
@@ -331,11 +334,21 @@ function topicEntries(root) {
   }).join('');
 }
 
-function articleList(posts, root, {hideCategory = false} = {}) {
+function articleList(posts, root) {
   if (!posts.length) return '<p class="muted">这里还没有文章。</p>';
   return `<div class="article-list">${posts.map(post => `<article class="entry">
-    <div class="entry-meta">${hideCategory ? '' : `<span class="entry-kind">${categories[post.category].label}</span>`}${post.topic ? topicLink(post.topic, root) : ''}<time datetime="${post.date}">${post.date.replaceAll('-', '.')}</time>${post.example ? '<span>示例</span>' : ''}</div>
+    <div class="entry-meta"><span class="entry-kind">${categories[post.category].label}</span>${post.topic ? topicLink(post.topic, root) : ''}<time datetime="${post.date}">${post.date.replaceAll('-', '.')}</time>${post.example ? '<span>示例</span>' : ''}</div>
     <h3 class="entry-title"><a href="${root}posts/${post.slug}/">${escape(post.title)} <span aria-hidden="true">↗</span></a></h3>
+    <p>${escape(post.summary)}</p>
+  </article>`).join('')}</div>`;
+}
+
+function topicArticleList(posts, root, {archive = false} = {}) {
+  if (!posts.length) return '<p class="muted">这里还没有文章。</p>';
+  const tag = archive ? 'h3' : 'h2';
+  return `<div class="article-list topic-list">${posts.map(post => `<article class="entry">
+    <${tag} class="entry-title"><a href="${root}posts/${post.slug}/">${escape(post.title)}</a></${tag}>
+    <div class="entry-meta">${archive ? (post.topic ? topicLink(post.topic, root) : `<span class="entry-kind">${categories[post.category].label}</span>`) : ''}${post.example ? '<span>示例</span>' : ''}<time datetime="${post.date}">${post.date.replaceAll('-', '.')}</time></div>
     <p>${escape(post.summary)}</p>
   </article>`).join('')}</div>`;
 }
@@ -374,36 +387,30 @@ const timeline = site.timeline.length ? `<aside class="life-timeline" aria-label
 </aside>` : '';
 
 const homeTopics = Object.entries(topics).map(([key, topic], index) => `<a class="topic${key === 'dsh' ? ' is-active' : ''}" href="./tech/${key}/"><div class="topic-heading"><strong>${String(index + 1).padStart(2, '0')}</strong><span>${escape(topic.headline || topic.label)}</span><small>${topicCount(key)} 篇</small></div><div class="more" id="panel${index}"><div><p>${escape(topic.blurb || topic.description)}</p></div></div></a>`).join('');
-const homePosts = articles.slice(0, 5).map((post, index) => {
-  const href = `./posts/${post.slug}/`;
-  const title = escape(post.title);
-  const label = post.topic ? topics[post.topic].label : categories[post.category].label;
-  return `<article class="paper"><time datetime="${post.date}">${post.date.replaceAll('-', '.')}</time><div><a class="headline" aria-controls="abs${index}" aria-expanded="false" href="${href}">${title}</a><button class="tap" aria-controls="abs${index}" aria-expanded="false">${title}</button><div class="more" id="abs${index}"><div><p>${escape(post.summary)}</p><a class="read" href="${href}">阅读全文 ↗</a></div></div></div><small>${escape(label)}</small></article>`;
-}).join('');
+const homePosts = articles.slice(0, 5).map(post =>
+  `<article class="paper"><a class="headline" href="./posts/${post.slug}/">${escape(post.title)}</a><time datetime="${post.date}">${post.date.replaceAll('-', '.')}</time></article>`
+).join('');
 const homePage = (await readFile('home.html', 'utf8'))
   .replace('<!-- HOME_TOPICS -->', () => homeTopics)
   .replace('<!-- HOME_POSTS -->', () => homePosts);
 
 const pages = new Map([['index.html', homePage]]);
 for (const [key, {label, description}] of Object.entries(categories)) {
-  const topicNav = key === 'tech'
-    ? `<nav class="topic-nav" aria-label="技术笔记分类">${Object.keys(topics).map(topic => topicLink(topic, '../')).join('')}</nav>`
-    : '';
   const body = key === 'tech'
-    ? `<header class="page-heading"><h1>${label}</h1><p>${description}</p></header>${topicNav}<section aria-label="专题列表"><div class="article-list">${topicEntries('../')}</div></section>`
+    ? `<header class="page-heading"><h1>${label}</h1><p>${description}</p></header><section aria-label="专题列表"><div class="article-list">${topicEntries('../')}</div></section>`
     : `<header class="page-heading"><h1>${label}</h1><p>${description}</p></header><section aria-label="文章列表">${articleList(articles.filter(post => post.category === key), '../')}</section>`;
   pages.set(`${key}/index.html`, page({title:label, description, current:key, root:'../', body}));
 }
 for (const [key, topic] of Object.entries(topics)) {
-  const heading = `<header class="page-heading" id="topic-reads"><a class="back" href="../">← 技术笔记</a><h1>${escape(topic.headline || topic.label)}</h1><p>${escape(topic.description)}</p></header><section aria-label="文章列表">${articleList(articles.filter(post => post.topic === key), '../../', {hideCategory: true})}</section>`;
+  const heading = `<header class="page-heading" id="topic-reads"><a class="back" href="../">← 技术专题</a><h1>${escape(topic.headline || topic.label)}</h1><p>${escape(topic.description)}</p></header><section aria-label="文章列表">${topicArticleList(articles.filter(post => post.topic === key), '../../')}</section>`;
   const scene = topic.scene
     ? `<section class="topic-stage" aria-label="${escape(topic.headline || topic.label)} 三维架构"><iframe src="../../assets/${topic.scene}?embed=1&v=${sceneVersionByFile[topic.scene]}" title="${escape(topic.headline || topic.label)}，可拖动旋转，向下滚动阅读文章" loading="eager"></iframe><a class="topic-cue" href="#topic-reads">向下滑动，阅读文章 <span aria-hidden="true">↓</span></a></section><div class="topic-copy">${heading}</div>`
     : heading;
   pages.set(`tech/${key}/index.html`, page({title: topic.headline || topic.label, description: topic.description, root: '../../', body: scene, bleed: Boolean(topic.scene)}));
 }
 const years = [...new Set(articles.map(post => post.date.slice(0, 4)))];
-const archiveSections = years.map(year => `<section class="archive-year"><h2>${year}</h2>${articleList(articles.filter(post => post.date.startsWith(year)), '../')}</section>`).join('');
-pages.set('archive/index.html', page({title:'归档', current:'archive', root:'../', body:`<header class="page-heading"><h1>归档</h1><p>按年份浏览全部文章。</p></header>${archiveSections || '<p class="muted">这里还没有文章。</p>'}`}));
+const archiveSections = years.map(year => `<section class="archive-year"><h2>${year}</h2>${topicArticleList(articles.filter(post => post.date.startsWith(year)), '../', {archive: true})}</section>`).join('');
+pages.set('archive/index.html', page({title:'全部文章', current:'archive', root:'../', body:`<header class="page-heading"><h1>全部文章</h1><p>按年份浏览。</p></header>${archiveSections || '<p class="muted">这里还没有文章。</p>'}`}));
 pages.set('about/index.html', page({title:'关于我', current:'about', root:'../', body:`<header class="page-heading"><h1>关于我</h1></header><div class="prose"><p>${escape(site.about).replaceAll('\n', '<br>')}</p></div>${timeline}`}));
 for (const post of articles) {
   const category = categories[post.category].label;
@@ -419,10 +426,17 @@ for (const post of articles) {
     : `<a class="back" href="../../${post.category}/">← ${category}</a>`;
   const reading = true;
   const titleParts = post.title.split('：');
-  const heading = reading && titleParts.length === 2 && titleParts[0] === 'dsh-dreaming-memory'
-    ? `<span class="title-series">${escape(titleParts[0])}</span><span class="title-main">${escape(titleParts[1])}</span>`
-    : escape(post.title);
-  const body = `<article class="post${reading ? ' post-reading' : ''}">${back}<header class="post-head"><p class="post-kicker">${kicker}</p><h1>${heading}</h1>${post.hidesummary === 'true' ? '' : `<p class="post-deck">${escape(post.summary)}</p>`}${post.example ? '<p class="example">这是一篇用于展示网站的示例文章。</p>' : ''}</header>${cover}<div class="prose">${reading ? enhanceReadingBody(post.body) : post.body}</div></article>`;
+  const [lead, rest] = titleParts;
+  const leadWidth = titleWidth(`${lead}：`);
+  const isSeries = reading && titleParts.length === 2 && lead === 'dsh-dreaming-memory';
+  const isSplit = !isSeries && reading && titleParts.length === 2 && Boolean(lead.trim() && rest.trim()) && leadWidth <= 14;
+  const heading = isSeries
+    ? `<span class="title-series">${escape(lead)}</span><span class="title-main">${escape(rest)}</span>`
+    : isSplit
+      ? `<span class="title-lead">${escape(lead)}：</span><span class="title-rest">${escape(rest.trim())}</span>`
+      : escape(post.title);
+  const headingAttrs = isSplit ? ` class="title-split" style="--title-lead-width: ${(leadWidth + .2).toFixed(2)}"` : '';
+  const body = `<article class="post${reading ? ' post-reading' : ''}">${back}<header class="post-head"><p class="post-kicker">${kicker}</p><h1${headingAttrs}>${heading}</h1>${post.hidesummary === 'true' ? '' : `<p class="post-deck">${escape(post.summary)}</p>`}${post.example ? '<p class="example">这是一篇用于展示网站的示例文章。</p>' : ''}</header>${cover}<div class="prose">${reading ? enhanceReadingBody(post.body) : post.body}</div></article>`;
   pages.set(`posts/${post.slug}/index.html`, page({title:post.title, description:post.summary, root:'../../', body, lightbox:true, progress:true, runningHead:post.title, math:post.math, reading}));
 }
 
