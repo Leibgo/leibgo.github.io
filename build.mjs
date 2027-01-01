@@ -358,11 +358,17 @@ function articleList(posts, root) {
 function topicArticleList(posts, root, {archive = false} = {}) {
   if (!posts.length) return '<p class="muted">这里还没有文章。</p>';
   const tag = archive ? 'h3' : 'h2';
-  return `<div class="article-list topic-list">${posts.map(post => `<article class="entry">
-    <${tag} class="entry-title"><a href="${root}posts/${post.slug}/">${escape(post.title)}</a></${tag}>
-    <div class="entry-meta">${archive ? (post.topic ? topicLink(post.topic, root) : `<span class="entry-kind">${categories[post.category].label}</span>`) : ''}${post.example ? '<span>示例</span>' : ''}<time datetime="${post.date}">${post.date.replaceAll('-', '.')}</time></div>
+  return `<div class="article-list topic-list">${posts.map(post => {
+    const meta = [
+      archive ? (post.topic ? topicLink(post.topic, root) : `<span class="entry-kind">${categories[post.category].label}</span>`) : '',
+      post.example ? '<span>示例</span>' : '',
+    ].filter(Boolean).join('');
+    return `<article class="entry">
+    <time datetime="${post.date}">${post.date.replaceAll('-', '.')}</time>
+    <${tag} class="entry-title"><a href="${root}posts/${post.slug}/">${escape(post.title)}</a></${tag}>${meta ? `\n    <div class="entry-meta">${meta}</div>` : ''}
     <p>${escape(post.summary)}</p>
-  </article>`).join('')}</div>`;
+  </article>`;
+  }).join('')}</div>`;
 }
 
 const timelineNodes = site.timeline.map((entry, index) => {
@@ -400,7 +406,7 @@ const timeline = site.timeline.length ? `<aside class="life-timeline" aria-label
 
 const homeTopics = Object.entries(topics).map(([key, topic], index) => `<a class="topic${key === 'dsh' ? ' is-active' : ''}" href="./tech/${key}/"><div class="topic-heading"><strong>${String(index + 1).padStart(2, '0')}</strong><span>${escape(topic.headline || topic.label)}</span><small>${topicCount(key)} 篇</small></div><div class="more" id="panel${index}"><div><p>${escape(topic.blurb || topic.description)}</p></div></div></a>`).join('');
 const homePosts = articles.slice(0, 5).map(post =>
-  `<article class="paper"><a class="headline" href="./posts/${post.slug}/">${escape(post.title)}</a><time datetime="${post.date}">${post.date.replaceAll('-', '.')}</time></article>`
+  `<article class="paper"><time datetime="${post.date}">${post.date.replaceAll('-', '.')}</time><a class="headline" href="./posts/${post.slug}/">${escape(post.title)}</a></article>`
 ).join('');
 const homePage = (await readFile('home.html', 'utf8'))
   .replace('<!-- HOME_TOPICS -->', () => homeTopics)
