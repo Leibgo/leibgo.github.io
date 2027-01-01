@@ -59,6 +59,9 @@
   text-wrap: balance;
   overflow-wrap: break-word;
 }
+.post-reading .post-head h1 .title-word {
+  white-space: nowrap;
+}
 .post-reading .title-series {
   display: block;
   margin-bottom: .75rem;

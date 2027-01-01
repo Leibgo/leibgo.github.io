@@ -55,6 +55,78 @@ const escape = text => String(text).replace(/[&<>"']/g, char => ({'&':'&amp;','<
 // Approximate rendered width in em, used to decide whether a title prefix fits on one line.
 const titleWidth = text => [...text].reduce((width, char) =>
   width + (char === ' ' ? .25 : /[Ifijlrt.,:;'|]/.test(char) ? .35 : /[A-Zmw]/.test(char) ? .75 : /[\x21-\x7e]/.test(char) ? .52 : 1), 0);
+// Keep title words intact so balanced wrapping breaks at a word, not inside 需要.
+const titleSegmenter = new Intl.Segmenter('zh-CN', { granularity: 'word' });
+const titleClosingPunct = /^[、，。？！：；,.!?:;）)」』”’\]]+$/u;
+const titleOpeningPunct = /[（(「『“‘\[]$/u;
+const titleParticle = new Set([...'的与和把将从到在为了着过给用及或而并']);
+const titlePhrases = ['可观测性', '云原生', '大模型', '物理机', '挂载', '链路', '长期记忆', '费用熔断', '会话注入', '混合检索', '挂载进容器'];
+const titleTokens = text => {
+  const raw = [...titleSegmenter.segment(text)].map(part => part.segment);
+  const hyphenated = [];
+  for (const segment of raw) {
+    const previous = hyphenated.at(-1);
+    if (segment === '-' && previous && /[A-Za-z0-9]$/.test(previous)) {
+      hyphenated[hyphenated.length - 1] = previous + '-';
+      continue;
+    }
+    if (previous?.endsWith('-') && /^[A-Za-z0-9]/.test(segment)) {
+      hyphenated[hyphenated.length - 1] = previous + segment;
+      continue;
+    }
+    hyphenated.push(segment);
+  }
+  const paired = [];
+  for (const segment of hyphenated) {
+    const previous = paired.at(-1);
+    if (previous && /^[\u3400-\u9fff]$/.test(previous) && /^[\u3400-\u9fff]$/.test(segment) && !titleParticle.has(previous) && !titleParticle.has(segment)) paired[paired.length - 1] = previous + segment;
+    else paired.push(segment);
+  }
+  const phrased = [];
+  for (let index = 0; index < paired.length; index += 1) {
+    let joined = '';
+    let end = index;
+    let match = '';
+    for (let next = index; next < paired.length && !/^\s+$/.test(paired[next]); next += 1) {
+      joined += paired[next];
+      if (titlePhrases.includes(joined)) {
+        match = joined;
+        end = next;
+      }
+    }
+    phrased.push(match || paired[index]);
+    index = match ? end : index;
+  }
+  const tokens = [];
+  for (const segment of phrased) {
+    if (!tokens.length || /^\s+$/.test(segment)) {
+      tokens.push(segment);
+      continue;
+    }
+    if (titleClosingPunct.test(segment)) {
+      let index = tokens.length - 1;
+      while (index >= 0 && /^\s+$/.test(tokens[index])) index -= 1;
+      if (index >= 0) tokens[index] += segment;
+      else tokens.push(segment);
+      continue;
+    }
+    if (titleOpeningPunct.test(tokens.at(-1))) {
+      tokens[tokens.length - 1] += segment;
+      continue;
+    }
+    if (/^[的了着过为]$/u.test(segment)) {
+      let index = tokens.length - 1;
+      while (index >= 0 && /^\s+$/.test(tokens[index])) index -= 1;
+      if (index >= 0) {
+        tokens[index] += segment;
+        continue;
+      }
+    }
+    tokens.push(segment);
+  }
+  return tokens;
+};
+const renderTitleText = text => titleTokens(text).map(token => /^\s+$/.test(token) ? token : `<span class="title-word">${escape(token)}</span>`).join('');
 const formatDate = date => `${date.slice(0, 4)} 年 ${Number(date.slice(5, 7))} 月 ${Number(date.slice(8, 10))} 日`;
 // Masthead wordmark: LEIBGO | SHENHUA folds down to LB | SH. Characters flagged
 // here survive the fold; everything else retracts right to left on scroll.
@@ -449,10 +521,10 @@ for (const post of articles) {
   const isSeries = reading && titleParts.length === 2 && lead === 'dsh-dreaming-memory';
   const isSplit = !isSeries && reading && titleParts.length === 2 && Boolean(lead.trim() && rest.trim()) && leadWidth <= 14;
   const heading = isSeries
-    ? `<span class="title-series">${escape(lead)}</span><span class="title-main">${escape(rest)}</span>`
+    ? `<span class="title-series">${renderTitleText(lead)}</span><span class="title-main">${renderTitleText(rest)}</span>`
     : isSplit
-      ? `<span class="title-lead">${escape(lead)}：</span><span class="title-rest">${escape(rest.trim())}</span>`
-      : escape(post.title);
+      ? `<span class="title-lead">${renderTitleText(`${lead}：`)}</span><span class="title-rest">${renderTitleText(rest.trim())}</span>`
+      : renderTitleText(post.title);
   const headingAttrs = isSplit ? ` class="title-split" style="--title-lead-width: ${(leadWidth + .2).toFixed(2)}"` : '';
   const body = `<article class="post${reading ? ' post-reading' : ''}">${back}<header class="post-head"><p class="post-kicker">${kicker}</p><h1${headingAttrs}>${heading}</h1>${post.hidesummary === 'true' ? '' : `<p class="post-deck">${escape(post.summary)}</p>`}${post.example ? '<p class="example">这是一篇用于展示网站的示例文章。</p>' : ''}</header>${cover}<div class="prose">${reading ? enhanceReadingBody(post.body) : post.body}</div></article>`;
   pages.set(`posts/${post.slug}/index.html`, page({title:post.title, description:post.summary, root:'../../', body, lightbox:true, progress:true, runningHead:post.title, math:post.math, mermaid:post.mermaid, reading}));

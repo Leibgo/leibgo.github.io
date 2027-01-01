@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="../../assets/site.css?v=a21e6b2beca5">
-  <link rel="stylesheet" href="../../assets/article-reading.css?v=14c97e09cfbe">
+  <link rel="stylesheet" href="../../assets/article-reading.css?v=a7e9230ddcef">
   <link rel="stylesheet" href="../../assets/katex/katex.min.css?v=f787891b550d">
   <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
   <script src="../../assets/theme.js" defer></script>
@@ -29,7 +29,7 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post post-reading"><a class="back" href="../../tech/deepseek-3fs/">← Deepseek 3FS</a><header class="post-head"><p class="post-kicker"><time datetime="2027-01-01">2027 年 1 月 1 日</time><span aria-hidden="true">·</span><span>约 17 分钟</span></p><h1 class="title-split" style="--title-lead-width: 10.13"><span class="title-lead">从 JuiceFS 到 3FS：</span><span class="title-rest">大模型训练为什么需要新的存储架构？</span></h1></header><div class="prose"><p>在之前的文章中，我们从 Kubernetes 的存储挂载开始，逐步了解了 FUSE、CSI、Alluxio、JuiceFS，以及底层的 TiKV 和 SeaweedFS。我们已经知道，当一个业务 Pod 读取文件时，JuiceFS 如何查询元数据，找到对应的数据对象，并将数据返回给应用程序。</p>
+  <main id="main" class="shell"><article class="post post-reading"><a class="back" href="../../tech/deepseek-3fs/">← Deepseek 3FS</a><header class="post-head"><p class="post-kicker"><time datetime="2027-01-01">2027 年 1 月 1 日</time><span aria-hidden="true">·</span><span>约 17 分钟</span></p><h1 class="title-split" style="--title-lead-width: 10.13"><span class="title-lead"><span class="title-word">从</span> <span class="title-word">JuiceFS</span> <span class="title-word">到</span> <span class="title-word">3FS：</span></span><span class="title-rest"><span class="title-word">大模型</span><span class="title-word">训练</span><span class="title-word">为什么</span><span class="title-word">需要</span><span class="title-word">新的</span><span class="title-word">存储</span><span class="title-word">架构？</span></span></h1></header><div class="prose"><p>在之前的文章中，我们从 Kubernetes 的存储挂载开始，逐步了解了 FUSE、CSI、Alluxio、JuiceFS，以及底层的 TiKV 和 SeaweedFS。我们已经知道，当一个业务 Pod 读取文件时，JuiceFS 如何查询元数据，找到对应的数据对象，并将数据返回给应用程序。</p>
 <p>但是，当业务 Pod 中运行的是一个大模型训练任务时，情况又会发生什么变化？假设一台服务器拥有 8 张 GPU，整个集群拥有上千张 GPU，它们同时从存储系统中读取训练数据。</p>
 <ul>
 <li>GPU 需要多快的数据读取速度？</li>
