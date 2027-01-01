@@ -10,6 +10,9 @@ const katexVersion = createHash('sha256').update(katexCss).digest('hex').slice(0
 const timelineVersion = createHash('sha256').update(await readFile('assets/timeline.js')).digest('hex').slice(0, 12);
 const lightboxVersion = createHash('sha256').update(await readFile('assets/lightbox.js')).digest('hex').slice(0, 12);
 const pitchVersion = createHash('sha256').update(await readFile('assets/pitch.js')).digest('hex').slice(0, 12);
+const mermaidJs = await readFile('node_modules/mermaid/dist/mermaid.min.js');
+const mermaidVersion = createHash('sha256').update(mermaidJs).digest('hex').slice(0, 12);
+const mermaidInitVersion = createHash('sha256').update(await readFile('assets/mermaid-init.js')).digest('hex').slice(0, 12);
 
 const site = JSON.parse(await readFile('site.json', 'utf8'));
 const categories = {
@@ -40,8 +43,8 @@ const topics = {
   'deepseek-3fs': {
     label: 'Deepseek 3FS',
     headline: 'Deepseek 3FS',
-    description: '从 GPU 等待下一批数据出发，梳理训练随机读取、缓存边界，以及 3FS 如何组织共享存储。',
-    blurb: '训练为何要等存储，以及 3FS 怎样并行读取分散样本。',
+    description: '从 JuiceFS 过渡到 3FS：先看训练如何取数、为何等待存储，再认识新的共享文件系统。',
+    blurb: '从训练取数到 GPU 等待，理解 3FS 为什么会出现。',
   },
 };
 const sceneFiles = [...new Set(Object.values(topics).map(topic => topic.scene).filter(Boolean))];
@@ -272,11 +275,12 @@ for (const filename of await readdir('content')) {
     minutes: readingMinutes(match[2]),
     example: meta.sample === 'true',
     math: bodyHtml.includes('class="katex'),
+    mermaid: bodyHtml.includes('language-mermaid'),
   });
 }
 articles.sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
 
-function page({title, description = site.description, current, root, body, lightbox = false, progress = false, runningHead = '', pitch = false, bleed = false, math = false, reading = false}) {
+function page({title, description = site.description, current, root, body, lightbox = false, progress = false, runningHead = '', pitch = false, bleed = false, math = false, mermaid = false, reading = false}) {
   const documentTitle = title ? `${title} · ${site.title}` : site.title;
   return `<!doctype html>
 <html lang="zh-CN">
@@ -295,7 +299,9 @@ function page({title, description = site.description, current, root, body, light
   <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
   <script src="${root}assets/theme.js" defer></script>${pitch ? `
   <script type="module" src="${root}assets/pitch.js?v=${pitchVersion}"></script>` : ''}${lightbox ? `
-  <script src="${root}assets/lightbox.js?v=${lightboxVersion}" defer></script>` : ''}${current === 'about' && site.timeline.length ? `
+  <script src="${root}assets/lightbox.js?v=${lightboxVersion}" defer></script>` : ''}${mermaid ? `
+  <script src="${root}assets/mermaid.min.js?v=${mermaidVersion}" defer></script>
+  <script src="${root}assets/mermaid-init.js?v=${mermaidInitVersion}" defer></script>` : ''}${current === 'about' && site.timeline.length ? `
   <script src="${root}assets/timeline.js?v=${timelineVersion}" defer></script>` : ''}
 </head>
 <body>${progress ? `
@@ -443,13 +449,14 @@ for (const post of articles) {
       : escape(post.title);
   const headingAttrs = isSplit ? ` class="title-split" style="--title-lead-width: ${(leadWidth + .2).toFixed(2)}"` : '';
   const body = `<article class="post${reading ? ' post-reading' : ''}">${back}<header class="post-head"><p class="post-kicker">${kicker}</p><h1${headingAttrs}>${heading}</h1>${post.hidesummary === 'true' ? '' : `<p class="post-deck">${escape(post.summary)}</p>`}${post.example ? '<p class="example">这是一篇用于展示网站的示例文章。</p>' : ''}</header>${cover}<div class="prose">${reading ? enhanceReadingBody(post.body) : post.body}</div></article>`;
-  pages.set(`posts/${post.slug}/index.html`, page({title:post.title, description:post.summary, root:'../../', body, lightbox:true, progress:true, runningHead:post.title, math:post.math, reading}));
+  pages.set(`posts/${post.slug}/index.html`, page({title:post.title, description:post.summary, root:'../../', body, lightbox:true, progress:true, runningHead:post.title, math:post.math, mermaid:post.mermaid, reading}));
 }
 
 // Regenerate article routes so removed posts disappear on the next deploy.
 await rm('docs/posts', {recursive: true, force: true});
 await mkdir('docs/assets', {recursive: true});
-for (const asset of ['site.css', 'theme.js', 'timeline.js', 'lightbox.js', 'pitch.js', 'three.module.min.js', 'stadium.jpg', 'stadium-cover.webp', 'stadium-panorama.jpg', 'newsreader-italic-latin.woff2', 'newsreader-OFL.txt', 'article-reading.css']) await copyFile(`assets/${asset}`, `docs/assets/${asset}`);
+for (const asset of ['site.css', 'theme.js', 'timeline.js', 'lightbox.js', 'pitch.js', 'mermaid-init.js', 'three.module.min.js', 'stadium.jpg', 'stadium-cover.webp', 'stadium-panorama.jpg', 'newsreader-italic-latin.woff2', 'newsreader-OFL.txt', 'article-reading.css']) await copyFile(`assets/${asset}`, `docs/assets/${asset}`);
+await writeFile('docs/assets/mermaid.min.js', mermaidJs);
 await mkdir('docs/assets/katex/fonts', {recursive: true});
 await writeFile('docs/assets/katex/katex.min.css', katexCss);
 await cp('node_modules/katex/dist/fonts', 'docs/assets/katex/fonts', {recursive: true});

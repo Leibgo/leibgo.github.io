@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="从 GPU 等待下一批数据出发，梳理训练随机读取、缓存边界，以及 3FS 如何组织共享存储。">
+  <meta name="description" content="从 JuiceFS 过渡到 3FS：先看训练如何取数、为何等待存储，再认识新的共享文件系统。">
   <meta name="color-scheme" content="light dark">
   <title>Deepseek 3FS · SHENHUA</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,10 +25,10 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><header class="page-heading" id="topic-reads"><a class="back" href="../">← 技术专题</a><h1>Deepseek 3FS</h1><p>从 GPU 等待下一批数据出发，梳理训练随机读取、缓存边界，以及 3FS 如何组织共享存储。</p></header><section aria-label="文章列表"><div class="article-list topic-list"><article class="entry">
+  <main id="main" class="shell"><header class="page-heading" id="topic-reads"><a class="back" href="../">← 技术专题</a><h1>Deepseek 3FS</h1><p>从 JuiceFS 过渡到 3FS：先看训练如何取数、为何等待存储，再认识新的共享文件系统。</p></header><section aria-label="文章列表"><div class="article-list topic-list"><article class="entry">
     <h2 class="entry-title"><a href="../../posts/juicefs-to-3fs/">从 JuiceFS 到 3FS：大模型训练为什么需要新的存储架构？</a></h2>
     <div class="entry-meta"><time datetime="2027-01-01">2027.01.01</time></div>
-    <p>从 GPU 等待下一批样本出发，说明训练中的随机读取、Shuffle 缓冲与缓存边界，再对照 JuiceFS 路径介绍 3FS 的客户端、元数据与存储服务</p>
+    <p>从训练样本如何进入 GPU 讲起，说明随机读取、GPU 等待和缓存边界，再对照 JuiceFS 与 Alluxio 的路径，介绍 3FS 的架构思路以及 NVMe、PCIe、DMA、RDMA 为什么会出现</p>
   </article></div></section></main>
   <footer class="shell site-footer"><a href="../../">SHENHUA</a><a href="../../about/">关于我 ↗</a></footer>
 </body>

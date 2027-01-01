@@ -231,6 +231,33 @@
   text-align: center;
   text-wrap: pretty;
 }
+.post-reading > .prose > figure.mermaid-figure {
+  max-width: min(100%, 960px);
+}
+.post-reading .prose > figure.mermaid-figure {
+  overflow-x: auto;
+  padding: 1rem .75rem;
+  border-radius: .5rem;
+  background: var(--soft);
+}
+.post-reading .prose > figure.mermaid-figure .mermaid {
+  display: block;
+  overflow-x: auto;
+}
+.post-reading .prose > figure.mermaid-figure svg {
+  display: block;
+  max-width: none;
+  height: auto;
+  margin-inline: auto;
+}
+.post-reading .prose > figure.mermaid-figure .nodeLabel,
+.post-reading .prose > figure.mermaid-figure .edgeLabel,
+.post-reading .prose > figure.mermaid-figure .label {
+  line-height: 1.35;
+}
+.post-reading .prose > figure.mermaid-figure foreignObject {
+  overflow: visible;
+}
 .post-reading .figure-title {
   display: block;
   font-weight: 500;

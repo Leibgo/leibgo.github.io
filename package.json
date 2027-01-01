@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "katex": "^0.16.21",
-    "marked": "17.0.1"
+    "marked": "17.0.1",
+    "mermaid": "^11.17.2"
   }
 }
