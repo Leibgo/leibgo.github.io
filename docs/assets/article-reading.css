@@ -2,8 +2,8 @@
   --reading-font: var(--article-font);
   --reading-ink: light-dark(#2e2d2a, #d6d3ca);
   --reading-rule: color-mix(in srgb, var(--line) 65%, transparent);
-  /* 40 Chinese characters at the 16px body size; rem keeps every block aligned. */
-  --reading-width: 40rem;
+  /* 44 Chinese characters at the 16px body size; rem keeps every block aligned. */
+  --reading-width: 44rem;
   max-width: 960px;
   padding-top: 2.5rem;
   padding-bottom: 2rem;
