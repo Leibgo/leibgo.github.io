@@ -37,6 +37,12 @@ const topics = {
     blurb: '从应用读文件到底层持久化，理清 IO 与调度边界。',
     scene: 'fuse-storage-3d.html',
   },
+  'deepseek-3fs': {
+    label: 'Deepseek 3FS',
+    headline: 'Deepseek 3FS',
+    description: '从 GPU 等待下一批数据出发，梳理训练随机读取、缓存边界，以及 3FS 如何组织共享存储。',
+    blurb: '训练为何要等存储，以及 3FS 怎样并行读取分散样本。',
+  },
 };
 const sceneFiles = [...new Set(Object.values(topics).map(topic => topic.scene).filter(Boolean))];
 const sceneHtmlByFile = Object.fromEntries(await Promise.all(sceneFiles.map(async file => [file, await readFile(file)])));

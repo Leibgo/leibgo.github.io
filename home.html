@@ -435,7 +435,7 @@ html.lightbox-open { overflow: hidden; }
 .more>div{overflow:hidden}
 .more p{font:15px/1.85 system-ui;color:var(--muted);margin:6px 0 10px}
 .topic.is-active .more{grid-template-rows:1fr;opacity:1;visibility:visible}
-.orbit{position:relative;display:grid;grid-template-rows:repeat(3,140px);background-image:linear-gradient(90deg,var(--grid) 1px,transparent 1px),linear-gradient(var(--grid) 1px,transparent 1px);--grid:color-mix(in srgb,var(--line) 34%,transparent);background-size:70px 70px;isolation:isolate}
+.orbit{position:relative;display:grid;grid-template-rows:repeat(4,140px);background-image:linear-gradient(90deg,var(--grid) 1px,transparent 1px),linear-gradient(var(--grid) 1px,transparent 1px);--grid:color-mix(in srgb,var(--line) 34%,transparent);background-size:70px 70px;isolation:isolate}
 .orbit svg{position:absolute;width:160px;height:100%;z-index:-1}
 .topic{display:block;cursor:pointer;align-self:center;padding:0 6% 0 114px;position:relative;transition:padding .45s}
 .topic:before,.star{position:absolute;top:50%;left:66.67px;transform:translate(-50%,-50%);border-radius:100%;background:var(--bg)}
@@ -454,7 +454,7 @@ html.lightbox-open { overflow: hidden; }
 @media(hover:hover){.reel .orbit .topic:hover .topic-heading,.reel .orbit .topic:hover .topic-heading span{color:var(--accent)}}
 @media(max-width:850px){
 .paper{gap:20px;padding:12px 4px}.paper a{font-size:17px;min-height:0}
-.orbit{grid-template-rows:repeat(3,170px)}.orbit svg{width:48px}.topic,.topic:nth-of-type(3){padding:0 2px 0 55px}.topic:before{left:20px}.topic:nth-of-type(3):before{left:36px}.topic .topic-heading{grid-template-columns:52px 1fr auto;gap:4px}.topic strong{font-size:36px;letter-spacing:-2px}.topic span{font-size:19px}.topic .more{margin-left:56px}.topic p{font-size:14px;line-height:1.6}.star{font-size:26px;left:36px}.recent h2 small{font-size:16px;margin-left:8px}.topic small{font-size:12px}
+.orbit{grid-template-rows:repeat(4,170px)}.orbit svg{width:48px}.topic,.topic:nth-of-type(3){padding:0 2px 0 55px}.topic:before{left:20px}.topic:nth-of-type(3):before{left:36px}.topic .topic-heading{grid-template-columns:52px 1fr auto;gap:4px}.topic strong{font-size:36px;letter-spacing:-2px}.topic span{font-size:19px}.topic .more{margin-left:56px}.topic p{font-size:14px;line-height:1.6}.star{font-size:26px;left:36px}.recent h2 small{font-size:16px;margin-left:8px}.topic small{font-size:12px}
 }
 @media(max-width:640px){.paper{grid-template-columns:minmax(0,1fr);gap:0;align-items:start}}
 @media(prefers-reduced-motion:reduce){.recent *{transition:none!important}}
