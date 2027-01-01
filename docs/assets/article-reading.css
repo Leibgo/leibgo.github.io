@@ -150,7 +150,7 @@
 .post-reading .prose > p:has(+ pre) { margin-bottom: .625rem; }
 
 .post-reading > .post-cover {
-  max-width: 100%;
+  max-width: var(--reading-width);
   margin-top: 2rem;
   margin-bottom: 2.75rem;
 }
@@ -213,7 +213,7 @@
 .post-reading .prose > figure,
 .post-reading .prose > table,
 .post-reading .prose > .table-scroll {
-  max-width: 100%;
+  max-width: var(--reading-width);
   margin-top: 2.75rem;
   margin-bottom: 2.75rem;
 }
@@ -232,7 +232,7 @@
   text-wrap: pretty;
 }
 .post-reading > .prose > figure.mermaid-figure {
-  max-width: min(100%, 960px);
+  max-width: var(--reading-width);
 }
 .post-reading .prose > figure.mermaid-figure {
   overflow-x: auto;
@@ -297,6 +297,9 @@
   line-height: 1.7;
   font-variant-numeric: tabular-nums;
   text-align: left;
+}
+.post-reading .prose .table-scroll-wide table {
+  min-width: var(--table-min-width, 100%);
 }
 .post-reading .prose th,
 .post-reading .prose td {
