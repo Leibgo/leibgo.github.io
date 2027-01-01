@@ -306,7 +306,7 @@ a.category:hover { color: var(--accent); background: color-mix(in srgb, var(--ac
 /* Topic detail pages: a flat list divided by hairlines. */
 .topic-list { display: block; margin-top: 0; }
 .topic-list .entry { position: relative; display: grid; grid-template-columns: 5.6rem minmax(0, 1fr); align-items: baseline; gap: .45rem 1.15rem; padding: 1.6rem 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; transition: border-color .25s ease; }
-.topic-list .entry > time { color: color-mix(in srgb, var(--muted) 82%, var(--bg)); font-size: .8rem; letter-spacing: .04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.topic-list .entry > time { color: color-mix(in srgb, var(--muted) 82%, var(--bg)); font-family: var(--display); font-size: .8rem; letter-spacing: .04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .topic-list .entry:hover, .topic-list .entry:focus-within { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: none; }
 .topic-list .entry-title { margin: 0; font-size: clamp(1.15rem, 2vw, 1.35rem); font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
 .topic-list .entry-title a { transition: color .2s ease; }
@@ -314,7 +314,7 @@ a.category:hover { color: var(--accent); background: color-mix(in srgb, var(--ac
 .topic-list .entry:hover .entry-title a, .topic-list .entry-title a:focus-visible { color: var(--accent); }
 .topic-list .entry-title a:focus-visible { outline: none; }
 .topic-list .entry-title a:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 2px; }
-.topic-list .entry-meta { flex-wrap: nowrap; color: color-mix(in srgb, var(--muted) 82%, var(--bg)); font-size: .8rem; letter-spacing: .04em; white-space: nowrap; }
+.topic-list .entry-meta { flex-wrap: nowrap; color: color-mix(in srgb, var(--muted) 82%, var(--bg)); font-family: var(--display); font-size: .8rem; letter-spacing: .04em; white-space: nowrap; }
 .topic-list .entry p { grid-column: 2; font-size: .94rem; line-height: 1.75; }
 @keyframes topic-entry-in { from { opacity: 0; } to { opacity: 1; } }
 @supports (animation-timeline: view()) {
