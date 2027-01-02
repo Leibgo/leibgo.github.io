@@ -43,8 +43,8 @@ const topics = {
   'deepseek-3fs': {
     label: 'Deepseek 3FS',
     headline: 'Deepseek 3FS',
-    description: '从 JuiceFS 过渡到 3FS：先看训练如何取数、为何等待存储，再认识新的共享文件系统。',
-    blurb: '从训练取数到 GPU 等待，理解 3FS 为什么会出现。',
+    description: '从 JuiceFS 过渡到 3FS：先看训练如何取数，再拆开一台 AI 服务器，理解 CPU、内存、PCIe 与 DMA。',
+    blurb: '从训练取数到单机硬件，理解样本如何进入内存和 GPU。',
   },
 };
 const sceneFiles = [...new Set(Object.values(topics).map(topic => topic.scene).filter(Boolean))];

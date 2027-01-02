@@ -594,7 +594,7 @@ JuiceFS、Alluxio 和 3FS 都有各自适合的应用场景。如果业务存在
 
 ## 下一篇学习内容
 
-### 《一台 AI 服务器的内部架构：CPU、内存、PCIe 与 DMA》
+### [《一台 AI 服务器的内部架构：CPU、内存、PCIe 与 DMA》](../ai-server-architecture/)
 
 下一篇我们暂时把 Kubernetes、JuiceFS、3FS 和分布式网络全部拿掉。只保留一台物理服务器。重点解决以下问题：
 
