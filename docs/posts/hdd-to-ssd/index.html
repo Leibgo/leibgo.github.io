@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="../../assets/site.css?v=a21e6b2beca5">
+  <link rel="stylesheet" href="../../assets/site.css?v=cebdbb3bbe16">
   <link rel="stylesheet" href="../../assets/article-reading.css?v=65fb3c095150">
   <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
   <script src="../../assets/theme.js" defer></script>
@@ -29,7 +29,7 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><article class="post post-reading"><a class="back" href="../../tech/deepseek-3fs/">← Deepseek 3FS</a><header class="post-head"><p class="post-kicker"><time datetime="2027-01-03">2027 年 1 月 3 日</time><span aria-hidden="true">·</span><span>约 13 分钟</span></p><h1 class="title-split" style="--title-lead-width: 8.45"><span class="title-lead"><span class="title-word">从</span> <span class="title-word">HDD</span> <span class="title-word">到</span> <span class="title-word">SSD：</span></span><span class="title-rest"><span class="title-word">数据</span><span class="title-word">究竟是</span><span class="title-word">如何</span><span class="title-word">存储的？</span></span></h1></header><div class="prose"><p><a href="../ai-server-architecture/">上一篇</a>《一台 AI 服务器的内部架构：CPU、内存、PCIe 与 DMA》里，我们追踪了第 <span class="nowrap">8002 条</span>训练样本。它保存在 <code class="code-short">train-09.bin</code> 中，从文件偏移量 96 MiB 开始，占 16 KiB。</p>
+  <main id="main" class="shell"><article class="post post-reading"><a class="back" href="../../tech/deepseek-3fs/">← Deepseek 3FS</a><header class="post-head"><p class="post-kicker"><time datetime="2027-01-02">2027 年 1 月 2 日</time><span aria-hidden="true">·</span><span>约 13 分钟</span></p><h1 class="title-split" style="--title-lead-width: 8.45"><span class="title-lead"><span class="title-word">从</span> <span class="title-word">HDD</span> <span class="title-word">到</span> <span class="title-word">SSD：</span></span><span class="title-rest"><span class="title-word">数据</span><span class="title-word">究竟是</span><span class="title-word">如何</span><span class="title-word">存储的？</span></span></h1></header><div class="prose"><p><a href="../ai-server-architecture/">上一篇</a>《一台 AI 服务器的内部架构：CPU、内存、PCIe 与 DMA》里，我们追踪了第 <span class="nowrap">8002 条</span>训练样本。它保存在 <code class="code-short">train-09.bin</code> 中，从文件偏移量 96 MiB 开始，占 16 KiB。</p>
 <p>我们已经知道，读取这条样本时，SSD 控制器可以通过 PCIe 发起 DMA，把数据写入主机内存。但上次讲到控制器「找到数据」时，我们跳过了一个关键问题。</p>
 <p><strong>控制器怎么知道这 16 KiB 究竟存在哪里？</strong></p>
 <p>假设预处理程序发现样本里有个错误，把它修正后写回文件的相同位置。下一次读取，文件名、偏移量、长度都没变，SSD 却可能去另一个地方取数据。为什么要这么做？</p>

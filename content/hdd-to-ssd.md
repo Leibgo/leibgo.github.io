@@ -1,6 +1,7 @@
 ---
 title: 从 HDD 到 SSD：数据究竟是如何存储的？
-date: 2027-01-03
+date: 2027-01-02
+order: 3
 category: tech
 topic: deepseek-3fs
 summary: 从第 8002 条样本的一次本地读取走进存储介质，说明机械硬盘为何要等、NAND 如何保存数据，以及 FTL、异地更新、垃圾回收和写放大怎样决定 SSD 的实际行为

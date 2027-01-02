@@ -353,7 +353,7 @@ for (const filename of await readdir('content')) {
     mermaid: bodyHtml.includes('language-mermaid'),
   });
 }
-articles.sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
+articles.sort((a, b) => b.date.localeCompare(a.date) || (Number(b.order) || 0) - (Number(a.order) || 0) || a.slug.localeCompare(b.slug));
 
 function page({title, description = site.description, current, root, body, lightbox = false, progress = false, runningHead = '', pitch = false, bleed = false, math = false, mermaid = false, reading = false, demo = ''}) {
   const documentTitle = title ? `${title} · ${site.title}` : site.title;
@@ -442,7 +442,6 @@ function topicArticleList(posts, root, {archive = false} = {}) {
     return `<article class="entry">
     <time datetime="${post.date}">${post.date.replaceAll('-', '.')}</time>
     <${tag} class="entry-title"><a href="${root}posts/${post.slug}/">${escape(post.title)}</a></${tag}>${meta ? `\n    <div class="entry-meta">${meta}</div>` : ''}
-    <p>${escape(post.summary)}</p>
   </article>`;
   }).join('')}</div>`;
 }

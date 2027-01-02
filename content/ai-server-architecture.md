@@ -1,6 +1,7 @@
 ---
 title: 一台 AI 服务器的内部架构：CPU、内存、PCIe 与 DMA
 date: 2027-01-02
+order: 2
 category: tech
 topic: deepseek-3fs
 summary: 从第 8002 条样本的一次本地读取讲起，说明 CPU、内存、SSD 和 GPU 如何分工，以及 PCIe、DMA、共享上行链路和 NUMA 如何影响数据进入内存的路径
