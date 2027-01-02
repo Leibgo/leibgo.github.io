@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="从第 8002 条样本的一次本地读取走进存储介质，说明机械硬盘为何要等、NAND 如何保存数据，以及 FTL、异地更新、垃圾回收和写放大怎样决定 SSD 的实际行为">
+  <meta name="color-scheme" content="light dark">
+  <title>从 HDD 到 SSD：数据究竟是如何存储的？ · SHENHUA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="../../assets/site.css?v=a21e6b2beca5">
+  <link rel="stylesheet" href="../../assets/article-reading.css?v=65fb3c095150">
+  <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
+  <script src="../../assets/theme.js" defer></script>
+  <script src="../../assets/lightbox.js?v=419728a3721b" defer></script>
+  <script src="../../assets/hdd-to-ssd-demo.js" defer></script>
+</head>
+<body>
+  <div class="read-progress" aria-hidden="true"></div>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <div class="header-brand"><a class="site-brand" href="../../" aria-label="LEIBGO SHENHUA 首页"><span class="brand-word" aria-hidden="true"><span class="brand-char brand-lead">L</span><span class="brand-char" data-drop style="animation-range: 250px 330px">E</span><span class="brand-char" data-drop style="animation-range: 230px 310px">I</span><span class="brand-char">B</span><span class="brand-char" data-drop style="animation-range: 190px 270px">G</span><span class="brand-char" data-drop style="animation-range: 170px 250px">O</span><span class="brand-char brand-rule">|</span><span class="brand-char">S</span><span class="brand-char">H</span><span class="brand-char" data-drop style="animation-range: 90px 170px">E</span><span class="brand-char" data-drop style="animation-range: 70px 150px">N</span><span class="brand-char" data-drop style="animation-range: 50px 130px">H</span><span class="brand-char" data-drop style="animation-range: 30px 110px">U</span><span class="brand-char" data-drop style="animation-range: 10px 90px">A</span></span></a><p class="running-head" aria-hidden="true">从 HDD 到 SSD：数据究竟是如何存储的？</p></div>
+      <nav class="site-nav" id="site-nav" aria-label="主导航"><a href="../../">首页</a><a href="../../tech/">技术专题</a><a href="../../archive/">全部文章</a><a href="../../about/">关于我</a></nav>
+      <div class="header-actions">
+        <button id="theme-toggle" class="icon-button" type="button" hidden>☾</button>
+        <button id="nav-toggle" class="icon-button nav-toggle" type="button" aria-label="展开导航" aria-controls="site-nav" aria-expanded="false" hidden><span aria-hidden="true">☰</span></button>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="shell"><article class="post post-reading"><a class="back" href="../../tech/deepseek-3fs/">← Deepseek 3FS</a><header class="post-head"><p class="post-kicker"><time datetime="2027-01-03">2027 年 1 月 3 日</time><span aria-hidden="true">·</span><span>约 13 分钟</span></p><h1 class="title-split" style="--title-lead-width: 8.45"><span class="title-lead"><span class="title-word">从</span> <span class="title-word">HDD</span> <span class="title-word">到</span> <span class="title-word">SSD：</span></span><span class="title-rest"><span class="title-word">数据</span><span class="title-word">究竟是</span><span class="title-word">如何</span><span class="title-word">存储的？</span></span></h1></header><div class="prose"><p><a href="../ai-server-architecture/">上一篇</a>《一台 AI 服务器的内部架构：CPU、内存、PCIe 与 DMA》里，我们追踪了第 <span class="nowrap">8002 条</span>训练样本。它保存在 <code class="code-short">train-09.bin</code> 中，从文件偏移量 96 MiB 开始，占 16 KiB。</p>
+<p>我们已经知道，读取这条样本时，SSD 控制器可以通过 PCIe 发起 DMA，把数据写入主机内存。但上次讲到控制器「找到数据」时，我们跳过了一个关键问题。</p>
+<p><strong>控制器怎么知道这 16 KiB 究竟存在哪里？</strong></p>
+<p>假设预处理程序发现样本里有个错误，把它修正后写回文件的相同位置。下一次读取，文件名、偏移量、长度都没变，SSD 却可能去另一个地方取数据。为什么要这么做？</p>
+<p>先把这份文件放到一块机械硬盘上，看看两种设备分别怎样找到它。下文假设读取没有命中主机和设备的数据缓存，需要实际访问存储介质。</p>
+<h2 id="1-机械硬盘为什么要等">1. 机械硬盘为什么要等？<a class="heading-anchor" href="#1-机械硬盘为什么要等" aria-label="本节链接">#</a></h2>
+<p>机械硬盘（HDD）里有高速旋转的盘片。盘片表面覆盖着磁性材料，数据以微小区域的磁化状态记录下来。写入时，磁头改变这些状态。读取时，磁头感知变化，硬盘再把信号还原成数字。</p>
+<p>想象从上往下看一张盘片。盘面上有一圈圈同心圆，每一圈叫一条<strong>磁道</strong>。沿着磁道继续划分，就能得到一段段<strong>扇区</strong>。图中橙色短弧是这次要读的位置。</p>
+<figure><a class="zoom" href="../../assets/hdd-to-ssd-hdd-read.png" aria-label="查看大图"><img src="../../assets/hdd-to-ssd-hdd-read.png" alt="机械硬盘的磁道、扇区、磁头与一次读取的三个阶段"></a><figcaption>图 1 · 机械硬盘的磁道、扇区、磁头与一次读取的三个阶段</figcaption></figure>
+<p>磁头先要沿盘面移动到目标磁道，这段时间叫<strong>寻道时间</strong>。磁头到了，目标扇区可能刚刚从它下方转过去。磁头还得等盘片继续转，这段时间叫<strong>旋转等待时间</strong>。等目标扇区到了磁头下方，才开始传输想要的数据。</p>
+<h3 id="7200-转的硬盘-平均要等多久">7200 转的硬盘，平均要等多久？<a class="heading-anchor" href="#7200-转的硬盘-平均要等多久" aria-label="本节链接">#</a></h3>
+<p>7200 RPM 表示盘片每分钟旋转 7200 圈，也就是每秒 120 圈。转一圈需要约 8.33 毫秒。如果目标扇区相对于磁头的位置均匀随机，平均要等半圈，约 <strong>4.17 毫秒</strong>。</p>
+<p>这还没算寻道、排队和传输。</p>
+<p>假设有一块盘，连续读取时能达到 200 MiB/s。按这个速度传输 16 KiB 数据，只要约 0.078 毫秒。对一次位置随机的小读取来说，光是平均旋转等待，就相当于这段传输时间的 53 倍左右。</p>
+<p>这也解释了第一篇里为什么要讨论 Shuffle。假如第 <span class="nowrap">8003 条</span>样本紧跟在第 <span class="nowrap">8002 条</span>后面，磁头可以继续读下去。如果下一次抽到的样本远在另一条磁道，就可能重新经历寻道和等待。总共读了多少字节，无法单独说明这项工作需要多长时间。</p>
+<h2 id="2-ssd-没有盘片-断电后靠什么保存数据">2. SSD 没有盘片，断电后靠什么保存数据？<a class="heading-anchor" href="#2-ssd-没有盘片-断电后靠什么保存数据" aria-label="本节链接">#</a></h2>
+<p>关掉服务器，主机内存里的训练批次消失了，SSD 上的样本文件却还在。区别藏在存储数据的基本单元里。</p>
+<p>常见 SSD 使用 NAND 闪存。可以把一个闪存存储单元（Cell）理解为一个能留住电荷的微型器件。里面储存的电荷会影响晶体管导通所需要的电压。写入时，芯片通过电脉冲调整状态；读取时，芯片用不同的参考电压判断它落在哪个范围，再还原出对应的比特。</p>
+<p>电源断开后，这些电荷仍能保留相当长的时间，所以文件可以跨越关机和重启保存下来。闪存也有数据保持期限，断电保存并不意味着永久不变。</p>
+<h3 id="为什么有些-ssd-叫-tlc-有些叫-qlc">为什么有些 SSD 叫 TLC，有些叫 QLC？<a class="heading-anchor" href="#为什么有些-ssd-叫-tlc-有些叫-qlc" aria-label="本节链接">#</a></h3>
+<p>如果一个单元只能可靠地区分两种状态，就能表示 0 或 1。若能区分四种状态，就能表示 00、01、10、11。沿着这个规律往下看：</p>
+<div class="table-scroll" role="region" aria-label="数据表格" tabindex="0"><table>
+<thead>
+<tr>
+<th>常见名称</th>
+<th align="right">每个单元保存的比特数</th>
+<th align="right">需要区分的状态数</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>SLC</td>
+<td align="right">1</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td>MLC（通常指 2 bit）</td>
+<td align="right">2</td>
+<td align="right">4</td>
+</tr>
+<tr>
+<td>TLC</td>
+<td align="right">3</td>
+<td align="right">8</td>
+</tr>
+<tr>
+<td>QLC</td>
+<td align="right">4</td>
+<td align="right">16</td>
+</tr>
+</tbody></table></div>
+<p>同样数量的单元，QLC 可以保存更多数据。代价是芯片必须更精细地控制和辨认每一种状态。实际选盘时，还要结合控制器、纠错能力、缓存策略和持续写入负载，不能只看这几个字母。</p>
+<p>回到随机读取。SSD 可以用电路选择要访问的闪存位置，省掉了机械硬盘的寻道和旋转等待。不过，查地址、感知电压、纠错和传输依然需要时间。</p>
+<h2 id="3-从一块-ssd-放大到一页闪存">3. 从一块 SSD 放大到一页闪存<a class="heading-anchor" href="#3-从一块-ssd-放大到一页闪存" aria-label="本节链接">#</a></h2>
+<p>SSD 里有控制器，也有保存数据的 NAND 闪存芯片。控制器可以通过多条通道与闪存通信。不同请求如果落在可独立工作的资源上，就有机会并行处理。</p>
+<p>继续放大一颗闪存芯片，会看到两个特别重要的组织单位。为了方便入门，图中省略了芯片内部的 Die、Plane 等层次。</p>
+<figure><a class="zoom" href="../../assets/hdd-to-ssd-nand-block.png" aria-label="查看大图"><img src="../../assets/hdd-to-ssd-nand-block.png" alt="SSD 控制器通过闪存通道连接 NAND，放大一个擦除块观察其内部页面"></a><figcaption>图 2 · SSD 控制器通过闪存通道连接 NAND，放大一个擦除块观察其内部页面</figcaption></figure>
+<ul>
+<li><strong>页（Page）</strong>是理解 NAND 读取和编程的基本单位。这里的「编程」是指把数据写进闪存单元。</li>
+<li><strong>擦除块（Block）</strong>由许多页组成。要让已经写过的空间重新回到可编程的初始状态，通常要成块擦除。</li>
+</ul>
+<p>后面几节统一用一个缩小的 SSD 模型。假设一页 16 KiB，一个块只有 4 页，合计 64 KiB。真实 NAND 的一个擦除块通常包含远多于 4 页，页大小、可编程次数和编程顺序也受具体芯片限制。</p>
+<p><strong>读出一页，不需要擦除它。麻烦出现在想把这一页改成任意新内容的时候。</strong></p>
+<h3 id="这里的-block-与-juicefs-的-block-有关系吗">这里的 Block 与 JuiceFS 的 Block 有关系吗？<a class="heading-anchor" href="#这里的-block-与-juicefs-的-block-有关系吗" aria-label="本节链接">#</a></h3>
+<p>名字相同，但属于不同层次。想知道一个 Block 到底有多大，要先看是谁在使用这个词。</p>
+<div class="table-scroll" role="region" aria-label="数据表格" tabindex="0"><table>
+<thead>
+<tr>
+<th>名称</th>
+<th>由谁管理</th>
+<th>用来做什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>JuiceFS Block</td>
+<td>JuiceFS</td>
+<td>组织写入对象存储的数据</td>
+</tr>
+<tr>
+<td>文件系统块</td>
+<td>ext4、XFS 等本地文件系统</td>
+<td>管理文件占用的空间</td>
+</tr>
+<tr>
+<td>设备逻辑块</td>
+<td>主机与块设备</td>
+<td>用编号向设备指定读写范围</td>
+</tr>
+<tr>
+<td>NAND Page</td>
+<td>闪存芯片与 SSD 控制器</td>
+<td>组织闪存读取和编程</td>
+</tr>
+<tr>
+<td>NAND Block</td>
+<td>闪存芯片与 SSD 控制器</td>
+<td>一次擦除所涉及的整组页</td>
+</tr>
+</tbody></table></div>
+<p>上一篇提到的 Linux 页缓存也在另一个层次。它占用的是主机内存，和这里的 NAND 页可以有不同的大小。</p>
+<h2 id="4-第-8002-条样本究竟存在哪一页">4. 第 <span class="nowrap">8002 条</span>样本究竟存在哪一页？<a class="heading-anchor" href="#4-第-8002-条样本究竟存在哪一页" aria-label="本节链接">#</a></h2>
+<p>沿用本地文件的例子。训练程序发起一次读取：</p>
+<pre><code class="language-python">with open(&quot;train-09.bin&quot;, &quot;rb&quot;) as f:
+    f.seek(96 * 1024 * 1024)
+    sample = f.read(16 * 1024)
+</code></pre>
+<p>为了把地址换算讲清楚，假设设备对外提供的每个逻辑块大小为 4 KiB，样本对齐且连续，文件系统恰好把这段内容分配到了逻辑块 4000～4003。SSD 内部再把这四个逻辑块放在同一页中。</p>
+<figure><a class="zoom" href="../../assets/hdd-to-ssd-lookup.png" aria-label="查看大图"><img src="../../assets/hdd-to-ssd-lookup.png" alt="样本编号经过训练数据索引、文件系统和 FTL，最终定位到块 X 的第 0 页"></a><figcaption>图 3 · 样本编号经过训练数据索引、文件系统和 FTL，最终定位到块 X 的第 0 页</figcaption></figure>
+<h3 id="第一次查找-从样本编号到文件位置">第一次查找，从样本编号到文件位置<a class="heading-anchor" href="#第一次查找-从样本编号到文件位置" aria-label="本节链接">#</a></h3>
+<p>训练数据索引知道 8002 对应哪个文件、从哪里开始读、读多长。执行到 <code class="code-short">f.seek()</code> 时，程序已经掌握了这层信息。</p>
+<h3 id="第二次查找-从文件位置到设备逻辑块">第二次查找，从文件位置到设备逻辑块<a class="heading-anchor" href="#第二次查找-从文件位置到设备逻辑块" aria-label="本节链接">#</a></h3>
+<p>96 MiB ÷ 4 KiB = 24,576。若从 0 开始编号，这条样本从文件内部的第 24,576 个 4 KiB 区间开始。</p>
+<p>为什么图里却是 4000？因为文件里的第一个字节未必位于整块盘的开头，文件占用的空间也可能分成许多段。文件系统维护这种对应关系。这里的 4000 是用来演示的一次分配结果，无法单凭 96 MiB 推算出来。</p>
+<p>主机向 SSD 提交请求时，用逻辑块地址（Logical Block Address，简称 LBA）指出从哪里开始读。本例的命令可以理解为「从 LBA 4000 开始，连续读 4 个逻辑块」。</p>
+<h3 id="第三次查找-从逻辑块到闪存物理页">第三次查找，从逻辑块到闪存物理页<a class="heading-anchor" href="#第三次查找-从逻辑块到闪存物理页" aria-label="本节链接">#</a></h3>
+<p>SSD 控制器内部有一层负责管理逻辑地址和闪存物理位置之间的映射，叫 <strong>FTL（Flash Translation Layer，闪存转换层）</strong>。</p>
+<p>在这个例子中，FTL 查到 LBA 4000～4003 对应块 X 的第 0 页。控制器读取这一页，完成必要的纠错处理，再通过上一篇讲过的 DMA 把数据送回主机内存。</p>
+<p>训练程序从头到尾都不需要知道块 X 的存在。这个设计给了 SSD 一项很有用的能力：它可以移动数据，同时保持主机使用的地址不变。</p>
+<h2 id="5-覆盖原文件-为什么旧数据还留在闪存里">5. 覆盖原文件，为什么旧数据还留在闪存里？<a class="heading-anchor" href="#5-覆盖原文件-为什么旧数据还留在闪存里" aria-label="本节链接">#</a></h2>
+<p>假设预处理程序修正了样本 8002 中的一个 Token。为了单独观察 SSD 的行为，下面假设上层最终提交的是一笔对齐的 16 KiB 写入，仍然写向 LBA 4000～4003。把原样本记为 A，新版本记为 A′。</p>
+<p>这并不意味着修改几个字节必然产生一笔 16 KiB 的设备写入。文件系统缓存、请求合并、写时复制和 SSD 内部的映射粒度都会影响实际结果。</p>
+<p>现在看块 X。四页依次保存 A、B、C、D，旁边还有一个已经擦除的空块 Y。</p>
+<figure><a class="zoom" href="../../assets/hdd-to-ssd-overwrite.png" aria-label="查看大图"><img src="../../assets/hdd-to-ssd-overwrite.png" alt="覆盖写入 A 和 B 后，新版本进入块 Y，块 X 中对应的旧版本失效"></a><figcaption>图 4 · 覆盖写入 A 和 B 后，新版本进入块 Y，块 X 中对应的旧版本失效</figcaption></figure>
+<p>如果为了修改 A 就擦除块 X，仍然有用的 B、C、D 也会一起消失。直接在原位置任意改写电荷状态又受到 NAND 编程规则的限制。</p>
+<p>常见做法是<strong>异地更新</strong>。先把 A′ 写进空闲的 Y0，确认写入成功，再让 FTL 把原来的逻辑地址指向 Y0。此后，旧页 X0 就可以标为失效。</p>
+<div class="table-scroll" role="region" aria-label="数据表格" tabindex="0"><table>
+<thead>
+<tr>
+<th>时刻</th>
+<th>读取 LBA 4000～4003 找到哪里</th>
+<th>返回什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>更新前</td>
+<td>X0</td>
+<td>A</td>
+</tr>
+<tr>
+<td>更新完成后</td>
+<td>Y0</td>
+<td>A′</td>
+</tr>
+</tbody></table></div>
+<p>再把 B 更新为 B′，同样写到 Y1。现在块 X 中的 A、B 都已失效，C、D 仍然有效。</p>
+<p>这里最容易算错的是剩余空间。X0、X1 虽然已经没人需要，里面却还留着写入过的状态。<strong>失效页和可写空页是两回事。</strong> 眼下能直接写入的只剩 Y2、Y3。</p>
+<h2 id="6-垃圾回收为什么需要先搬数据">6. 垃圾回收为什么需要先搬数据？<a class="heading-anchor" href="#6-垃圾回收为什么需要先搬数据" aria-label="本节链接">#</a></h2>
+<p>想重新使用块 X，就得把它整个擦除。但 C 和 D 仍是最新版本。如果现在动手，后面再读这两条样本就会丢数据。</p>
+<p>SSD 控制器可以借用最后两个空页，按下面的顺序完成一次垃圾回收（Garbage Collection，简称 GC）。</p>
+<figure><a class="zoom" href="../../assets/hdd-to-ssd-gc.png" aria-label="查看大图"><img src="../../assets/hdd-to-ssd-gc.png" alt="先搬走有效页 C、D 并更新映射，再擦除整个块 X，获得四个可写页"></a><figcaption>图 5 · 先搬走有效页 C、D 并更新映射，再擦除整个块 X，获得四个可写页</figcaption></figure>
+<ol>
+<li>把 C 从 X2 复制到 Y2，把 D 从 X3 复制到 Y3。</li>
+<li>确认数据有效，更新 C、D 的地址映射。现在 X 里已经没有需要保留的页。</li>
+<li>擦除整个块 X，让 X0～X3 都回到可写状态。</li>
+</ol>
+<p>不妨暂停一下，算算这次回收真正多出了几页。</p>
+<div class="table-scroll" role="region" aria-label="数据表格" tabindex="0"><table>
+<thead>
+<tr>
+<th>时刻</th>
+<th align="right">块 X 可写页</th>
+<th align="right">块 Y 可写页</th>
+<th align="right">合计</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>回收前</td>
+<td align="right">0</td>
+<td align="right">2</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td>搬完 C、D</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td>擦除块 X 后</td>
+<td align="right">4</td>
+<td align="right">0</td>
+<td align="right">4</td>
+</tr>
+</tbody></table></div>
+<p>擦除释放了 4 页，搬家先用掉了 2 页，净增加 <strong>2 个可写页</strong>。如果块 X 的 4 页全都已经失效，控制器就可以直接擦除，省下搬运 C、D 的工作。</p>
+<p>这也是 SSD 需要留出周转空间的原因。许多 SSD 会保留一部分主机无法直接分配的容量，称为预留空间（Over-Provisioning，OP），让控制器有余地进行回收、数据迁移等操作。</p>
+<section class="nand-demo" id="nand-demo">
+<p class="nand-demo-title"><b>动手走一遍 · 两个块的空间变化</b></p>
+<p id="nand-step" aria-live="polite"></p>
+<div id="nand-blocks"></div>
+<p id="nand-stats"></p>
+<div class="nand-demo-controls">
+<button type="button" id="nand-back">上一步</button>
+<button type="button" id="nand-next">下一步</button>
+<button type="button" id="nand-reset">重置</button>
+</div>
+</section>
+
+<h2 id="7-主机只写了-32-kib-为什么闪存写了-64-kib">7. 主机只写了 32 KiB，为什么闪存写了 64 KiB？<a class="heading-anchor" href="#7-主机只写了-32-kib-为什么闪存写了-64-kib" aria-label="本节链接">#</a></h2>
+<p>把刚才的更新和回收放在一起记一次账。统计从写入 A′ 开始，到擦除 X 结束。初始的 A、B、C、D 在统计开始前就已经存在。</p>
+<div class="table-scroll" role="region" aria-label="数据表格" tabindex="0"><table>
+<thead>
+<tr>
+<th>动作</th>
+<th align="right">主机提交的写入量</th>
+<th align="right">NAND 实际编程量</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>更新 A 和 B</td>
+<td align="right">32 KiB</td>
+<td align="right">32 KiB</td>
+</tr>
+<tr>
+<td>回收时搬运 C 和 D</td>
+<td align="right">0</td>
+<td align="right">32 KiB</td>
+</tr>
+<tr>
+<td>擦除 X</td>
+<td align="right">0</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td>合计</td>
+<td align="right"><strong>32 KiB</strong></td>
+<td align="right"><strong>64 KiB</strong></td>
+</tr>
+</tbody></table></div>
+<p>擦除也占用时间并消耗擦写寿命，但它不计入这张表的编程字节数。这里还忽略了控制器元数据等额外写入。</p>
+<p><strong>写放大系数（WAF）= NAND 实际写入量 ÷ 主机向 SSD 提交的写入量。</strong></p>
+<p>本例的 WAF = 64 ÷ 32 = <strong>2</strong>。主机每写入 1 份数据，闪存平均写入了 2 份。这个值只属于刚才的统计窗口，并非某块 SSD 固定不变的性能参数。</p>
+<p>如果总是随机更新散落在不同块里的少量数据，回收时经常要保留许多有效页。如果数据按相近的时间写入、又一起失效，就可能整块回收。两种方式即使写入相同数量的业务数据，闪存内部的工作量也可能相差很大。</p>
+<h3 id="为什么不能总用同一个空块">为什么不能总用同一个空块？<a class="heading-anchor" href="#为什么不能总用同一个空块" aria-label="本节链接">#</a></h3>
+<p>NAND 能承受的编程与擦除循环次数有限。若总用少数几个块接收更新，它们会比其他块更早磨损。控制器会尽量分散擦写，必要时还会迁移长期不变的数据，这叫<strong>磨损均衡</strong>。</p>
+<p>GC 关心哪里能腾出空间，磨损均衡关心哪些块已经用得太多。两者都可能移动数据，也都要维护映射。</p>
+<h3 id="删掉文件-ssd-马上就知道了吗">删掉文件，SSD 马上就知道了吗？<a class="heading-anchor" href="#删掉文件-ssd-马上就知道了吗" aria-label="本节链接">#</a></h3>
+<p>删除文件后，文件系统可以在适当的时候释放对应空间。若没有进一步通知，SSD 仍可能把相关逻辑块当作需要保留的数据。</p>
+<p>在支持的存储链路上，文件系统可以通过 discard 告诉下层哪些范围已不用。常说的 TRIM 是 ATA 体系的相关命令，NVMe 中有相应的 Deallocate 功能。收到通知后，控制器在后续回收时有机会少搬一些数据。通知释放与立刻物理擦除是两件事。</p>
+<p>如果文件保存在 JuiceFS 中，中间还隔着元数据、对象存储和底层文件系统。业务 Pod 删除一个文件，不能直接等同于某块 SSD 已经收到释放通知。</p>
+<h2 id="8-回到-ai-训练-ssd-为什么仍然在乎读取顺序">8. 回到 AI 训练，SSD 为什么仍然在乎读取顺序？<a class="heading-anchor" href="#8-回到-ai-训练-ssd-为什么仍然在乎读取顺序" aria-label="本节链接">#</a></h2>
+<p>既然 SSD 已经消除了磁头寻道和旋转等待，第一篇谈到的「先顺序读，再在内存里混洗」还有价值吗？</p>
+<p>先比较两种读取同一份 1 GiB 数据的方法。假设每条样本都是 16 KiB，并且一条样本可以用一次应用读取请求拿到。</p>
+<figure><a class="zoom" href="../../assets/hdd-to-ssd-read-size.png" aria-label="查看大图"><img src="../../assets/hdd-to-ssd-read-size.png" alt="相同的 1 GiB 数据，按 4 MiB 和 16 KiB 读取时应用请求数相差 256 倍"></a><figcaption>图 6 · 相同的 1 GiB 数据，按 4 MiB 和 16 KiB 读取时应用请求数相差 256 倍</figcaption></figure>
+<p>一次取 4 MiB，可以容纳 <span class="nowrap">256 条</span>相邻样本。读完整份数据需要 256 次请求。如果按样本逐条读取，就要提交 65,536 次请求。每次请求都需要处理提交、排队、完成等工作。</p>
+<p>这里同时改变了请求大小和访问顺序。要单独观察随机访问的影响，可以进一步比较三组实验。</p>
+<div class="table-scroll" role="region" aria-label="数据表格" tabindex="0"><table>
+<thead>
+<tr>
+<th>组别</th>
+<th align="right">每次读取</th>
+<th>顺序</th>
+<th>对比能回答什么问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td align="right">4 MiB</td>
+<td>顺序</td>
+<td>大块连续读能达到多高的带宽？</td>
+</tr>
+<tr>
+<td>B</td>
+<td align="right">16 KiB</td>
+<td>顺序</td>
+<td>与 A 比，缩小请求有什么影响？</td>
+</tr>
+<tr>
+<td>C</td>
+<td align="right">16 KiB</td>
+<td>随机</td>
+<td>与 B 比，只打乱位置有什么影响？</td>
+</tr>
+</tbody></table></div>
+<p>比较时保持总量、并发度和缓存条件一致。B 和 C 的应用请求数完全一样，但连续的小请求可能更容易合并或预读。另一方面，如果多个随机请求恰好能分散到不同通道和闪存单元上，SSD 也可以并行处理它们。最终表现需要实测。</p>
+<h3 id="随机读会产生刚才的写放大吗">随机读会产生刚才的写放大吗？<a class="heading-anchor" href="#随机读会产生刚才的写放大吗" aria-label="本节链接">#</a></h3>
+<p>单纯把样本读取顺序打乱，并不会像覆盖写 A、B 那样不断产生旧版本。训练取样主要关心读取延迟、请求数量和并行度。Checkpoint 写入、反复生成和删除中间数据时，持续写入与空间回收才更值得关注。</p>
+<p>两者也会互相影响。如果训练读取与后台回收正好争用同一组闪存资源，少数读取请求可能等得更久。看训练日志时，除了平均带宽，还可以比较集中写入前后的 P99 读取延迟，也就是约 99% 的请求都能在多长时间内完成。</p>
+<p>3FS 关心的一个问题，是怎样让大量计算节点同时随机取样时，仍能用上许多 SSD 的并行能力。了解一块 SSD 的内部结构之后，还差一步：训练程序怎样让设备手里始终有足够多的请求可以安排？</p>
+<h2 id="9-一个不用压测的观察练习">9. 一个不用压测的观察练习<a class="heading-anchor" href="#9-一个不用压测的观察练习" aria-label="本节链接">#</a></h2>
+<p>在 Linux 物理机上，可以先运行下面这条只读命令，看看操作系统能告诉我们什么。</p>
+<pre><code class="language-bash">lsblk -d -o NAME,ROTA,TRAN,LOG-SEC,PHY-SEC,SIZE,MODEL
+</code></pre>
+<p>假设某台机器显示以下结果，表中省略型号。</p>
+<div class="table-scroll table-scroll-wide" style="--table-min-width: 48rem" role="region" aria-label="数据表格" tabindex="0"><table>
+<thead>
+<tr>
+<th>NAME</th>
+<th align="right">ROTA</th>
+<th>TRAN</th>
+<th align="right">LOG-SEC</th>
+<th align="right">PHY-SEC</th>
+<th align="right">SIZE</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>sda</td>
+<td align="right">1</td>
+<td>sata</td>
+<td align="right">512</td>
+<td align="right">4096</td>
+<td align="right">4T</td>
+</tr>
+<tr>
+<td>nvme0n1</td>
+<td align="right">0</td>
+<td>nvme</td>
+<td align="right">4096</td>
+<td align="right">4096</td>
+<td align="right">2T</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>ROTA</strong> 表示系统是否将设备识别为旋转介质。虚拟机、RAID 和存储网关可能隐藏真实介质。</li>
+<li><strong>TRAN</strong> 表示系统报告的传输类型。SATA 也能连接 SSD，不能只凭 SATA 判断它是机械盘。</li>
+<li><strong>LOG-SEC</strong> 是设备报告的逻辑扇区大小。按第二行的 <span class="nowrap">4096 字</span>节计算，一条对齐的 16 KiB 样本占 4 个逻辑扇区。</li>
+<li><strong>PHY-SEC</strong> 是块设备向系统报告的物理扇区大小。即便这里显示 4096，也无法据此推断一页 NAND 就是 4 KiB。</li>
+</ul>
+<p>最后给自己留一道题。假设同一条 16 KiB 样本放在第一行设备上，起始位置也对齐，主机需要寻址多少个逻辑扇区？</p>
+<p>答案是 16,384 ÷ 512 = <strong>32 个</strong>。这 32 个连续的逻辑扇区可以在一条命令里描述。逻辑扇区数量、设备命令数量和 NAND 页面数量，分别在回答不同的问题。</p>
+<h2 id="10-再读一次第-8002-条样本">10. 再读一次第 <span class="nowrap">8002 条</span>样本<a class="heading-anchor" href="#10-再读一次第-8002-条样本" aria-label="本节链接">#</a></h2>
+<p>现在，程序再次打开 <code class="code-short">train-09.bin</code>，跳到 96 MiB，读取 16 KiB。假设文件系统的分配没有变化，它仍然请求 LBA 4000～4003。</p>
+<p>这一次，FTL 找到的是块 Y 的第 0 页。旧版本所在的块 X 已经擦除，可以接收下一次写入。应用程序只看到修正后的样本，完全不需要知道刚才发生过一次搬迁。</p>
+<p>最后想一想，如果训练程序每次都等一条样本返回，再提交下一条读取命令，即使 SSD 内部有多条通道，它又能同时处理多少条来自这个程序的请求？</p>
+<p>下一篇《深入 NVMe：一块 SSD 如何实现百万级 IOPS？》，我们就从「等一条读完再发下一条」和「一次提交 <span class="nowrap">32 条</span>」的区别开始，继续学习提交队列、完成队列与队列深度。</p>
+<h2 id="参考资料">参考资料<a class="heading-anchor" href="#参考资料" aria-label="本节链接">#</a></h2>
+<ul class="references">
+<li><a href="../ai-server-architecture/">上一篇：一台 AI 服务器的内部架构</a></li>
+<li><a href="https://pages.cs.wisc.edu/~remzi/OSTEP/file-disks.pdf">Operating Systems: Three Easy Pieces · 第 37 章 Hard Disk Drives</a></li>
+<li><a href="https://pages.cs.wisc.edu/~remzi/OSTEP/file-ssd.pdf">Operating Systems: Three Easy Pieces · 第 44 章 Flash-based SSDs</a></li>
+<li><a href="https://man7.org/linux/man-pages/man8/lsblk.8.html">Linux 手册 · lsblk</a></li>
+<li><a href="https://man7.org/linux/man-pages/man8/fstrim.8.html">Linux 手册 · fstrim</a></li>
+<li><a href="https://github.com/deepseek-ai/3FS/blob/main/docs/design_notes.md">DeepSeek 3FS · Design Notes</a></li>
+</ul>
+</div></article></main>
+  <footer class="shell site-footer"><a href="../../">SHENHUA</a><a href="../../about/">关于我 ↗</a></footer>
+</body>
+</html>

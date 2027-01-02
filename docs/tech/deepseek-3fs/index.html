@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="从 JuiceFS 过渡到 3FS：先看训练如何取数，再拆开一台 AI 服务器，理解 CPU、内存、PCIe 与 DMA。">
+  <meta name="description" content="从 JuiceFS 过渡到 3FS：先看训练如何取数和单机硬件，再进入 SSD 内部，理解闪存如何保存和改写数据。">
   <meta name="color-scheme" content="light dark">
   <title>Deepseek 3FS · SHENHUA</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,7 +25,11 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell"><header class="page-heading" id="topic-reads"><a class="back" href="../">← 技术专题</a><h1>Deepseek 3FS</h1><p>从 JuiceFS 过渡到 3FS：先看训练如何取数，再拆开一台 AI 服务器，理解 CPU、内存、PCIe 与 DMA。</p></header><section aria-label="文章列表"><div class="article-list topic-list"><article class="entry">
+  <main id="main" class="shell"><header class="page-heading" id="topic-reads"><a class="back" href="../">← 技术专题</a><h1>Deepseek 3FS</h1><p>从 JuiceFS 过渡到 3FS：先看训练如何取数和单机硬件，再进入 SSD 内部，理解闪存如何保存和改写数据。</p></header><section aria-label="文章列表"><div class="article-list topic-list"><article class="entry">
+    <time datetime="2027-01-03">2027.01.03</time>
+    <h2 class="entry-title"><a href="../../posts/hdd-to-ssd/">从 HDD 到 SSD：数据究竟是如何存储的？</a></h2>
+    <p>从第 8002 条样本的一次本地读取走进存储介质，说明机械硬盘为何要等、NAND 如何保存数据，以及 FTL、异地更新、垃圾回收和写放大怎样决定 SSD 的实际行为</p>
+  </article><article class="entry">
     <time datetime="2027-01-02">2027.01.02</time>
     <h2 class="entry-title"><a href="../../posts/ai-server-architecture/">一台 AI 服务器的内部架构：CPU、内存、PCIe 与 DMA</a></h2>
     <p>从第 8002 条样本的一次本地读取讲起，说明 CPU、内存、SSD 和 GPU 如何分工，以及 PCIe、DMA、共享上行链路和 NUMA 如何影响数据进入内存的路径</p>

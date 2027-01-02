@@ -43,8 +43,8 @@ const topics = {
   'deepseek-3fs': {
     label: 'Deepseek 3FS',
     headline: 'Deepseek 3FS',
-    description: '从 JuiceFS 过渡到 3FS：先看训练如何取数，再拆开一台 AI 服务器，理解 CPU、内存、PCIe 与 DMA。',
-    blurb: '从训练取数到单机硬件，理解样本如何进入内存和 GPU。',
+    description: '从 JuiceFS 过渡到 3FS：先看训练如何取数和单机硬件，再进入 SSD 内部，理解闪存如何保存和改写数据。',
+    blurb: '从训练取数、单机硬件到闪存页与垃圾回收。',
   },
 };
 const sceneFiles = [...new Set(Object.values(topics).map(topic => topic.scene).filter(Boolean))];
@@ -339,6 +339,9 @@ for (const filename of await readdir('content')) {
   if (meta.cover && !/^[a-z0-9-]+\.(?:png|jpe?g|webp|gif)$/i.test(meta.cover)) {
     throw Error(`${filename} 的封面文件名无效`);
   }
+  if (meta.demo && meta.demo !== 'true') {
+    throw Error(`${filename} 的 demo 只能填写 true`);
+  }
   const bodyHtml = enhanceBody(parseMarkdown(match[2]), meta.title);
   articles.push({
     ...meta,
@@ -352,7 +355,7 @@ for (const filename of await readdir('content')) {
 }
 articles.sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
 
-function page({title, description = site.description, current, root, body, lightbox = false, progress = false, runningHead = '', pitch = false, bleed = false, math = false, mermaid = false, reading = false}) {
+function page({title, description = site.description, current, root, body, lightbox = false, progress = false, runningHead = '', pitch = false, bleed = false, math = false, mermaid = false, reading = false, demo = ''}) {
   const documentTitle = title ? `${title} · ${site.title}` : site.title;
   return `<!doctype html>
 <html lang="zh-CN">
@@ -371,7 +374,8 @@ function page({title, description = site.description, current, root, body, light
   <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
   <script src="${root}assets/theme.js" defer></script>${pitch ? `
   <script type="module" src="${root}assets/pitch.js?v=${pitchVersion}"></script>` : ''}${lightbox ? `
-  <script src="${root}assets/lightbox.js?v=${lightboxVersion}" defer></script>` : ''}${mermaid ? `
+  <script src="${root}assets/lightbox.js?v=${lightboxVersion}" defer></script>` : ''}${demo ? `
+  <script src="${root}assets/${demo}" defer></script>` : ''}${mermaid ? `
   <script src="${root}assets/mermaid.min.js?v=${mermaidVersion}" defer></script>
   <script src="${root}assets/mermaid-init.js?v=${mermaidInitVersion}" defer></script>` : ''}${current === 'about' && site.timeline.length ? `
   <script src="${root}assets/timeline.js?v=${timelineVersion}" defer></script>` : ''}
@@ -527,13 +531,16 @@ for (const post of articles) {
       : renderTitleText(post.title);
   const headingAttrs = isSplit ? ` class="title-split" style="--title-lead-width: ${(leadWidth + .2).toFixed(2)}"` : '';
   const body = `<article class="post${reading ? ' post-reading' : ''}">${back}<header class="post-head"><p class="post-kicker">${kicker}</p><h1${headingAttrs}>${heading}</h1>${post.hidesummary === 'true' ? '' : `<p class="post-deck">${escape(post.summary)}</p>`}${post.example ? '<p class="example">这是一篇用于展示网站的示例文章。</p>' : ''}</header>${cover}<div class="prose">${reading ? enhanceReadingBody(post.body) : post.body}</div></article>`;
-  pages.set(`posts/${post.slug}/index.html`, page({title:post.title, description:post.summary, root:'../../', body, lightbox:true, progress:true, runningHead:post.title, math:post.math, mermaid:post.mermaid, reading}));
+  pages.set(`posts/${post.slug}/index.html`, page({title:post.title, description:post.summary, root:'../../', body, lightbox:true, progress:true, runningHead:post.title, math:post.math, mermaid:post.mermaid, reading, demo: post.demo === 'true' ? `${post.slug}-demo.js` : ''}));
 }
 
 // Regenerate article routes so removed posts disappear on the next deploy.
 await rm('docs/posts', {recursive: true, force: true});
 await mkdir('docs/assets', {recursive: true});
 for (const asset of ['site.css', 'theme.js', 'timeline.js', 'lightbox.js', 'pitch.js', 'mermaid-init.js', 'three.module.min.js', 'stadium.jpg', 'stadium-cover.webp', 'stadium-panorama.jpg', 'newsreader-italic-latin.woff2', 'newsreader-OFL.txt', 'article-reading.css']) await copyFile(`assets/${asset}`, `docs/assets/${asset}`);
+for (const post of articles) {
+  if (post.demo === 'true') await copyFile(`assets/${post.slug}-demo.js`, `docs/assets/${post.slug}-demo.js`);
+}
 await writeFile('docs/assets/mermaid.min.js', mermaidJs);
 await mkdir('docs/assets/katex/fonts', {recursive: true});
 await writeFile('docs/assets/katex/katex.min.css', katexCss);

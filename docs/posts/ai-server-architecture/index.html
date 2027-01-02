@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="../../assets/site.css?v=a21e6b2beca5">
-  <link rel="stylesheet" href="../../assets/article-reading.css?v=8ceb653ed1f0">
+  <link rel="stylesheet" href="../../assets/article-reading.css?v=65fb3c095150">
   <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
   <script src="../../assets/theme.js" defer></script>
   <script src="../../assets/lightbox.js?v=419728a3721b" defer></script>
@@ -273,7 +273,7 @@ LnkSta: Speed 16GT/s, Width x4
 <h2 id="10-回到第-8002-条样本">10. 回到第 <span class="nowrap">8002 条</span>样本<a class="heading-anchor" href="#10-回到第-8002-条样本" aria-label="本节链接">#</a></h2>
 <p>如果第二次读取明显变快，先想想数据是否已经留在页缓存里。如果单盘快、四盘一起读却提升很小，就沿 PCIe 拓扑查找共享链路。如果相同的程序换一组 CPU 核心后速度发生变化，再看看内存和设备的 NUMA 位置。</p>
 <p>这三种现象看起来都像「读数据慢」，需要检查的地方却不同。</p>
-<p>下一篇《从 HDD 到 SSD：数据究竟是如何存储的？》会沿着这次读取再往设备内部走一步。主机交给 SSD 的只是逻辑块地址。控制器怎样找到实际保存这 16 KiB 数据的位置？为什么覆盖一个文件里的几个字节，SSD 内部却可能做更多工作？</p>
+<p>下一篇<a href="../hdd-to-ssd/">《从 HDD 到 SSD：数据究竟是如何存储的？》</a>会沿着这次读取再往设备内部走一步。主机交给 SSD 的只是逻辑块地址。控制器怎样找到实际保存这 16 KiB 数据的位置？为什么覆盖一个文件里的几个字节，SSD 内部却可能做更多工作？</p>
 <h2 id="参考资料">参考资料<a class="heading-anchor" href="#参考资料" aria-label="本节链接">#</a></h2>
 <ul class="references">
 <li><a href="../juicefs-to-3fs/">上一篇：从 JuiceFS 到 3FS</a></li>

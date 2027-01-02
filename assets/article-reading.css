@@ -437,6 +437,79 @@
   .post-reading .post-head h1.title-split { --title-size: 1.625rem; }
 }
 
+.post-reading .nand-demo {
+  margin: 2rem 0;
+  padding: 1.15rem 1.2rem 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  background: color-mix(in srgb, var(--soft) 72%, var(--bg));
+}
+.post-reading .nand-demo-title { margin: 0 0 .75rem; }
+.post-reading .nand-demo p { margin: .55rem 0; }
+.post-reading .nand-row {
+  display: grid;
+  grid-template-columns: 3.2rem repeat(4, minmax(0, 1fr));
+  gap: .4rem;
+  align-items: stretch;
+  margin: .55rem 0;
+}
+.post-reading .nand-row b {
+  display: grid;
+  place-items: center;
+  font-size: .875rem;
+}
+.post-reading .nand-page {
+  padding: .45rem .2rem .4rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  text-align: center;
+  font-size: .9375rem;
+  line-height: 1.3;
+}
+.post-reading .nand-page small {
+  display: block;
+  margin-top: .15rem;
+  color: var(--muted);
+  font-size: .75rem;
+}
+.post-reading .nand-page.is-valid {
+  background: color-mix(in srgb, #7d9a62 22%, var(--bg));
+}
+.post-reading .nand-page.is-stale {
+  background: color-mix(in srgb, #c46a45 18%, var(--bg));
+}
+.post-reading .nand-page.is-free { background: var(--bg); }
+.post-reading .nand-demo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-top: .85rem;
+}
+.post-reading .nand-demo-controls button {
+  min-height: 2.25rem;
+  padding: .3rem .9rem;
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: .875rem;
+  cursor: pointer;
+}
+.post-reading .nand-demo-controls button:disabled {
+  opacity: .45;
+  cursor: default;
+}
+.post-reading .nand-demo-controls #nand-next {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+
+@media (max-width: 760px) {
+  .post-reading .nand-row { grid-template-columns: 2.6rem repeat(4, minmax(0, 1fr)); }
+}
+
 @media print {
   .post-reading .prose h2,
   .post-reading .prose h3 { break-after: avoid; }
